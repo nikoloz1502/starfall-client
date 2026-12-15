@@ -163,6 +163,11 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5 · лаунчер 1.4.7: скины", [
+    ["Появились скины для оружия и брони. Открой меню Starfall, Визуал, Скины оружия и брони, и выбери оружие, а потом скин", "Weapon and armor skins are here. Open the Starfall menu, Visual, Weapon & armor skins, pick a weapon and then a skin"],
+    ["Шесть скинов для мечей, три для топоров, три для булавы и шесть комплектов брони. Для булавы есть Молот бури, северный боевой молот с рунами", "Six sword skins, three axe skins, three mace skins and six armor sets. The mace gets the Storm Hammer, a northern war hammer with runes"],
+    ["Скин видишь только ты. Сам предмет, зачарования и урон не меняются", "Only you see the skin. The item, its enchantments and damage stay the same"],
+    ["Все скины нарисованы с нуля для Starfall", "All skins were drawn from scratch for Starfall"]]],
   ["Starfall 1.3.4.5 · лаунчер 1.4.6.5", [
     ["Убрал списки серверов: в лаунчере больше нет вкладки Серверы, а в игре нет вкладки Популярные", "Removed the server lists: the launcher no longer has a Servers tab and the game has no Popular tab"],
     ["Сетевая игра снова выглядит как обычно, там только твои серверы", "Multiplayer looks like vanilla again, with only your own servers"]]],

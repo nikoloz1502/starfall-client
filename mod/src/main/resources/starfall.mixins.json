@@ -38,7 +38,9 @@
     "TextFieldWidgetMixin",
     "WindowMixin",
     "ChatScreenMixin",
-    "ChatHudMixin"
+    "ChatHudMixin",
+    "ItemModelManagerMixin",
+    "BipedEntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -81,6 +81,7 @@ public final class ModuleManager {
    public static final ColorGradeModule COLOR_GRADE = add(new ColorGradeModule());
    public static final CameraShakeModule CAMERA_SHAKE = add(new CameraShakeModule());
    public static final CosmeticsModule COSMETICS = add(new CosmeticsModule());
+   public static final dev.starfall.client.module.visual.SkinsModule SKINS = add(new dev.starfall.client.module.visual.SkinsModule());
    public static final NametagsModule NAMETAGS = add(new NametagsModule());
    public static final OptimizationModule OPTIMIZE = add(new OptimizationModule());
    public static final InterfaceModule INTERFACE = add(new InterfaceModule());
