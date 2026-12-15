@@ -11,7 +11,7 @@
     <AssemblyName>StarfallSetup</AssemblyName>
     <RootNamespace />
     <ApplicationIcon>starfall.ico</ApplicationIcon>
-    <Version>1.4.6.3</Version>
+    <Version>1.4.6.5</Version>
     <Product>Starfall Launcher Setup</Product>
     <Company>Starfall</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -26,6 +26,8 @@
     <EmbeddedResource Include="payload.zip" LogicalName="starfall.payload" />
   </ItemGroup>
 </Project>
+
+
 
 
 

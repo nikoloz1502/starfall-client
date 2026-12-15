@@ -26,7 +26,6 @@
   <aside id="sidebar">
     <nav>
       <button class="tab active" data-tab="play"><span class="ico">&#x25B6;</span><span data-t>Играть</span></button>
-      <button class="tab" data-tab="servers"><span class="ico">&#x25C9;</span><span data-t>Серверы</span></button>
       <button class="tab" data-tab="builds"><span class="ico">&#x25A6;</span><span data-t>Сборки</span></button>
       <button class="tab" data-tab="skin"><span class="ico">&#x263A;</span><span data-t>Скин</span></button>
       <button class="tab" data-tab="friends"><span class="ico">&#x2726;</span><span data-t>Друзья</span><span class="badge hidden" id="friends-badge"></span></button>
@@ -70,18 +69,6 @@
       </details>
     </section>
 
-    <section id="tab-servers" class="page">
-      <div class="srv-top glass">
-        <label class="srv-pick"><span data-t>Сборка</span><select id="srv-build"></select></label>
-        <input id="srv-address" type="text" autocomplete="off" spellcheck="false" data-tp="Свой сервер: адрес" aria-label="Адрес сервера">
-        <button class="btn accent" id="srv-play" data-t>Играть</button>
-        <button class="btn" id="srv-add" data-t>Добавить</button>
-        <button class="btn" id="srv-refresh" title="Обновить" aria-label="Обновить">&#x21bb;</button>
-      </div>
-      <div class="hint" data-t>«Играть» сразу заходит на сервер и не засоряет твой список серверов. «Добавить» сохраняет сервер в списке выбранной сборки.</div>
-      <div id="srv-langs" class="srv-langs"></div>
-      <div id="srv-grid" class="srv-grid"></div>
-    </section>
 
     <section id="tab-builds" class="page">
       <div class="builds">
@@ -151,7 +138,6 @@
 <script src="themes.js"></script>
 <script src="audio.js"></script>
 <script src="app.js"></script>
-<script src="servers.js"></script>
 <script src="spotify.js"></script>
 <script src="panoramas.js"></script>
 <script src="legacy-panoramas.js"></script>

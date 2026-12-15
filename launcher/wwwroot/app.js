@@ -159,14 +159,16 @@ function showTab(name) {
   if (name === "settings") renderSettings();
   if (name === "skin") renderSkinPage();
   if (name === "play") refreshPlay();
-  if (name === "servers") renderServers();
 }
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.4.5 · лаунчер 1.4.6.5", [
+    ["Убрал списки серверов: в лаунчере больше нет вкладки Серверы, а в игре нет вкладки Популярные", "Removed the server lists: the launcher no longer has a Servers tab and the game has no Popular tab"],
+    ["Сетевая игра снова выглядит как обычно, там только твои серверы", "Multiplayer looks like vanilla again, with only your own servers"]]],
   ["Starfall 1.3.4.4 · лаунчер 1.4.6.4", [
     ["Появились точки и GPS. Открой чат на T и нажми GPS справа: впиши название и координаты, и стрелка под прицелом поведёт тебя туда", "Waypoints and GPS. Open chat with T and press GPS on the right: type a name and coordinates, and an arrow under the crosshair leads you there"],
-    ["Координаты в сообщениях чата теперь можно нажать. На FunTime пишут, где появился маяк, нажимаешь на цифры, и GPS сразу стоит с названием Маяк", "Coordinates in chat messages are now clickable. A server says where a beacon spawned, you click the numbers and the GPS is set with the name Beacon"],
+    ["Координаты в сообщениях чата теперь можно нажать. Сервер пишет, где появился маяк, нажимаешь на цифры, и GPS сразу стоит с названием Маяк", "Coordinates in chat messages are now clickable. A server says where a beacon spawned, you click the numbers and the GPS is set with the name Beacon"],
     ["Точки сохраняются для каждого сервера, над ними виден луч, а в списке Мои точки их можно переименовать, скрыть или удалить", "Waypoints are saved per server, have a beam above them, and can be renamed, hidden or deleted in My waypoints"],
     ["Исходный код Starfall теперь лежит на GitHub, его можно посмотреть и собрать самому", "Starfall source code is now on GitHub, you can read it and build it yourself"]]],
   ["Starfall 1.3.4.3 · лаунчер 1.4.6.3", [
@@ -188,7 +190,7 @@ const NEWS = [
     ["В меню Starfall появилась кнопка Настройки HDR, там яркость и пиковая яркость", "The Starfall menu has an HDR settings button with brightness and peak brightness"]]],
   ["Starfall 1.3.3 · лаунчер 1.4.5", [
     ["Пять новых языков: немецкий, французский, португальский, польский и турецкий. Украинский и испанский теперь переведены полностью", "Five new languages: German, French, Portuguese, Polish and Turkish. Ukrainian and Spanish are now fully translated"],
-    ["Серверы разложены по языкам. Выбираешь Русские и видишь все популярные русские серверы, FunTime есть и в русских, и в английских", "Servers are sorted by language. Pick Russian and you see all the popular Russian servers, FunTime is in both Russian and English"],
+    ["Серверы разложены по языкам. Выбираешь Русские и видишь все популярные русские серверы", "Servers are sorted by language. Pick Russian and you see all the popular Russian servers"],
     ["Добавил серверы из Германии, Испании, Бразилии, Польши и Франции", "Added servers from Germany, Spain, Brazil, Poland and France"],
     ["В игре во вкладке Популярные тоже есть кнопка языка", "The in-game Popular tab has a language button too"],
     ["Маленькие фиксы теперь выходят с четвёртой цифрой, например 1.4.5.1, а большие обновления как раньше", "Small fixes now get a fourth number like 1.4.5.1, big updates stay as before"]]],

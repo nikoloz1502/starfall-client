@@ -26,8 +26,6 @@
     "LocalPlayerSkinMixin",
     "MinecraftClientMixin",
     "MouseMixin",
-    "MultiplayerScreenAccessor",
-    "MultiplayerScreenMixin",
     "OverlayTextureAccessor",
     "ParticleManagerMixin",
     "PlayerListHudMixin",
