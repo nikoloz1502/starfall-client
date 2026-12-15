@@ -43,6 +43,11 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          if (mc.world != null) {
             Entity e = mc.world.getEntityById(state.id);
             if (e instanceof PlayerEntity player) {
+               // wing skins: drawn here instead of the elytra (see SkinWings)
+               if (state instanceof dev.starfall.client.skins.WingFlap wf && wf.starfall$flap()) {
+                  String ws = dev.starfall.client.skins.WeaponSkins.skinOf(player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST));
+                  if (ws != null) dev.starfall.client.skins.SkinWings.render(matrices, queue, light, state, ((PlayerEntityModel)this.getContextModel()).body, ws);
+               }
                if (!ModuleManager.OPTIMIZE.hideCosmetics(mc, player)) {
                   Cosmetics.Set set = Cosmetics.of(player);
                   if (set != null) {
@@ -65,7 +70,9 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                         queue.submitCustom(matrices, layer, (entry, vc) -> aura(vc, entry, aura, density, seed, light, time));
                      }
 
-                     if (set.wings() != 0) {
+                     // an elytra (with or without a skin) takes the place of the accessory wings while it is worn
+                     boolean elytra = dev.starfall.client.skins.WeaponSkins.kindOf(player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST)) == dev.starfall.client.skins.WeaponSkins.Kind.ELYTRA;
+                     if (set.wings() != 0 && !elytra) {
                         matrices.push();
                         ((PlayerEntityModel)this.getContextModel()).body.applyTransform(matrices);
                         int wings = set.wings();

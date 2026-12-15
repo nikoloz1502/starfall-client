@@ -9,7 +9,7 @@
     <AssemblyName>StarfallStart</AssemblyName>
     <RootNamespace />
     <ApplicationIcon>../starfall.ico</ApplicationIcon>
-    <Version>1.4.7.4</Version>
+    <Version>1.4.7.5</Version>
     <Product>Starfall Launcher</Product>
     <Company>Starfall</Company>
     <ApplicationManifest>../app.manifest</ApplicationManifest>
@@ -21,6 +21,7 @@
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 </Project>
+
 
 
 

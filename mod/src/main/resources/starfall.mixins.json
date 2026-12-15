@@ -44,7 +44,6 @@
     "ElytraFeatureRendererMixin",
     "ClientPlayerInteractionManagerMixin",
     "BipedEntityRenderStateMixin",
-    "ElytraEntityModelMixin",
     "PersistentProjectileAccessor"
   ],
   "injectors": {

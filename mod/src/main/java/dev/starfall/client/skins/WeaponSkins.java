@@ -142,7 +142,9 @@ public final class WeaponSkins {
 		Kind k = kindOf(stack);
 		if (k == null || k == Kind.ARMOR) return null; // armor keeps its icon, the look changes on the body
 		String s = chosen(k, materialOf(stack, k));
-		return s == null ? null : k.model(s);
+		if (s == null) return null;
+		if (k == Kind.TOTEM && "self".equals(s) && TotemSkin.slim()) return k.model("self_slim");
+		return k.model(s);
 	}
 
 	/** A copy of a worn armor piece or elytra that points at the chosen skin (the original is not touched). */

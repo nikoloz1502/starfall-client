@@ -534,32 +534,67 @@ def make_armor(tid, th):
     return imgs
 
 
-def make_totem_placeholder(back=False):
-    """A plain 32x32 figure (front or back); the mod paints the player's own skin over it at runtime."""
-    img = Img(32, 32)
-    body = C('8a8a96'); dark = C('4a4a56'); face = C('6a6a76') if back else C('c8b8a0')
-    for y in range(32):
-        for x in range(32):
-            c = None
-            if 12 <= x <= 19 and y <= 7: c = face if not back and 1 <= y <= 6 and 13 <= x <= 18 else dark
-            elif 12 <= x <= 19 and 8 <= y <= 19: c = body
-            elif (8 <= x <= 11 or 20 <= x <= 23) and 8 <= y <= 19: c = body if y < 17 else face
-            elif 12 <= x <= 19 and 20 <= y <= 31: c = dark
-            if c: img.px[y][x] = c
+# Base parts of a 64x64 skin: (u, v, w, h, d) in skin pixels; the outer layer of each part sits elsewhere.
+SKIN_PARTS = {
+    'head': ((0, 0, 8, 8, 8), (32, 0)), 'body': ((16, 16, 8, 12, 4), (16, 32)),
+    'right_arm': ((40, 16, 4, 12, 4), (40, 32)), 'left_arm': ((32, 48, 4, 12, 4), (48, 48)),
+    'right_leg': ((0, 16, 4, 12, 4), (0, 32)), 'left_leg': ((16, 48, 4, 12, 4), (0, 48)),
+}
+
+
+def make_totem_placeholder():
+    """A plain 64x64 skin; the mod copies the player's own skin over it at runtime."""
+    img = Img(64, 64)
+    cols = {'head': C('c8b8a0'), 'body': C('5a7aa8'), 'right_arm': C('c8b8a0'), 'left_arm': C('c8b8a0'), 'right_leg': C('3a3a6a'), 'left_leg': C('3a3a6a')}
+    for name, ((u, v, w, h, d), _) in SKIN_PARTS.items():
+        for y in range(v, v + d + h):
+            for x in range(u, u + 2 * (d + w)):
+                if y < v + d and not (u + d <= x < u + d + 2 * w): continue
+                img.px[y][x] = mix(cols[name], (0, 0, 0, 255), 0.2 if (x + y) % 2 else 0.0)
     return img
 
 
-def write_totem_model(js, key):
-    """Two sided: the front of the skin on one side, its back on the other (a generated item shows one picture twice)."""
-    t = 'starfall:item/skin/' + key
-    js({'gui_light': 'front', 'textures': {'front': t, 'back': t + '_back', 'particle': t},
-        'elements': [{'from': [0, 0, 7.5], 'to': [16, 16, 8.5], 'faces': {
-            'south': {'uv': [0, 0, 16, 16], 'texture': '#front'}, 'north': {'uv': [0, 0, 16, 16], 'texture': '#back'}}}],
-        'display': {'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, 0], 'scale': [0.5, 0.5, 0.5]},
+def box(x0, y0, z0, w, h, d, u, v, sw, sh, sd, grow=0.0):
+    """A cuboid textured like a player model part. Model units, the skin sprite is 64 px = 16 units wide."""
+    q = lambda a, b, c, e: [a / 4, b / 4, c / 4, e / 4]
+    return {'from': [round(x0 - grow, 4), round(y0 - grow, 4), round(z0 - grow, 4)],
+            'to': [round(x0 + w + grow, 4), round(y0 + h + grow, 4), round(z0 + d + grow, 4)],
+            'faces': {
+                'south': {'uv': q(u + sd, v + sd, u + sd + sw, v + sd + sh), 'texture': '#skin'},
+                'north': {'uv': q(u + 2 * sd + sw, v + sd, u + 2 * sd + 2 * sw, v + sd + sh), 'texture': '#skin'},
+                'west': {'uv': q(u, v + sd, u + sd, v + sd + sh), 'texture': '#skin'},
+                'east': {'uv': q(u + sd + sw, v + sd, u + 2 * sd + sw, v + sd + sh), 'texture': '#skin'},
+                'up': {'uv': q(u + sd, v, u + sd + sw, v + sd), 'texture': '#skin'},
+                'down': {'uv': q(u + sd + sw, v + sd, u + sd + 2 * sw, v), 'texture': '#skin'}}}
+
+
+def write_totem_model(js, key, slim=False):
+    """The totem as a small 3D player: head, body, arms and legs from the player's skin, with its outer layer.
+    Half a model unit per skin pixel, so the whole figure is 16 units tall. It faces south (the front of an item)."""
+    t = 'starfall:item/skin/' + key + '_skin'
+    aw = 3 if slim else 4
+    S = 0.5
+    # where each part goes: x0 (left edge, the player's right side is -x), y0, z0 in model units
+    place = {'head': (6, 12, 6), 'body': (6, 6, 7), 'right_leg': (6, 0, 7), 'left_leg': (8, 0, 7),
+             'right_arm': (6 - aw * S, 6, 7), 'left_arm': (10, 6, 7)}
+    els = []
+    for layer in (0, 1):
+        for name, ((u, v, w, h, d), (ou, ov)) in SKIN_PARTS.items():
+            if 'arm' in name: w = aw
+            x0, y0, z0 = place[name]
+            uu, vv = (u, v) if layer == 0 else (ou, ov)
+            grow = 0 if layer == 0 else (0.25 if name == 'head' else 0.13)
+            els.append(box(x0, y0, z0, w * S, h * S, d * S, uu, vv, w, h, d, grow))
+    hand = lambda r: {'rotation': r, 'translation': [0, 3, 1], 'scale': [0.55, 0.55, 0.55]}
+    js({'textures': {'skin': t, 'particle': t}, 'elements': els,
+        'display': {'gui': {'rotation': [15, -30, 0], 'translation': [0, 0, 0], 'scale': [0.92, 0.92, 0.92]},
+                    'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, 0], 'scale': [0.45, 0.45, 0.45]},
+                    'fixed': {'rotation': [0, 180, 0], 'translation': [0, 0, 0], 'scale': [0.75, 0.75, 0.75]},
                     'head': {'rotation': [0, 180, 0], 'translation': [0, 13, 7], 'scale': [1, 1, 1]},
-                    'thirdperson_righthand': {'rotation': [0, 0, 0], 'translation': [0, 3, 1], 'scale': [0.55, 0.55, 0.55]},
+                    'thirdperson_righthand': hand([0, 0, 0]), 'thirdperson_lefthand': hand([0, 0, 0]),
                     'firstperson_righthand': {'rotation': [0, -90, 25], 'translation': [1.13, 3.2, 1.13], 'scale': [0.68, 0.68, 0.68]},
-                    'fixed': {'rotation': [0, 180, 0], 'scale': [1, 1, 1]}}}, f'models/item/skin/{key}.json')
+                    'firstperson_lefthand': {'rotation': [0, 90, -25], 'translation': [1.13, 3.2, 1.13], 'scale': [0.68, 0.68, 0.68]}}},
+       f'models/item/skin/{key}{"_slim" if slim else ""}.json')
 
 
 # ------------------------------------------------------------------------------------------------------------- writing
@@ -1074,7 +1109,7 @@ def wing_face(th, tid, style):
     # the arm rises from the shoulder to the wing tip: columns near the spine start lower, so the top is an arch
     out = Img(20, 40)
     for x in range(20):
-        drop = round(9 * (1 - x / 19) ** 1.6)
+        drop = round(6 * (1 - x / 19) ** 1.6)
         for y in range(40 - drop):
             out.px[y + drop][x] = img.px[y][x]
     for x in (18, 19):   # the wrist sticks out a little above the arch
@@ -1088,8 +1123,7 @@ def make_wings(tid, th):
     img = Img(128, 64)
     for y in range(40):
         for x in range(20):
-            img.px[4 + y][72 + x] = face.px[y][x]          # back face: seen from behind
-            img.px[4 + y][48 + 19 - x] = face.px[y][x]     # front face: the same wing, mirrored
+            img.px[4 + y][72 + x] = face.px[y][x]          # one face only: a second one floats under the wing like a shadow
     icon, g2, f2 = recolor(vanilla('item/elytra'), cls_all, th)
     finish(icon, g2, f2, th, 'wingicon' + tid, 0.6)
     broken, g3, f3 = recolor(vanilla('item/elytra_broken'), cls_all, th)
@@ -1280,9 +1314,9 @@ def main():
                               'on_true': {'type': 'minecraft:model', 'model': f'starfall:item/skin/{key}_broken'}}}, f'items/skin/{key}.json')
                 previews[key] = wing
             elif kind == 'totem':
-                img = make_totem_placeholder(); save(img, f'textures/item/skin/{key}.png')
-                save(make_totem_placeholder(True), f'textures/item/skin/{key}_back.png')
-                write_totem_model(js, key); simple_item(key); previews[key] = img
+                img = make_totem_placeholder(); save(img, f'textures/item/skin/{key}_skin.png')
+                write_totem_model(js, key); write_totem_model(js, key, slim=True)
+                simple_item(key); simple_item(key + '_slim'); previews[key] = img
     write_java(out)
     write_previews(out, previews)
     print(len(previews), 'skins')

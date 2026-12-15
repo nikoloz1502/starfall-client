@@ -163,6 +163,10 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.5 · лаунчер 1.4.7.5", [
+    ["Тотем «Мой скин» теперь объёмный: маленький персонаж из твоего скина с головой, телом, руками и ногами, со всех сторон, а не плоская картинка", "The My skin totem is 3D now: a little figure made from your skin, with head, body, arms and legs, seen from every side instead of a flat picture"],
+    ["Крылья из скинов растут прямо из спины и машут по-настоящему: каждое крыло из четырёх частей, взмах идёт от плеча к кончику. Тень под крыльями убрана", "Wing skins grow right out of your back and really flap: each wing has four parts and the flap rolls from the shoulder to the tip. The shadow under the wings is gone"],
+    ["Пока надеты элитры, крылья-аксессуар прячутся сами и возвращаются, когда элитры снимаешь", "Accessory wings hide while you wear an elytra and come back when you take it off"]]],
   ["Starfall 1.3.5.4 · лаунчер 1.4.7.4", [
     ["Новые скины со своей формой, а не просто перекраска: катана, двуручник, ядовитый кинжал, секира ярла, громовой молот, моргенштерн, длинный и костяной луки, живой арбалет, арбалет с прицелом, коралловый и громовой трезубцы", "New skins with their own shape, not just a recolor: katana, greatsword, venom dagger, jarl's axe, thunder hammer, morning star, longbow, bone bow, living crossbow, scoped crossbow, coral and thunder tridents"],
     ["Двуручник, секира, молоты и длинный лук в руке больше обычного. Многие скины теперь анимированы: руны и прожилки светятся, звёзды мерцают, по буре бегают молнии, по металлу проходит блик", "The greatsword, the axe, the hammers and the longbow are bigger in hand. Many skins are animated now: runes and veins glow, stars twinkle, lightning runs over Storm, light glides over metal"],
