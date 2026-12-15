@@ -648,5 +648,8 @@
   "Костяной лук": "Kościany łuk",
   "Живой арбалет": "Żywa kusza",
   "Арбалет с прицелом": "Kusza z lunetą",
-  "Коралловый": "Koralowy"
+  "Коралловый": "Koralowy",
+  "GPS выключен": "GPS wyłączony",
+  "Напиши так: .gps X Y Z название (или .gps X Z название)": "Napisz tak: .gps X Y Z nazwa (albo .gps X Z nazwa)",
+  "GPS ведёт к": "GPS prowadzi do"
 }

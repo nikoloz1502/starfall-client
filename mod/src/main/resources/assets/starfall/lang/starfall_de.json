@@ -648,5 +648,8 @@
   "Костяной лук": "Knochenbogen",
   "Живой арбалет": "Lebende Armbrust",
   "Арбалет с прицелом": "Armbrust mit Zielfernrohr",
-  "Коралловый": "Koralle"
+  "Коралловый": "Koralle",
+  "GPS выключен": "GPS aus",
+  "Напиши так: .gps X Y Z название (или .gps X Z название)": "So schreiben: .gps X Y Z Name (oder .gps X Z Name)",
+  "GPS ведёт к": "GPS führt zu"
 }

@@ -648,5 +648,8 @@
   "Костяной лук": "Kemik yay",
   "Живой арбалет": "Canlı arbalet",
   "Арбалет с прицелом": "Dürbünlü arbalet",
-  "Коралловый": "Mercan"
+  "Коралловый": "Mercan",
+  "GPS выключен": "GPS kapalı",
+  "Напиши так: .gps X Y Z название (или .gps X Z название)": "Şöyle yaz: .gps X Y Z ad (veya .gps X Z ad)",
+  "GPS ведёт к": "GPS şuraya götürüyor:"
 }

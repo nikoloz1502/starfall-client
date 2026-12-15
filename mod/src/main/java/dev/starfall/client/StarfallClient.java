@@ -74,6 +74,7 @@ public class StarfallClient implements ClientModInitializer {
       WorldOverlays.register();
       HotbarTheme.register();
       Net.register();
+      dev.starfall.client.waypoints.GpsCommand.register();
       ClientTickEvents.START_CLIENT_TICK.register(Markers::startTick);
       ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.waypoints.Waypoints::tick);
       ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.skins.SkinEffects::tick);

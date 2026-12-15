@@ -648,5 +648,8 @@
   "Костяной лук": "Arco de osso",
   "Живой арбалет": "Besta viva",
   "Арбалет с прицелом": "Besta com mira",
-  "Коралловый": "Coral"
+  "Коралловый": "Coral",
+  "GPS выключен": "GPS desligado",
+  "Напиши так: .gps X Y Z название (или .gps X Z название)": "Escreva assim: .gps X Y Z nome (ou .gps X Z nome)",
+  "GPS ведёт к": "O GPS leva a"
 }

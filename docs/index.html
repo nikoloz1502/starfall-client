@@ -169,7 +169,7 @@ const RU = {};
 document.querySelectorAll("[data-i]").forEach(e => RU[e.dataset.i] = e.textContent);
 let lang = localStorage.getItem("lang") || (/^(ru|uk|be|kk)/i.test(navigator.language || "") ? "ru" : "en");
 // the version at release time; the page also asks GitHub for the newest one below
-let release = "1.4.7.6";
+let release = "1.4.7.7";
 function apply() {
   const d = lang === "en" ? EN : RU;
   document.documentElement.lang = lang;

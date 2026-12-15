@@ -59,7 +59,7 @@ public final class SkinWings {
 		});
 	}
 
-	public static void render(MatrixStack m, OrderedRenderCommandQueue queue, int light, ModelPart body, String skin, boolean flying) {
+	public static void render(MatrixStack m, OrderedRenderCommandQueue queue, int light, ModelPart root, ModelPart body, String skin, boolean flying) {
 		long now = System.nanoTime();
 		float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1.0e9f);
 		last = now;
@@ -72,6 +72,7 @@ public final class SkinWings {
 		Mask mask = mask(skin);
 		RenderLayer layer = RenderLayers.entityCutoutNoCull(texture(skin));
 		m.push();
+		root.applyTransform(m);   // resource packs like Fresh Animations move and tilt the whole model through the root
 		body.applyTransform(m);
 		for (int side = -1; side <= 1; side += 2) {
 			m.push();

@@ -163,6 +163,9 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.7 · лаунчер 1.4.7.7", [
+    ["GPS из чата: напиши .gps X Y Z название (или .gps X Z название), и GPS поведёт туда. Знак ~ значит твою координату, .gps off выключает GPS. В чат сервера это не уходит", "GPS from chat: type .gps X Y Z name (or .gps X Z name) and the GPS leads you there. ~ means your own coordinate, .gps off turns the GPS off. Nothing is sent to the server chat"],
+    ["Аксессуары и крылья больше не улетают вперёд на большой скорости с ресурспаками анимаций вроде Fresh Animations", "Accessories and wings no longer fly ahead of you at high speed with animation packs like Fresh Animations"]]],
   ["Starfall 1.3.5.6 · лаунчер 1.4.7.6", [
     ["Крылья из скинов стали объёмными, как предметы в игре, а не плоскими картинками", "Wing skins have depth now, like items in the game, instead of flat pictures"],
     ["Стоя крылья сложены за спиной и медленно дышат, в полёте раскрываются и машут волной от плеча к кончику. Переход между позами плавный, без рывков", "Standing, the wings fold behind your back and breathe slowly; flying, they open and beat in a wave from the shoulder to the tip. The pose changes smoothly, without jerks"]]],

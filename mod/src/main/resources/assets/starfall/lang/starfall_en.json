@@ -871,5 +871,8 @@
   "Костяной лук": "Bone Bow",
   "Живой арбалет": "Living Crossbow",
   "Арбалет с прицелом": "Scoped Crossbow",
-  "Коралловый": "Coral"
+  "Коралловый": "Coral",
+  "GPS выключен": "GPS off",
+  "Напиши так: .gps X Y Z название (или .gps X Z название)": "Type it like this: .gps X Y Z name (or .gps X Z name)",
+  "GPS ведёт к": "GPS leads to"
 }
