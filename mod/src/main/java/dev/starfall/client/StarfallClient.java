@@ -76,6 +76,8 @@ public class StarfallClient implements ClientModInitializer {
       Net.register();
       ClientTickEvents.START_CLIENT_TICK.register(Markers::startTick);
       ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.waypoints.Waypoints::tick);
+      ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.skins.SkinEffects::tick);
+      ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.skins.TotemSkin::tick);
       LivingEntityFeatureRendererRegistrationCallback.EVENT.register((LivingEntityFeatureRendererRegistrationCallback)(type, renderer, helper, ctx) -> {
          if (renderer instanceof PlayerEntityRenderer<?> pr) {
             CosmeticsFeature feature = new CosmeticsFeature(pr);

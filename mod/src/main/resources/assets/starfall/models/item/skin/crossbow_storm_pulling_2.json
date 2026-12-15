@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/crossbow",
+  "textures": {
+    "layer0": "starfall:item/skin/crossbow_storm_pulling_2"
+  }
+}

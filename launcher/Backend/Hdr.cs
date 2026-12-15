@@ -12,7 +12,8 @@ namespace StarfallLauncher.Backend;
 public static class Hdr
 {
     public const string ModProject = "tycXenOB";          // rrtt217's HDR Mod
-    private const string IrisProject = "YL57xq9U";
+    private const string IrisProject = "YL57xq9U";        // Fabric, Quilt, NeoForge
+    private const string OculusProject = "oculus";         // Iris for Forge (1.20.1)
     private const string PhotonCommit = "93a4ee37d05b3e18fc26bcfccefde8242de39595"; // rrtt217/photon, branch hdr-clean
     public const string PhotonFile = "Photon-HDR.zip";
 
@@ -24,7 +25,8 @@ public static class Hdr
     public static async Task<JsonObject> Set(Catalog catalog, Builds builds, string buildId, bool on, Action<string, double> progress)
     {
         var info = builds.Describe(buildId);
-        if (info["loader"]?.ToString() != "fabric") throw new Exception("HDR работает в сборках на Fabric");
+        string loader = info["loader"]?.ToString() ?? "vanilla", mc = info["minecraft"]?.ToString() ?? "?";
+        if (on) await CheckSupported(catalog, mc, loader);
         string game = builds.GameDir(buildId);
         string mods = Path.Combine(game, "mods");
         Directory.CreateDirectory(mods);
@@ -46,11 +48,22 @@ public static class Hdr
                 progress("HDR мод…", 0.1);
                 await catalog.InstallModrinth(buildId, ModProject, "mod");
             }
-            progress("Iris…", 0.4);
-            await catalog.InstallModrinth(buildId, IrisProject, "mod");
-            progress("Шейдер Photon HDR…", 0.6);
-            await InstallPhoton(Path.Combine(game, "shaderpacks"), progress);
-            UseShaderpack(game, PhotonFile);
+            bool shaders = true;
+            try
+            {
+                progress(loader == "forge" ? "Oculus…" : "Iris…", 0.4);
+                await catalog.InstallModrinth(buildId, loader == "forge" ? OculusProject : IrisProject, "mod");
+            }
+            catch when (loader == "forge")
+            {
+                shaders = false; // HDR still works, just without the HDR shaderpack
+            }
+            if (shaders)
+            {
+                progress("Шейдер Photon HDR…", 0.6);
+                await InstallPhoton(Path.Combine(game, "shaderpacks"), progress);
+                UseShaderpack(game, PhotonFile);
+            }
         }
         else
         {
@@ -60,6 +73,18 @@ public static class Hdr
         progress("Готово", 1);
         var state = WindowsState();
         return new JsonObject { ["on"] = IsOn(game), ["windowsSupported"] = state.Supported, ["windowsEnabled"] = state.Enabled };
+    }
+
+    /// <summary>Throws a clear message when the HDR mod has no build for this Minecraft version and loader.</summary>
+    private static async Task CheckSupported(Catalog catalog, string mc, string loader)
+    {
+        if (loader is "vanilla" or "")
+            throw new Exception("Для HDR нужна сборка с модами: Fabric, NeoForge, Forge или Quilt. В обычном Minecraft без модов HDR не включить");
+        if (loader is not ("fabric" or "quilt" or "neoforge" or "forge") || !await catalog.HasModrinthVersion(ModProject, mc, loader))
+        {
+            string name = loader switch { "fabric" => "Fabric", "quilt" => "Quilt", "neoforge" => "NeoForge", "forge" => "Forge", "legacyfabric" => "Legacy Fabric", _ => loader };
+            throw new Exception($"HDR мод пока не вышел для Minecraft {mc} на {name}. Он есть для 1.20, 1.20.1, 1.21, 1.21.1, 1.21.9, 1.21.10, 1.21.11 и 26.x, на Fabric и NeoForge (для 1.20.1 ещё на Forge)");
+        }
     }
 
     // diagnostics only (Program --hdr-test)
@@ -111,7 +136,14 @@ public static class Hdr
 
     // ---------------------------------------------------------------- Iris shaderpack choice
 
-    private static string IrisFile(string game) => Path.Combine(game, "config", "iris.properties");
+    /// <summary>Iris keeps its settings in iris.properties; Oculus (Forge) in oculus.properties with the same keys.</summary>
+    private static string IrisFile(string game)
+    {
+        string mods = Path.Combine(game, "mods");
+        bool oculus = File.Exists(Path.Combine(game, "config", "oculus.properties"))
+                      || (Directory.Exists(mods) && Directory.GetFiles(mods, "oculus*.jar").Length > 0);
+        return Path.Combine(game, "config", oculus ? "oculus.properties" : "iris.properties");
+    }
     private static string BackupFile(string game) => Path.Combine(game, "config", "starfall-hdr-previous.properties");
 
     private static Dictionary<string, string> ReadProps(string file)

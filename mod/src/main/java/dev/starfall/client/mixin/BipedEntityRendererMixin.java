@@ -11,17 +11,17 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Armor skins: the armor you wear is drawn with the skin's texture. */
+/** Armor and wing skins: what you wear is drawn with the skin's texture. Other players are left alone. */
 @Mixin(BipedEntityRenderer.class)
 public abstract class BipedEntityRendererMixin {
 	@Inject(method = "updateBipedRenderState", at = @At("TAIL"))
 	private static void starfall$armorSkin(LivingEntity entity, BipedEntityRenderState state, float tickDelta, ItemModelManager models, CallbackInfo ci) {
 		if (entity != MinecraftClient.getInstance().player) return;
 		try {
-			state.equippedHeadStack = WeaponSkins.armor(state.equippedHeadStack);
-			state.equippedChestStack = WeaponSkins.armor(state.equippedChestStack);
-			state.equippedLegsStack = WeaponSkins.armor(state.equippedLegsStack);
-			state.equippedFeetStack = WeaponSkins.armor(state.equippedFeetStack);
+			state.equippedHeadStack = WeaponSkins.worn(state.equippedHeadStack);
+			state.equippedChestStack = WeaponSkins.worn(state.equippedChestStack);
+			state.equippedLegsStack = WeaponSkins.worn(state.equippedLegsStack);
+			state.equippedFeetStack = WeaponSkins.worn(state.equippedFeetStack);
 		} catch (RuntimeException ignored) {
 		}
 	}

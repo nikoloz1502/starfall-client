@@ -163,6 +163,13 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.1 · лаунчер 1.4.7.1: скины на всё и HDR везде", [
+    ["Скины переделаны: теперь они в форме обычных предметов, просто красивее и в двойном разрешении. Топор смотрит в ту же сторону, булава такая же большая, броня закрывает то же, что обычная", "Skins were redone: they keep the shape of normal items, just prettier and at double resolution. The axe faces the same way, the mace is as big, armor covers what normal armor covers"],
+    ["Скин выбирается под материал: например, алмазному мечу один, незеритовому другой. Или сразу на все", "A skin is chosen per material, for example one for the diamond sword and another for the netherite one. Or one for all"],
+    ["Скинов стало больше, и появились новые предметы: кирки, лопаты, мотыги, копья, трезубец, лук, арбалет, щит, элитры (крылья демона, ангела, дракона, феникса) и тотем", "More skins and new items: pickaxes, shovels, hoes, spears, trident, bow, crossbow, shield, elytra (demon, angel, dragon and phoenix wings) and the totem"],
+    ["Тотем «Мой скин» собирается из твоего скина Minecraft. Так выглядит только твой тотем", "The \"My skin\" totem is built from your own Minecraft skin. Only your totem looks like that"],
+    ["У скинов есть эффекты: искры при ударе, кольцо при ударе булавой с высоты, аура у брони и след от крыльев. Всё это видишь только ты, и всё можно выключить", "Skins have effects: sparks on hit, a ring for a mace smash, an armor aura and a wing trail. Only you see them and each can be turned off"],
+    ["Кнопка HDR теперь есть у всех сборок, а не только у Fabric. HDR включается на Fabric, Quilt и NeoForge, а для 1.20.1 ещё и на Forge. Версии: 1.20, 1.20.1, 1.21, 1.21.1, 1.21.9, 1.21.10, 1.21.11 и 26.x", "The HDR button is now on every build. HDR works on Fabric, Quilt and NeoForge, and on Forge for 1.20.1. Versions: 1.20, 1.20.1, 1.21, 1.21.1, 1.21.9, 1.21.10, 1.21.11 and 26.x"]]],
   ["Starfall 1.3.5 · лаунчер 1.4.7: скины", [
     ["Появились скины для оружия и брони. Открой меню Starfall, Визуал, Скины оружия и брони, и выбери оружие, а потом скин", "Weapon and armor skins are here. Open the Starfall menu, Visual, Weapon & armor skins, pick a weapon and then a skin"],
     ["Шесть скинов для мечей, три для топоров, три для булавы и шесть комплектов брони. Для булавы есть Молот бури, северный боевой молот с рунами", "Six sword skins, three axe skins, three mace skins and six armor sets. The mace gets the Storm Hammer, a northern war hammer with runes"],
@@ -1215,7 +1222,7 @@ function renderBuildDetail() {
         ${b.isMain ? "" : `<button class="btn small" id="b-main">${esc(T("Сделать основной"))}</button>`}
         <button class="btn small" id="b-open">${esc(T("Папка"))}</button>
         ${["fabric", "quilt", "forge", "neoforge"].includes(b.loader) ? `<button class="btn small" id="b-optimize" title="${esc(T("Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, MoreCulling, Krypton"))}">⚡ ${esc(T("Оптимизировать"))}</button>` : ""}
-        ${b.loader === "fabric" ? `<button class="btn small hdr-btn ${b.hdr ? "on" : ""}" id="b-hdr" title="${esc(T("HDR мод и шейдер Photon HDR. Заработает при следующем запуске игры"))}">HDR ${b.hdr ? "✓" : ""}</button>` : ""}
+        ${`<button class="btn small hdr-btn ${b.hdr ? "on" : ""}" id="b-hdr" title="${esc(T("HDR мод и шейдер Photon HDR. Заработает при следующем запуске игры"))}">HDR ${b.hdr ? "✓" : ""}</button>`}
         ${b.starfall ? `<button class="btn small" id="b-update" ${updatingBuilds.has(b.id) ? "disabled" : ""}>${esc(T(updatingBuilds.has(b.id) ? "Обновляю клиент…" : "Обновить клиент"))}</button>` : ""}
         <button class="btn small danger" id="b-del">${esc(T("Удалить"))}</button>
       </div>

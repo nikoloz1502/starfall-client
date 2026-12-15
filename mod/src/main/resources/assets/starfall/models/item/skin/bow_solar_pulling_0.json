@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "starfall:item/skin/bow_solar_pulling_0"
+  }
+}

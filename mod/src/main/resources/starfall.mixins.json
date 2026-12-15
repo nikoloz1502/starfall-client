@@ -40,7 +40,9 @@
     "ChatScreenMixin",
     "ChatHudMixin",
     "ItemModelManagerMixin",
-    "BipedEntityRendererMixin"
+    "BipedEntityRendererMixin",
+    "ElytraFeatureRendererMixin",
+    "ClientPlayerInteractionManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -67,13 +67,17 @@ public sealed class Catalog
         {
             "resourcepack" => "[\"minecraft\"]",
             "shader" => "[\"iris\",\"optifine\",\"canvas\"]",
-            _ => loader == "legacyfabric" ? "[\"legacy-fabric\"]" : $"[\"{loader}\"]",
+            _ => loader == "legacyfabric" ? "[\"legacy-fabric\"]" : loader == "quilt" ? "[\"quilt\",\"fabric\"]" : $"[\"{loader}\"]",
         };
         string url = $"{Modrinth}/project/{project}/version?loaders={Uri.EscapeDataString(loaders)}";
         if (!string.IsNullOrEmpty(mc) && mc != "?") url += $"&game_versions={Uri.EscapeDataString($"[\"{mc}\"]")}";
         var versions = (await Http.GetJson(url)).AsArray();
         return versions.FirstOrDefault(v => v?["version_type"]?.ToString() == "release") ?? versions.FirstOrDefault();
     }
+
+    /// <summary>True when a project has a build for this Minecraft version and loader.</summary>
+    public async Task<bool> HasModrinthVersion(string project, string mc, string loader) =>
+        await ModrinthVersion(project, "mod", mc, loader) != null;
 
     /// <summary>Installs a Modrinth project (and its required dependencies) into a build. Returns installed file names.</summary>
     public async Task<JsonArray> InstallModrinth(string buildId, string project, string kind, HashSet<string>? seen = null)

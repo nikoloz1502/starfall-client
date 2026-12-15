@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "starfall:skin_storm"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "starfall:skin_storm"
+      }
+    ]
+  }
+}

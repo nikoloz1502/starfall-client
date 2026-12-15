@@ -1,0 +1,14 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:broken",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "starfall:item/skin/elytra_frost"
+    },
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "starfall:item/skin/elytra_frost_broken"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/spear_in_hand",
+  "textures": {
+    "layer0": "starfall:item/skin/trident_emerald_in_hand"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:using_item",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "starfall:item/skin/shield_starfall"
+    },
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "starfall:item/skin/shield_starfall_blocking"
+    }
+  }
+}

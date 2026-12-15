@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "starfall:item/skin/pickaxe_shadow"
+  }
+}
