@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "starfall",
+  "version": "${version}",
+  "name": "Starfall",
+  "description": "Клиентское меню с HUD-модулями и полезными функциями: FPS, CPS, клавиши, координаты, броня, эффекты, зум, фулбрайт, свободный обзор, прицел. Меню — Right Shift.",
+  "authors": [
+    "Starfall"
+  ],
+  "license": "MIT",
+  "icon": "assets/starfall/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.starfall.client.StarfallClient"
+    ],
+    "voicechat": [
+      "dev.starfall.client.voice.StarfallVoicePlugin"
+    ]
+  },
+  "mixins": [
+    "starfall.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "voicechat": "*"
+  }
+}

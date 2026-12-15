@@ -1,0 +1,329 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using StarfallLauncher.Backend;
+
+namespace StarfallLauncher;
+
+/// <summary>Methods the HTML interface can call (window.api.call(name, args)).</summary>
+public sealed class Api
+{
+    private readonly MainForm form;
+    private Settings settings;
+    private Builds builds;
+    private Catalog catalog;
+    private FriendsStore friends;
+    private GameEngine engine;
+    private Updater updater;
+    private readonly Accounts accounts = Accounts.Load();
+    private (Version version, string url)? pendingLauncher;
+
+    public Api(MainForm form)
+    {
+        this.form = form;
+        settings = Settings.Load();
+        builds = new Builds(settings);
+        builds.ImportOldBuilds();
+        try { builds.SyncStarfall(); } catch { /* never blocks the launcher */ }
+        catalog = new Catalog(settings, builds, (text, value) => form.Emit("progress", new JsonObject { ["text"] = text, ["value"] = value }));
+        friends = new FriendsStore(settings, builds);
+        engine = NewEngine();
+        updater = new Updater(settings, Progress);
+    }
+
+    private void Progress(string text, double value) => form.Emit("progress", new JsonObject { ["text"] = text, ["value"] = value });
+
+    private GameEngine NewEngine() => new(settings, (text, value) => form.Emit("progress", new JsonObject { ["text"] = text, ["value"] = value }), form.Emit);
+
+    public const string SupportEmail = "starfallsupport@gmail.com";
+
+    private static string S(JsonNode? args, string key, string def = "") => args?[key]?.ToString() ?? def;
+    private static int I(JsonNode? args, string key, int def = 0) => int.TryParse(args?[key]?.ToString(), out int v) ? v : def;
+
+    public async Task<JsonNode?> Call(string method, JsonNode? a)
+    {
+        // client update, per-account profiles (offline skin + cosmetics kit) — StarfallLauncher.Extensions.LauncherBridge
+        var bridged = StarfallLauncher.Extensions.LauncherBridge.TryCall(this, method, a ?? new JsonObject());
+        if (bridged != null) return await bridged;
+        switch (method)
+        {
+            // ---- window
+            case "window.minimize": form.Invoke(() => form.WindowState = FormWindowState.Minimized); return null;
+            case "window.maximize":
+                form.Invoke(() => form.WindowState = form.WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized);
+                return null;
+            case "window.close": form.Invoke(form.Close); return null;
+            case "window.drag": form.Invoke(form.BeginDrag); return null;
+            case "open.url":
+                string url = S(a, "url");
+                if (url.StartsWith("https://")) Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                return null;
+
+            // ---- support
+            case "support.mail":
+                // opens the default mail app with the address, a subject and the launcher/Windows versions filled in
+                string subject = Uri.EscapeDataString("Starfall Launcher " + Updater.Current.ToString(3) + " — ");
+                string body = Uri.EscapeDataString("\n\n\n---\nStarfall Launcher " + Updater.Current.ToString(3) + "\n" + Environment.OSVersion.VersionString);
+                try
+                {
+                    Process.Start(new ProcessStartInfo($"mailto:{SupportEmail}?subject={subject}&body={body}") { UseShellExecute = true });
+                }
+                catch
+                {
+                    throw new Exception("NO_MAIL_APP");
+                }
+                return null;
+            case "support.copy":
+                form.Invoke(() => Clipboard.SetText(SupportEmail));
+                return null;
+            case "support.logs":
+                builds.OpenLogs(S(a, "id", settings.MainBuild));
+                return null;
+
+            // ---- settings
+            case "settings.get":
+                var o = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(settings))!.AsObject();
+                o["instancesResolved"] = builds.InstancesDir;
+                o["gameDir"] = GameEngine.Root;
+                o["launcherVersion"] = Updater.Current.ToString(3);
+                o["defaultRepo"] = Updater.DefaultRepo;
+                return o;
+            case "settings.set":
+                var updated = System.Text.Json.JsonSerializer.Deserialize<Settings>(a!.ToJsonString());
+                if (updated != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(updated.UpdateRepo)) updated.UpdateRepo = Updater.NormalizeRepo(updated.UpdateRepo);
+                    settings = updated;
+                    settings.Save();
+                    builds = new Builds(settings);
+                    catalog = new Catalog(settings, builds, (text, value) => form.Emit("progress", new JsonObject { ["text"] = text, ["value"] = value }));
+                    friends = new FriendsStore(settings, builds);
+                    engine = NewEngine();
+                    updater = new Updater(settings, Progress);
+                }
+                return null;
+            case "settings.pickFolder":
+                return form.Invoke(() =>
+                {
+                    using var dlg = new FolderBrowserDialog { SelectedPath = S(a, "start") };
+                    return dlg.ShowDialog(form) == DialogResult.OK ? (JsonNode?)JsonValue.Create(dlg.SelectedPath) : null;
+                });
+            case "settings.pickFile":
+                return form.Invoke(() =>
+                {
+                    using var dlg = new OpenFileDialog { Filter = S(a, "filter", "Все файлы|*.*") };
+                    return dlg.ShowDialog(form) == DialogResult.OK ? (JsonNode?)JsonValue.Create(dlg.FileName) : null;
+                });
+            case "settings.resetJava":
+                settings.JavaPath = "";
+                settings.Save();
+                return null;
+            case "settings.openDataFolder":
+                Directory.CreateDirectory(Settings.Dir);
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Settings.Dir + "\"") { UseShellExecute = true });
+                return null;
+
+            // ---- builds
+            case "builds.list": return builds.List();
+            case "builds.create": return JsonValue.Create(await CreateBuild(a));
+            case "builds.delete": builds.Delete(S(a, "id")); return null;
+            case "builds.open": builds.OpenFolder(S(a, "id")); return null;
+            case "builds.content": return builds.Content(S(a, "id"), S(a, "kind", "mod"));
+            case "builds.toggle": builds.Toggle(S(a, "id"), S(a, "kind", "mod"), S(a, "file")); return null;
+            case "builds.remove": builds.Remove(S(a, "id"), S(a, "kind", "mod"), S(a, "file")); return null;
+            case "builds.setMain":
+                settings.MainBuild = S(a, "id");
+                settings.Save();
+                return null;
+            case "mc.versions": return await Builds.MinecraftVersions();
+
+            // ---- play / updates
+            case "play.info":
+                var rel = builds.StarfallReleases();
+                var versions = new JsonArray();
+                foreach (var r in rel) versions.Add(new JsonObject { ["version"] = r.version.ToString(), ["minecraft"] = r.mc });
+                var supported = new JsonArray();
+                foreach (string v in Builds.StarfallVersions) supported.Add(v);
+                return new JsonObject { ["releases"] = versions, ["supported"] = supported, ["main"] = settings.MainBuild, ["running"] = GameEngine.IsRunning(settings.MainBuild) };
+            case "play.checkUpdates":
+            case "update.check":
+                var (added, launcherVer, launcherUrl) = await updater.Check();
+                pendingLauncher = launcherVer == null ? null : (launcherVer, launcherUrl!);
+                return new JsonObject { ["clients"] = added, ["launcher"] = launcherVer?.ToString(), ["configured"] = (settings.UpdateRepo + Updater.DefaultRepo).Trim().Length > 0 };
+            case "update.applyLauncher":
+                if (pendingLauncher == null) return null;
+                if (GameEngine.AnyRunning()) throw new Exception("Сначала закройте игру — лаунчер перезапустится для обновления");
+                await updater.StageLauncher(pendingLauncher.Value.url, pendingLauncher.Value.version);
+                form.BeginInvoke(() => Application.Exit());
+                return null;
+            case "play.launch":
+                string id = S(a, "id", settings.MainBuild);
+                var account = accounts.Current ?? throw new Exception("NO_ACCOUNT");
+                account = await accounts.Ready(account);
+                string installed = builds.PrepareLaunch(id);
+                await EnsureReplayMod(id);
+                await engine.Launch(id, builds.Describe(id), builds.GameDir(id), account, a?["server"]?.ToString());
+                if (settings.CloseOnLaunch) form.Invoke(() => form.WindowState = FormWindowState.Minimized);
+                return JsonValue.Create(installed);
+            case "builds.logs": builds.OpenLogs(S(a, "id")); return null;
+
+            // ---- servers tab
+            case "servers.ping": return await Servers.Ping(S(a, "address"));
+            case "servers.saved": return Servers.Saved(builds.GameDir(S(a, "build", settings.MainBuild)));
+            case "servers.add":
+                return JsonValue.Create(Servers.Add(builds.GameDir(S(a, "build", settings.MainBuild)), S(a, "name"), S(a, "address"), a?["favicon"]?.ToString()));
+
+            // ---- accounts
+            case "accounts.list": return accounts.Describe();
+            case "accounts.skinInfo":
+            {
+                var acc = accounts.Current ?? throw new Exception("Сначала войдите в аккаунт");
+                return await Skins.Info(await accounts.Ready(acc));
+            }
+            case "accounts.pickSkin":
+            {
+                string? file = form.Invoke(() =>
+                {
+                    using var dlg = new OpenFileDialog { Filter = "Скин Minecraft (*.png)|*.png" };
+                    return dlg.ShowDialog(form) == DialogResult.OK ? dlg.FileName : null;
+                });
+                return file == null ? null : Skins.Read(file);
+            }
+            case "accounts.setSkin":
+            {
+                var acc = accounts.Current ?? throw new Exception("Сначала войдите в аккаунт");
+                acc = await accounts.Ready(acc);
+                await Skins.Upload(acc, S(a, "path"), S(a, "variant", "classic"));
+                return await Skins.Info(acc);
+            }
+            case "accounts.setCape":
+            {
+                var acc = accounts.Current ?? throw new Exception("Сначала войдите в аккаунт");
+                acc = await accounts.Ready(acc);
+                await Skins.SetCape(acc, S(a, "id"));
+                return await Skins.Info(acc);
+            }
+            case "starfall.cosmetics": return builds.GetCosmetics();
+            case "starfall.setCosmetics":
+                if (GameEngine.AnyRunning()) throw new Exception("Закройте игру — Starfall перезапишет настройки при выходе");
+                return JsonValue.Create(builds.SetCosmetics(I(a, "hat"), I(a, "wings"), I(a, "aura")));
+            case "accounts.resetSkin":
+            {
+                var acc = accounts.Current ?? throw new Exception("Сначала войдите в аккаунт");
+                acc = await accounts.Ready(acc);
+                await Skins.Reset(acc);
+                return await Skins.Info(acc);
+            }
+            case "accounts.addOffline": accounts.AddOffline(S(a, "name")); return accounts.Describe();
+            case "accounts.select": accounts.Active = S(a, "uuid"); accounts.Save(); return accounts.Describe();
+            case "accounts.remove": accounts.Remove(S(a, "uuid")); return accounts.Describe();
+            case "accounts.loginMicrosoft":
+                var (code, error) = form.Invoke(() =>
+                {
+                    using var login = new LoginForm();
+                    login.ShowDialog(form);
+                    return (login.Code, login.Error);
+                });
+                if (code == null) throw new Exception(error ?? "вход отменён");
+                await accounts.LoginWithCode(code);
+                return accounts.Describe();
+
+            // ---- catalog
+            case "catalog.search":
+                string src = S(a, "source", "modrinth");
+                return src == "curseforge"
+                    ? await catalog.SearchCurseForge(S(a, "query"), S(a, "kind", "mod"), S(a, "mc"), S(a, "loader"), I(a, "offset"))
+                    : await catalog.SearchModrinth(S(a, "query"), S(a, "kind", "mod"), S(a, "mc"), S(a, "loader"), I(a, "offset"));
+            case "catalog.install":
+                string kind = S(a, "kind", "mod");
+                bool cf = S(a, "source") == "curseforge";
+                if (kind == "modpack")
+                    return cf ? await catalog.InstallCurseForgePack(S(a, "project"), S(a, "title"))
+                              : new JsonObject { ["id"] = await catalog.InstallModrinthPack(S(a, "project"), S(a, "title")), ["blocked"] = new JsonArray() };
+                return cf ? await catalog.InstallCurseForge(S(a, "build"), S(a, "project"), kind)
+                          : await catalog.InstallModrinth(S(a, "build"), S(a, "project"), kind);
+            case "catalog.importPack":
+                string? path = form.Invoke(() =>
+                {
+                    using var dlg = new OpenFileDialog { Filter = "Сборка Modrinth или CurseForge (*.mrpack;*.zip)|*.mrpack;*.zip" };
+                    return dlg.ShowDialog(form) == DialogResult.OK ? dlg.FileName : null;
+                });
+                if (path == null) return null;
+                if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    return await catalog.InstallCurseForgeZip(path, Path.GetFileNameWithoutExtension(path));
+                return new JsonObject { ["id"] = await catalog.InstallMrpack(path, Path.GetFileNameWithoutExtension(path)), ["blocked"] = new JsonArray() };
+            case "builds.optimize":
+                return await catalog.OptimizeBuild(S(a, "id"));
+            case "builds.hdr":
+                return await Hdr.Set(catalog, builds, S(a, "id"), a?["on"]?.GetValue<bool>() == true, Progress);
+            case "hdr.windows":
+            {
+                var st = Hdr.WindowsState();
+                return new JsonObject { ["supported"] = st.Supported, ["enabled"] = st.Enabled };
+            }
+            case "catalog.pickUp":
+                // files the user downloaded by hand from curseforge.com → moved from Downloads into the build
+                return catalog.PickUpDownloads(S(a, "build"), a?["files"] as JsonArray ?? new JsonArray());
+            case "catalog.cfReady":
+                return JsonValue.Create(catalog.HasCurseForgeKey);
+
+            // ---- friends
+            case "friends.get": return friends.Get();
+            case "friends.request": return JsonValue.Create(friends.Request(S(a, "name")));
+            case "friends.remove": friends.Remove(S(a, "name")); return null;
+        }
+        throw new Exception("Unknown method " + method);
+    }
+
+    /// <summary>
+    /// Starfall's replays are the real Replay Mod (Modrinth project "replaymod", GPL-3.0). Starfall builds for versions
+    /// it exists for (Fabric 1.21.11 and 1.16.x) get it once; if the player removes it later, it is not added again.
+    /// A failed download never blocks the game.
+    /// </summary>
+    private async Task EnsureReplayMod(string id)
+    {
+        try
+        {
+            var info = builds.Describe(id);
+            string mc = info["minecraft"]?.ToString() ?? "";
+            if (info["starfall"] == null || (mc != "1.21.11" && mc != "1.16.5") || builds.GetFlag(id, "replaymod")) return;
+            string mods = Path.Combine(builds.GameDir(id), "mods");
+            bool present = Directory.Exists(mods) && Directory.GetFiles(mods).Any(f => Path.GetFileName(f).StartsWith("replaymod", StringComparison.OrdinalIgnoreCase));
+            if (!present) await catalog.InstallModrinth(id, "replaymod", "mod");
+            builds.SetFlag(id, "replaymod", true);
+        }
+        catch
+        {
+            // offline or Modrinth unavailable: try again on the next launch
+        }
+    }
+
+    /// <summary>
+    /// Two kinds of builds: "vanilla" (any version and loader) and "starfall" (one of the supported versions, with the
+    /// right loader and the Starfall jar for that version installed).
+    /// </summary>
+    private async Task<string> CreateBuild(JsonNode? a)
+    {
+        string mc = S(a, "minecraft", "1.21.11");
+        bool starfall = S(a, "type") == "starfall";
+        string loader = S(a, "loader", "vanilla");
+        if (starfall)
+        {
+            if (!Builds.StarfallVersions.Contains(mc)) throw new Exception("Starfall пока есть только для " + string.Join(", ", Builds.StarfallVersions));
+            loader = mc == "1.8.9" ? "legacyfabric" : "fabric";
+        }
+        string id = await builds.Create(S(a, "name", starfall ? "Starfall " + mc : "Minecraft " + mc), mc, loader);
+        if (!starfall) return id;
+        Builds.SetInitialGameOptions(builds.GameDir(id));
+
+        // 1.21.11 is the full client and needs Fabric API; the 1.16.5 / 1.8.9 core ports only need the loader
+        if (mc == "1.21.11") await catalog.InstallModrinth(id, "P7dR8mSH", "mod");
+        if (builds.InstallStarfall(id, "latest") == null)
+        {
+            try { await updater.Check(); } catch { /* offline: the error below explains */ }
+            if (builds.InstallStarfall(id, "latest") == null)
+                throw new Exception($"Сборка создана, но файла Starfall для {mc} нет — положите starfall-client-*.jar в папку обновлений");
+        }
+        await EnsureReplayMod(id);
+        return id;
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "starfall",
+  "version": "${version}",
+  "name": "Starfall",
+  "description": "Starfall для Minecraft 1.8.9. Меню — Right Shift.",
+  "authors": ["Starfall"],
+  "license": "MIT",
+  "icon": "assets/starfall/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.starfall.v189.StarfallMod"] },
+  "mixins": ["starfall.mixins.json"],
+  "depends": { "fabricloader": ">=0.14.0", "minecraft": "1.8.9" }
+}

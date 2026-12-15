@@ -1,0 +1,35 @@
+/* The original materials and palettes on the current launcher layout. */
+:root[data-theme-artwork="legacy"][data-theme="aero"] {
+  --chrome-face:linear-gradient(#a6dcff,#5fb6ee 48%,#2b8bd6 51%,#4aa6e6);
+  --chrome-edge:#ffffffa6; --chrome-ink:#082f58; --chrome-muted:#0a3965;
+  --chrome-selected:linear-gradient(#e9faffd9,#9cdcffb5 49%,#60bbffb0 50%,#bcf0ffd2);
+  --launch-face:linear-gradient(#7cc8f6f5,#4aa8eaf7 46%,#2f8fd8fa 47%,#4db0eef4);
+  --launch-edge:#ffffffbf; --launch-ink:#072e55; --launch-muted:#0a3b68; --launch-star:#003e71;
+}
+:root[data-theme-artwork="legacy"][data-theme="aero"] #tab-play .play {
+  background:radial-gradient(120% 90% at 50% 0%,#b8fff0,#3fd6a8 45%,#10a873 46%,#3fe0b0);
+  box-shadow:inset 0 2px #fffc,inset 0 -5px 10px #005c3e52;
+}
+:root[data-theme-artwork="legacy"][data-theme="dreamcore"] {
+  --chrome-face:#f7faffe0; --chrome-edge:#fff; --chrome-selected:#fff;
+  --launch-face:#f7faffd9; --launch-edge:#fff; --launch-star:#6991d8;
+}
+:root[data-theme-artwork="legacy"][data-theme="dreamcore"] #tab-play .play { background:#ffffffdf; box-shadow:0 0 18px #fff9; }
+:root[data-theme-artwork="legacy"][data-theme="weirdcore"] {
+  --chrome-face:#171819; --chrome-edge:#818278; --chrome-selected:#383937;
+  --launch-face:repeating-linear-gradient(#1b1d1cf5 0 2px,#262624f5 2px 4px);
+  --launch-star:#ef8581;
+}
+:root[data-theme-artwork="legacy"][data-theme="weirdcore"] #tab-play .play { text-shadow:-2px 0 #ff444578,2px 0 #44dfed75; box-shadow:4px 4px #111; }
+:root[data-theme-artwork="legacy"][data-theme="mcweird"] {
+  --chrome-face:linear-gradient(#5c963c 0 4px,transparent 4px),repeating-linear-gradient(90deg,#0002 0 8px,transparent 8px 16px),#59402c;
+  --chrome-edge:#1d211a; --chrome-selected:#5b615c;
+  --launch-face:#191919e8; --launch-edge:#777; --launch-star:#ffff55;
+}
+:root[data-theme-artwork="legacy"][data-theme="mcweird"] #tab-play .play { background:#6f6f6f; box-shadow:inset 3px 3px #a8a8a8,inset -3px -3px #4a4a4a; }
+:root[data-theme-artwork="legacy"][data-theme="newyear"] {
+  --chrome-face:linear-gradient(#0c2a1c,#0a1f15); --chrome-edge:#375c48;
+  --launch-face:linear-gradient(#173828f5,#0a1a12f2); --launch-star:#ffd77a;
+}
+:root[data-theme-artwork="legacy"][data-theme="newyear"] #tab-play .play { background:repeating-linear-gradient(135deg,#c8283b 0 14px,#a91e32 14px 28px); }
+:root[data-theme-artwork="legacy"][data-theme="glass"] { --launch-face:#10253996; --launch-edge:#c8eeff8c; }

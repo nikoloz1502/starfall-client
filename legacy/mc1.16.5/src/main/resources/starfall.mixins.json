@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.starfall.v116.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": ["InGameHudMixin", "MinecraftClientMixin", "GameRendererMixin", "MouseMixin", "EntityMixin", "CameraMixin", "GameOptionsMixin", "HeldItemRendererMixin", "LivingEntitySwingMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

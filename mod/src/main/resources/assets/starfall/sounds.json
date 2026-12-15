@@ -1,0 +1,92 @@
+{
+  "ui.soft.click": {
+    "sounds": [
+      "starfall:ui/soft/click"
+    ]
+  },
+  "ui.soft.open": {
+    "sounds": [
+      "starfall:ui/soft/open"
+    ]
+  },
+  "ui.soft.close": {
+    "sounds": [
+      "starfall:ui/soft/close"
+    ]
+  },
+  "ui.soft.notice": {
+    "sounds": [
+      "starfall:ui/soft/notice"
+    ]
+  },
+  "ui.soft.error": {
+    "sounds": [
+      "starfall:ui/soft/error"
+    ]
+  },
+  "ui.soft.preview": {
+    "sounds": [
+      "starfall:ui/soft/preview"
+    ]
+  },
+  "ui.crystal.click": {
+    "sounds": [
+      "starfall:ui/crystal/click"
+    ]
+  },
+  "ui.crystal.open": {
+    "sounds": [
+      "starfall:ui/crystal/open"
+    ]
+  },
+  "ui.crystal.close": {
+    "sounds": [
+      "starfall:ui/crystal/close"
+    ]
+  },
+  "ui.crystal.notice": {
+    "sounds": [
+      "starfall:ui/crystal/notice"
+    ]
+  },
+  "ui.crystal.error": {
+    "sounds": [
+      "starfall:ui/crystal/error"
+    ]
+  },
+  "ui.crystal.preview": {
+    "sounds": [
+      "starfall:ui/crystal/preview"
+    ]
+  },
+  "ui.retro.click": {
+    "sounds": [
+      "starfall:ui/retro/click"
+    ]
+  },
+  "ui.retro.open": {
+    "sounds": [
+      "starfall:ui/retro/open"
+    ]
+  },
+  "ui.retro.close": {
+    "sounds": [
+      "starfall:ui/retro/close"
+    ]
+  },
+  "ui.retro.notice": {
+    "sounds": [
+      "starfall:ui/retro/notice"
+    ]
+  },
+  "ui.retro.error": {
+    "sounds": [
+      "starfall:ui/retro/error"
+    ]
+  },
+  "ui.retro.preview": {
+    "sounds": [
+      "starfall:ui/retro/preview"
+    ]
+  }
+}

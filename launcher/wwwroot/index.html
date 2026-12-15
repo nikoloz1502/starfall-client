@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Starfall Launcher</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="theme-identities.css">
+<link rel="stylesheet" href="legacy-themes.css">
+</head>
+<body>
+<canvas id="bg"></canvas>
+<video id="video-bg" aria-hidden="true" muted loop playsinline preload="none" hidden></video>
+<div id="app">
+  <header id="titlebar">
+    <div class="brand"><img src="logo.png" alt=""><span>STARFALL</span><em>LAUNCHER</em></div>
+    <div class="drag" id="drag"></div>
+    <div class="win">
+      <button aria-label="Свернуть" data-win="minimize">&#x2212;</button>
+      <button aria-label="Развернуть" data-win="maximize">&#x25A1;</button>
+      <button aria-label="Закрыть" data-win="close" class="close">&#x2715;</button>
+    </div>
+  </header>
+
+  <aside id="sidebar">
+    <nav>
+      <button class="tab active" data-tab="play"><span class="ico">&#x25B6;</span><span data-t>Играть</span></button>
+      <button class="tab" data-tab="servers"><span class="ico">&#x25C9;</span><span data-t>Серверы</span></button>
+      <button class="tab" data-tab="builds"><span class="ico">&#x25A6;</span><span data-t>Сборки</span></button>
+      <button class="tab" data-tab="skin"><span class="ico">&#x263A;</span><span data-t>Скин</span></button>
+      <button class="tab" data-tab="friends"><span class="ico">&#x2726;</span><span data-t>Друзья</span><span class="badge hidden" id="friends-badge"></span></button>
+      <button class="tab" data-tab="spotify"><span class="ico" aria-hidden="true">&#x266B;</span><span data-t>Spotify</span></button>
+      <button class="tab" data-tab="settings"><span class="ico">&#x2699;</span><span data-t>Настройки</span></button>
+    </nav>
+    <button id="account" class="account">
+      <div class="avatar" id="acc-avatar">?</div>
+      <div class="acc-text"><div class="bname" id="acc-name"></div><div class="bmeta" id="acc-type"></div></div>
+    </button>
+    <div id="progress" class="hidden">
+      <div class="ptext" id="ptext"></div>
+      <div class="pbar"><i id="pbar"></i></div>
+    </div>
+    <div class="sidefoot" id="sidefoot">Starfall Launcher</div>
+  </aside>
+
+  <main id="content">
+    <section id="tab-play" class="page active">
+      <div class="hero glass">
+        <div class="logo-big"><span class="star">&#x2726;</span>STARFALL</div>
+        <div class="israel-chip hidden"><span aria-hidden="true">&#x2721;</span><span data-t>Израиль</span></div>
+        <button id="play" class="play"><span id="play-label" data-t>ИГРАТЬ</span></button>
+        <div class="pickers">
+          <label><span data-t>Сборка</span><select id="pick-build"></select></label>
+          <label><span data-t>Версия Starfall</span><select id="pick-version"></select></label>
+        </div>
+        <div class="play-tools" aria-label="Действия со сборкой">
+          <button id="play-favorite" class="btn small" type="button" aria-pressed="false">☆</button>
+          <button id="play-folder" class="btn small" type="button" data-t>Папка сборки</button>
+          <button id="play-logs" class="btn small" type="button" data-t>Логи</button>
+        </div>
+        <div class="status" id="play-status"></div>
+      </div>
+      <details class="play-news">
+        <summary data-t>Что нового</summary>
+        <div class="news glass">
+          <div class="news-head"><button class="link" id="check-updates" data-t>Проверить обновления</button></div>
+          <div id="news-list"></div>
+        </div>
+      </details>
+    </section>
+
+    <section id="tab-servers" class="page">
+      <div class="srv-top glass">
+        <label class="srv-pick"><span data-t>Сборка</span><select id="srv-build"></select></label>
+        <input id="srv-address" type="text" autocomplete="off" spellcheck="false" data-tp="Свой сервер: адрес" aria-label="Адрес сервера">
+        <button class="btn accent" id="srv-play" data-t>Играть</button>
+        <button class="btn" id="srv-add" data-t>Добавить</button>
+        <button class="btn" id="srv-refresh" title="Обновить" aria-label="Обновить">&#x21bb;</button>
+      </div>
+      <div class="hint" data-t>«Играть» сразу заходит на сервер и не засоряет твой список серверов. «Добавить» сохраняет сервер в списке выбранной сборки.</div>
+      <div id="srv-langs" class="srv-langs"></div>
+      <div id="srv-grid" class="srv-grid"></div>
+    </section>
+
+    <section id="tab-builds" class="page">
+      <div class="builds">
+        <div class="col-list">
+          <div class="row gap">
+            <button class="btn accent" id="new-build" data-t>+ Новая сборка</button>
+            <button class="btn" id="import-pack" data-t>Импорт .mrpack</button>
+          </div>
+          <div class="build-filters">
+            <input id="find-build" type="search" autocomplete="off" data-tp="Название, версия или загрузчик" aria-label="Поиск сборок">
+            <button id="favorite-only" class="btn small" type="button" aria-pressed="false" data-t>★ Избранное</button>
+          </div>
+          <div id="build-list" class="list"></div>
+        </div>
+        <div class="col-detail" id="build-detail"></div>
+      </div>
+    </section>
+
+    <section id="tab-friends" class="page">
+      <div class="friends">
+        <div class="col-list">
+          <div class="row gap">
+            <input id="friend-name" maxlength="16" data-tp="Ник игрока...">
+            <button class="btn accent" id="friend-add" data-t>Добавить</button>
+          </div>
+          <div class="hint" id="friend-hint"></div>
+          <div id="friend-list" class="list"></div>
+        </div>
+        <div class="col-detail" id="friend-chat"></div>
+      </div>
+    </section>
+
+    <section id="tab-skin" class="page">
+      <div class="skinpage" id="skin-page"></div>
+    </section>
+
+    <section id="tab-spotify" class="page">
+      <div class="spotify-panel glass" aria-labelledby="spotify-title">
+        <h1 id="spotify-title">Spotify</h1>
+        <form id="spotify-form">
+          <label for="spotify-link" data-t>Ссылка на трек, альбом, плейлист или подкаст</label>
+          <div class="spotify-controls">
+            <input id="spotify-link" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="512" placeholder="https://open.spotify.com/…" required>
+            <button type="submit" class="btn accent" data-t>Загрузить плеер</button>
+          </div>
+        </form>
+        <p id="spotify-error" class="hint" role="alert" hidden></p>
+        <div id="spotify-player" hidden></div>
+        <div class="spotify-actions">
+          <a id="spotify-open" class="btn" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" data-t>Открыть Spotify</a>
+          <button type="button" class="btn" id="spotify-stop" hidden data-t>Закрыть плеер</button>
+        </div>
+        <p class="hint spotify-hint" data-t>Spotify может использовать cookies и воспроизводить только фрагмент трека.</p>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="page">
+      <div class="settings" id="settings"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="hidden"><div class="box glass" id="modal-box"></div></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="i18n-extra.js"></script>
+<script src="i18n.js"></script>
+<script src="themes.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+<script src="servers.js"></script>
+<script src="spotify.js"></script>
+<script src="panoramas.js"></script>
+<script src="legacy-panoramas.js"></script>
+<script src="video-wallpaper.js"></script>
+<script src="bg.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+package dev.starfall.client.module.hud;
+
+import dev.starfall.client.module.Category;
+import dev.starfall.client.module.HudModule;
+import dev.starfall.client.module.Module;
+import dev.starfall.client.module.ModuleManager;
+import dev.starfall.client.setting.BoolSetting;
+import dev.starfall.client.setting.ModeSetting;
+import dev.starfall.client.setting.SliderSetting;
+import dev.starfall.client.util.Render;
+import java.util.List;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
+
+public final class DynamicIslandModule extends Module {
+   private final ModeSetting position = this.add(new ModeSetting("position", "Расположение острова", 0, "Плавающий", "У края"));
+   private final SliderSetting size = this.add(new SliderSetting("size", "Размер", 65.0, 115.0, 5.0, 80.0, "%"));
+   private final BoolSetting hideDuplicate = this.add(new BoolSetting("hide_duplicate", "Скрывать копию HUD-виджета", true));
+   private final List<HudModule> widgets;
+   private final ModeSetting widget;
+
+   public DynamicIslandModule(List<HudModule> widgets) {
+      super("dynamic_island", "Dynamic Island", "Выводит выбранный HUD-виджет вверху экрана", Category.HUD, false);
+      this.widgets = List.copyOf(widgets);
+      this.widget = this.add(new ModeSetting("widget", "HUD-виджет", 0, widgets.stream().map(w -> w.name).toArray(String[]::new)));
+   }
+
+   public HudModule render(DrawContext ctx) {
+      if (!this.isEnabled()) {
+         return null;
+      } else {
+         HudModule content = this.widgets.get(this.widget.get());
+         if (!content.shouldRender()) {
+            return null;
+         } else {
+            int sw = ctx.getScaledWindowWidth();
+            int sh = ctx.getScaledWindowHeight();
+            int contentW = Math.max(1, content.getWidth(false));
+            int contentH = Math.max(1, content.getHeight(false));
+            float zoom = this.size.getFloat() / 100.0F;
+            float scale = Math.min(0.88F * zoom, Math.min(Math.min(190.0F * zoom, sw * 0.58F) / contentW, Math.min(36.0F * zoom, sh * 0.2F) / contentH));
+            if (scale < 0.38F) {
+               return null;
+            } else {
+               int width = Math.max(Math.round(78.0F * zoom), Math.round(contentW * scale + 27.0F * zoom));
+               int height = Math.max(Math.round(18.0F * zoom), Math.round(contentH * scale + 4.0F * zoom));
+               boolean atEdge = this.position.is(1);
+               int x = (sw - width) / 2;
+               int y = atEdge ? 0 : 6;
+               int radius = ModuleManager.INTERFACE.smoothShapes.on() ? height / 2 : 0;
+               int face = -116782318;
+               Render.round(ctx, x - 1, y + 2, width + 2, height + 1, 1006632960, radius);
+               Render.round(ctx, x, y, width, height, face, radius);
+               if (atEdge && radius > 0) {
+                  ctx.fill(x, y, x + width, y + radius, face);
+               }
+
+               TextRenderer font = MinecraftClient.getInstance().textRenderer;
+               ctx.getMatrices().pushMatrix();
+               ctx.getMatrices().translate(x + 8.0F * zoom, y + (height - (9 - 1) * zoom) / 2.0F);
+               ctx.getMatrices().scale(zoom, zoom);
+               ctx.drawText(font, "✦", 0, 0, -1578241, false);
+               ctx.getMatrices().popMatrix();
+               int contentStart = x + Math.round(17.0F * zoom);
+               ctx.enableScissor(contentStart, y, x + width - Math.round(5.0F * zoom), y + height);
+
+               try {
+                  float contentLeft = Math.max((float)contentStart, x + (width - contentW * scale) / 2.0F + 3.0F * zoom);
+                  content.renderInIsland(ctx, contentLeft, y + (height - contentH * scale) / 2.0F, scale);
+               } finally {
+                  ctx.disableScissor();
+               }
+
+               return this.hideDuplicate.on() ? content : null;
+            }
+         }
+      }
+   }
+}

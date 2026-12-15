@@ -1,0 +1,24 @@
+plugins {
+	id "net.fabricmc.fabric-loom-remap" version "${loom_version}"
+	id "legacy-looming" version "${loom_version}"
+}
+version = project.mod_version + "-mc1.8.9"
+group = 'dev.starfall'
+base { archivesName = 'starfall-client' }
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings(legacy.yarn(project.minecraft_version, project.yarn_build))
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+processResources {
+	inputs.property "version", project.mod_version
+	filesMatching("fabric.mod.json") { expand "version": project.mod_version }
+}
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = "UTF-8"
+	it.options.release = 8
+}
+
+sourceSets.main.java.srcDir "../common/java"
+sourceSets.main.resources.srcDir "../common/resources"

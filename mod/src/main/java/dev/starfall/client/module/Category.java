@@ -1,0 +1,25 @@
+package dev.starfall.client.module;
+
+public enum Category {
+	HUD("HUD"),
+	COMBAT("Бой"),
+	GAMEPLAY("Геймплей"),
+	VISUAL("Визуал"),
+	PERFORMANCE("Оптимизация"),
+	/** Client settings; shown as its own sidebar entry, not as a card. */
+	CLIENT("Интерфейс");
+
+	public final String title;
+
+	Category(String title) {
+		this.title = title;
+	}
+
+	public String label() {
+		return dev.starfall.client.util.L.t(title);
+	}
+
+	public boolean listed() {
+		return this != CLIENT;
+	}
+}

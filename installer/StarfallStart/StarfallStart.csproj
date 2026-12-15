@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- StarfallStart.exe: the Start-menu shortcut. Checks GitHub for a newer StarfallSetup, updates, then opens the launcher. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>10</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>StarfallStart</AssemblyName>
+    <RootNamespace />
+    <ApplicationIcon>../starfall.ico</ApplicationIcon>
+    <Version>1.4.6.3</Version>
+    <Product>Starfall Launcher</Product>
+    <Company>Starfall</Company>
+    <ApplicationManifest>../app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+</Project>
+
+
+
+
+
+
+
+
+
+
+
+
+

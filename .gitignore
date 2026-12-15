@@ -1,0 +1,16 @@
+# build output
+.gradle/
+build/
+run/
+out/
+bin/
+obj/
+publish/
+publish-sc/
+.vs/
+.idea/
+*.user
+
+# never commit keys
+*.key
+*.env
