@@ -1259,12 +1259,22 @@ def main():
                 else:
                     icon = make_trident(tid, th)
                     if tid in ('coral', 'thunder'): trident_decorate(icon, icon.gmap, th, tid)
-                    hand = flip_all(icon); swap = 1.0
-                save_tex(icon, f'textures/item/skin/{key}.png', tid); save_tex(hand, f'textures/item/skin/{key}_in_hand.png', tid)
-                model(key, 'minecraft:item/generated'); model(key + '_in_hand', 'minecraft:item/spear_in_hand')
+                    hand = None; swap = 1.0
+                save_tex(icon, f'textures/item/skin/{key}.png', tid)
+                model(key, 'minecraft:item/generated')
+                if hand is not None:
+                    save_tex(hand, f'textures/item/skin/{key}_in_hand.png', tid)
+                    model(key + '_in_hand', 'minecraft:item/spear_in_hand')
+                else:
+                    save(make_trident_3d(tid, th), f'textures/item/skin/{key}_3d.png')
+                    write_trident_models(js, key)
                 item = {'model': {'type': 'minecraft:select', 'property': 'minecraft:display_context',
                                   'cases': [{'when': ['gui', 'ground', 'fixed', 'on_shelf'], 'model': {'type': 'minecraft:model', 'model': 'starfall:item/skin/' + key}}],
                                   'fallback': {'type': 'minecraft:model', 'model': f'starfall:item/skin/{key}_in_hand'}}}
+                if kind == 'trident':
+                    item['model']['fallback'] = {'type': 'minecraft:condition', 'property': 'minecraft:using_item',
+                                                 'on_false': {'type': 'minecraft:model', 'model': f'starfall:item/skin/{key}_in_hand'},
+                                                 'on_true': {'type': 'minecraft:model', 'model': f'starfall:item/skin/{key}_throwing'}}
                 if swap != 1.0: item['swap_animation_scale'] = swap
                 js(item, f'items/skin/{key}.json'); previews[key] = icon
             elif kind == 'bow':
@@ -1322,14 +1332,50 @@ def main():
     print(len(previews), 'skins')
 
 
+def make_trident_3d(tid, th):
+    """The trident's entity texture (32 x 32) in the skin's colours: prongs and base are metal, the pole is the grip."""
+    head = lambda x, y: y < 6 and not (x >= 12)
+    img, g, f = recolor(vanilla('entity/trident'), lambda p, x, y: 'metal' if head(x, y) else 'grip', th)
+    return finish(img, g, f, th, 'trident3d' + tid, 0.6)
+
+
+def write_trident_models(js, key):
+    """A 3D trident shaped like vanilla's (TridentEntityModel), so it looks and sits in the hand the same way.
+    The special trident renderer draws the model flipped (scale 1, -1, -1) in the same frame as json models; json
+    coordinates must stay within -16..32, so the model is built at half size around the centre and the displays
+    are scaled up twice."""
+    t = 'starfall:item/skin/' + key + '_3d'
+    def cub(name, uv, x, y, z, w, h, d):
+        # model box -> flipped item space (pixels) -> half size around 8
+        x0, x1, y0, y1, z0, z1 = x, x + w, -(y + h), -y, -(z + d), -z
+        hv = lambda c: round(8 + (c - 8) / 2, 4)
+        u, v = uv
+        q = lambda a, b, c2, d2: [a / 2, b / 2, c2 / 2, d2 / 2]   # 32 px texture -> 0..16 uv
+        k, l, m, n, o = u + d, u + d + w, u + d + w + w, u + d + w + d, u + d + w + d + w
+        p, qq, r = v, v + d, v + d + h
+        faces = {'south': {'uv': q(k, qq, l, r)}, 'north': {'uv': q(n, qq, o, r)}, 'west': {'uv': q(u, qq, k, r)},
+                 'east': {'uv': q(l, qq, n, r)}, 'up': {'uv': q(k, p, l, qq)}, 'down': {'uv': q(l, qq, m, p)}}
+        for fc in faces.values(): fc['texture'] = '#0'
+        return {'name': name, 'from': [hv(x0), hv(y0), hv(z0)], 'to': [hv(x1), hv(y1), hv(z1)], 'faces': faces}
+    els = [cub('pole', (0, 6), -0.5, 2, -0.5, 1, 25, 1), cub('base', (4, 0), -1.5, 0, -0.5, 3, 2, 1),
+           cub('left_spike', (4, 3), -2.5, -3, -0.5, 1, 4, 1), cub('middle_spike', (0, 0), -0.5, -4, -0.5, 1, 4, 1),
+           cub('right_spike', (4, 3), 1.5, -3, -0.5, 1, 4, 1)]
+    def doubled(name):
+        d = json.loads(JAR.read(f'assets/minecraft/models/item/{name}.json'))['display']
+        return {k2: dict(e, scale=[c * 2 for c in e.get('scale', [1, 1, 1])]) for k2, e in d.items() if k2.startswith(('thirdperson', 'firstperson'))}
+    for suffix, vanilla_name in (('_in_hand', 'trident_in_hand'), ('_throwing', 'trident_throwing')):
+        js({'gui_light': 'front', 'textures': {'0': t, 'particle': t}, 'elements': els, 'display': doubled(vanilla_name)},
+           f'models/item/skin/{key}{suffix}.json')
+
+
 def write_shield_models(js, key):
     t = 'starfall:item/skin/' + key
     u = lambda x0, y0, x1, y1: [x0 / 4, y0 / 4, x1 / 4, y1 / 4]   # 64x64 layout of the shield texture, in model units
-    plate = {'from': [2, -3, 9], 'to': [14, 19, 10], 'faces': {
+    plate = {'from': [-6, -11, 1], 'to': [6, 11, 2], 'faces': {
         'south': {'uv': u(1, 1, 13, 23), 'texture': '#0'}, 'north': {'uv': u(14, 1, 26, 23), 'texture': '#0'},
         'east': {'uv': u(0, 1, 1, 23), 'texture': '#0'}, 'west': {'uv': u(13, 1, 14, 23), 'texture': '#0'},
         'up': {'uv': u(1, 0, 13, 1), 'texture': '#0'}, 'down': {'uv': u(13, 0, 25, 1), 'texture': '#0'}}}
-    handle = {'from': [7, 5, 3], 'to': [9, 11, 9], 'faces': {f: {'uv': u(26, 6, 32, 12) if f in ('east', 'west') else u(32, 6, 34, 12) if f in ('north', 'south') else u(32, 0, 34, 6), 'texture': '#0'}
+    handle = {'from': [-1, -3, -5], 'to': [1, 3, 1], 'faces': {f: {'uv': u(26, 6, 32, 12) if f in ('east', 'west') else u(32, 6, 34, 12) if f in ('north', 'south') else u(32, 0, 34, 6), 'texture': '#0'}
                                                             for f in ('north', 'south', 'east', 'west', 'up', 'down')}}
     base = {'gui_light': 'front', 'textures': {'0': t, 'particle': t}, 'elements': [plate, handle]}
     hold = dict(base, display={

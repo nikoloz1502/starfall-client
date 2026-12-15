@@ -163,6 +163,9 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.8 · лаунчер 1.4.7.8", [
+    ["Трезубцы из скинов в руке теперь объёмные и того же размера, что обычный трезубец, а не огромная плоская картинка", "Trident skins are 3D in your hand now and the same size as a normal trident, not a huge flat picture"],
+    ["Щиты из скинов больше не висят рядом с рукой: они сдвигались на полблока, теперь держатся как обычный щит", "Shield skins no longer float next to your hand: they were half a block off, now they sit like a normal shield"]]],
   ["Starfall 1.3.5.7 · лаунчер 1.4.7.7", [
     ["GPS из чата: напиши .gps X Y Z название (или .gps X Z название), и GPS поведёт туда. Знак ~ значит твою координату, .gps off выключает GPS. В чат сервера это не уходит", "GPS from chat: type .gps X Y Z name (or .gps X Z name) and the GPS leads you there. ~ means your own coordinate, .gps off turns the GPS off. Nothing is sent to the server chat"],
     ["Аксессуары и крылья больше не улетают вперёд на большой скорости с ресурспаками анимаций вроде Fresh Animations", "Accessories and wings no longer fly ahead of you at high speed with animation packs like Fresh Animations"]]],
