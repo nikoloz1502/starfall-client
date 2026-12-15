@@ -163,6 +163,9 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.2 · лаунчер 1.4.7.2", [
+    ["Тотем «Мой скин» стал в полный рост, как настоящий персонаж: голова, туловище, ноги и руки до кистей, так что перчатки и рукава теперь видно", "The \"My skin\" totem is now full height like a real character: head, body, legs and arms down to the hands, so gloves and sleeves show"],
+    ["С обратной стороны тотема теперь твоя спина из скина, а не то же самое лицо", "The back of the totem now shows your back from the skin, not the same front again"]]],
   ["Starfall 1.3.5.1 · лаунчер 1.4.7.1: скины на всё и HDR везде", [
     ["Скины переделаны: теперь они в форме обычных предметов, просто красивее и в двойном разрешении. Топор смотрит в ту же сторону, булава такая же большая, броня закрывает то же, что обычная", "Skins were redone: they keep the shape of normal items, just prettier and at double resolution. The axe faces the same way, the mace is as big, armor covers what normal armor covers"],
     ["Скин выбирается под материал: например, алмазному мечу один, незеритовому другой. Или сразу на все", "A skin is chosen per material, for example one for the diamond sword and another for the netherite one. Or one for all"],

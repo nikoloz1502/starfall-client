@@ -483,19 +483,32 @@ def make_wings(tid, th):
     return img, icon, broken
 
 
-def make_totem_placeholder():
-    """A plain figure; the mod paints the player's own skin over it at runtime."""
-    img = Img(16, 16)
-    body = C('8a8a96'); dark = C('4a4a56'); face = C('c8b8a0')
-    for y in range(16):
-        for x in range(16):
+def make_totem_placeholder(back=False):
+    """A plain 32x32 figure (front or back); the mod paints the player's own skin over it at runtime."""
+    img = Img(32, 32)
+    body = C('8a8a96'); dark = C('4a4a56'); face = C('6a6a76') if back else C('c8b8a0')
+    for y in range(32):
+        for x in range(32):
             c = None
-            if 4 <= x <= 11 and 0 <= y <= 7: c = face if 1 <= y <= 6 and 5 <= x <= 10 else dark
-            elif 4 <= x <= 11 and 8 <= y <= 13: c = body
-            elif (2 <= x <= 3 or 12 <= x <= 13) and 8 <= y <= 12: c = body
-            elif (4 <= x <= 7 or 8 <= x <= 11) and 14 <= y <= 15: c = dark
+            if 12 <= x <= 19 and y <= 7: c = face if not back and 1 <= y <= 6 and 13 <= x <= 18 else dark
+            elif 12 <= x <= 19 and 8 <= y <= 19: c = body
+            elif (8 <= x <= 11 or 20 <= x <= 23) and 8 <= y <= 19: c = body if y < 17 else face
+            elif 12 <= x <= 19 and 20 <= y <= 31: c = dark
             if c: img.px[y][x] = c
     return img
+
+
+def write_totem_model(js, key):
+    """Two sided: the front of the skin on one side, its back on the other (a generated item shows one picture twice)."""
+    t = 'starfall:item/skin/' + key
+    js({'gui_light': 'front', 'textures': {'front': t, 'back': t + '_back', 'particle': t},
+        'elements': [{'from': [0, 0, 7.5], 'to': [16, 16, 8.5], 'faces': {
+            'south': {'uv': [0, 0, 16, 16], 'texture': '#front'}, 'north': {'uv': [0, 0, 16, 16], 'texture': '#back'}}}],
+        'display': {'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, 0], 'scale': [0.5, 0.5, 0.5]},
+                    'head': {'rotation': [0, 180, 0], 'translation': [0, 13, 7], 'scale': [1, 1, 1]},
+                    'thirdperson_righthand': {'rotation': [0, 0, 0], 'translation': [0, 3, 1], 'scale': [0.55, 0.55, 0.55]},
+                    'firstperson_righthand': {'rotation': [0, -90, 25], 'translation': [1.13, 3.2, 1.13], 'scale': [0.68, 0.68, 0.68]},
+                    'fixed': {'rotation': [0, 180, 0], 'scale': [1, 1, 1]}}}, f'models/item/skin/{key}.json')
 
 
 # ------------------------------------------------------------------------------------------------------------- writing
@@ -599,7 +612,8 @@ def main():
                 previews[key] = wing
             elif kind == 'totem':
                 img = make_totem_placeholder(); save(img, f'textures/item/skin/{key}.png')
-                model(key, 'minecraft:item/generated'); simple_item(key); previews[key] = img
+                save(make_totem_placeholder(True), f'textures/item/skin/{key}_back.png')
+                write_totem_model(js, key); simple_item(key); previews[key] = img
     write_java(out)
     write_previews(out, previews)
     print(len(previews), 'skins')

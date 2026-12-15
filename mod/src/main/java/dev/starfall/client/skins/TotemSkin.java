@@ -8,6 +8,7 @@ import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.util.Atlases;
 import net.minecraft.util.Identifier;
 
@@ -20,6 +21,7 @@ import java.io.InputStream;
 public final class TotemSkin {
 	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("starfall");
 	private static final Identifier SPRITE = Identifier.of("starfall", "item/skin/totem_self");
+	private static final Identifier SPRITE_BACK = Identifier.of("starfall", "item/skin/totem_self_back");
 	private static String done = "";
 	private static int wait;
 
@@ -32,11 +34,15 @@ public final class TotemSkin {
 		if (!"self".equals(WeaponSkins.chosen(WeaponSkins.Kind.TOTEM, ""))) return;
 		try {
 			SpriteAtlasTexture atlas = mc.getAtlasManager().getAtlasTexture(Atlases.ITEMS);
-			Sprite sprite = atlas.getSprite(SPRITE);
-			if (sprite == null || !sprite.getContents().getId().equals(SPRITE)) return;
-			Identifier skin = mc.player.getSkin().body().texturePath();
+			Sprite front = atlas.getSprite(SPRITE), back = atlas.getSprite(SPRITE_BACK);
+			if (front == null || back == null || !front.getContents().getId().equals(SPRITE) || !back.getContents().getId().equals(SPRITE_BACK)) return;
+			int size = front.getContents().getWidth();
+			if (size != 32 || back.getContents().getWidth() != 32) return;
+			var skinTextures = mc.player.getSkin();
+			Identifier skin = skinTextures.body().texturePath();
+			boolean slim = skinTextures.model() == PlayerSkinType.SLIM;
 			GpuTexture gpu = atlas.getGlTexture();
-			String key = skin + "|" + System.identityHashCode(gpu) + "|" + sprite.getX() + "," + sprite.getY();
+			String key = skin + "|" + slim + "|" + System.identityHashCode(gpu) + "|" + front.getX() + "," + front.getY() + "|" + back.getX() + "," + back.getY();
 			if (key.equals(done)) return;
 			NativeImage src = null;
 			boolean own = false;
@@ -49,15 +55,9 @@ public final class TotemSkin {
 				}
 			}
 			if (src == null) return;
-			try (NativeImage totem = build(src)) {
-				var enc = RenderSystem.getDevice().createCommandEncoder();
-				int levels = gpu.getMipLevels();
-				enc.writeToTexture(gpu, totem, 0, 0, sprite.getX(), sprite.getY(), 16, 16, 0, 0);
-				for (int l = 1; l < levels && (16 >> l) > 0; l++) {
-					try (NativeImage mip = downscale(totem, 16 >> l)) {
-						enc.writeToTexture(gpu, mip, l, 0, sprite.getX() >> l, sprite.getY() >> l, 16 >> l, 16 >> l, 0, 0);
-					}
-				}
+			try (NativeImage f = build(src, slim, false); NativeImage b = build(src, slim, true)) {
+				upload(gpu, f, front);
+				upload(gpu, b, back);
 			} finally {
 				if (own) src.close();
 			}
@@ -65,6 +65,17 @@ public final class TotemSkin {
 		} catch (Throwable e) {
 			LOG.warn("Starfall: totem skin failed: {}", e.toString());
 			wait = 200;
+		}
+	}
+
+	private static void upload(GpuTexture gpu, NativeImage img, Sprite sprite) {
+		var enc = RenderSystem.getDevice().createCommandEncoder();
+		int size = img.getWidth();
+		enc.writeToTexture(gpu, img, 0, 0, sprite.getX(), sprite.getY(), size, size, 0, 0);
+		for (int l = 1; l < gpu.getMipLevels() && (size >> l) > 0; l++) {
+			try (NativeImage mip = downscale(img, size >> l)) {
+				enc.writeToTexture(gpu, mip, l, 0, sprite.getX() >> l, sprite.getY() >> l, size >> l, size >> l, 0, 0);
+			}
 		}
 	}
 
@@ -83,25 +94,45 @@ public final class TotemSkin {
 		return base | 0xFF000000;
 	}
 
-	/** Head on top, body, arms out to the sides and short legs, like a classic totem. */
-	static NativeImage build(NativeImage s) {
+	/** Copies a w x h face of the skin (plus its outer layer, if any) to (dx, dy), optionally mirrored. */
+	private static void face(NativeImage t, NativeImage s, int dx, int dy, int w, int h, int u, int v, int ou, int ov, boolean mirror) {
+		for (int j = 0; j < h; j++)
+			for (int i = 0; i < w; i++) {
+				int si = mirror ? w - 1 - i : i;
+				t.setColorArgb(dx + i, dy + j, px(s, u + si, v + j, ou < 0 ? -1 : ou + si, ov < 0 ? -1 : ov + j));
+			}
+	}
+
+	/**
+	 * The player at real proportions on a 32x32 picture: head 8, body 12, legs 12, arms down to the hands.
+	 * back = the figure seen from behind (for the other side of the totem).
+	 */
+	static NativeImage build(NativeImage s, boolean slim, boolean back) {
 		boolean wide = s.getHeight() >= 64;
-		NativeImage t = new NativeImage(16, 16, true);
-		for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) t.setColorArgb(x, y, 0);
-		for (int j = 0; j < 8; j++)
-			for (int i = 0; i < 8; i++) t.setColorArgb(4 + i, j, px(s, 8 + i, 8 + j, 40 + i, 8 + j));
-		for (int j = 0; j < 6; j++)
-			for (int i = 0; i < 8; i++) t.setColorArgb(4 + i, 8 + j, px(s, 20 + i, 20 + 2 * j, wide ? 20 + i : -1, wide ? 36 + 2 * j : -1));
-		for (int j = 0; j < 5; j++)
-			for (int i = 0; i < 2; i++) {
-				t.setColorArgb(2 + i, 8 + j, px(s, 45 + i, 20 + 2 * j, wide ? 45 + i : -1, wide ? 36 + 2 * j : -1));
-				t.setColorArgb(12 + i, 8 + j, wide ? px(s, 37 + i, 52 + 2 * j, 53 + i, 52 + 2 * j) : px(s, 46 - i, 20 + 2 * j, -1, -1));
-			}
-		for (int j = 0; j < 2; j++)
-			for (int i = 0; i < 4; i++) {
-				t.setColorArgb(4 + i, 14 + j, px(s, 4 + i, 26 + 4 * j, wide ? 4 + i : -1, wide ? 42 + 4 * j : -1));
-				t.setColorArgb(8 + i, 14 + j, wide ? px(s, 20 + i, 58 + 4 * j, 4 + i, 58 + 4 * j) : px(s, 7 - i, 26 + 4 * j, -1, -1));
-			}
+		int aw = slim ? 3 : 4;
+		int x0 = (32 - (2 * aw + 8)) / 2, bx = x0 + aw;
+		NativeImage t = new NativeImage(32, 32, true);
+		for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) t.setColorArgb(x, y, 0);
+		if (!back) {
+			face(t, s, bx, 0, 8, 8, 8, 8, 40, 8, false);                                   // head + hat
+			face(t, s, bx, 8, 8, 12, 20, 20, wide ? 20 : -1, 36, false);                   // body + jacket
+			face(t, s, x0, 8, aw, 12, 44, 20, wide ? 44 : -1, 36, false);                  // right arm (viewer's left)
+			if (wide) face(t, s, bx + 8, 8, aw, 12, 36, 52, 52, 52, false);                 // left arm
+			else face(t, s, bx + 8, 8, aw, 12, 44, 20, -1, -1, true);
+			face(t, s, bx, 20, 4, 12, 4, 20, wide ? 4 : -1, 36, false);                    // right leg
+			if (wide) face(t, s, bx + 4, 20, 4, 12, 20, 52, 4, 52, false);                  // left leg
+			else face(t, s, bx + 4, 20, 4, 12, 4, 20, -1, -1, true);
+		} else {
+			face(t, s, bx, 0, 8, 8, 24, 8, 56, 8, false);
+			face(t, s, bx, 8, 8, 12, 32, 20, wide ? 32 : -1, 36, false);
+			// seen from behind the left arm and leg are on the viewer's left
+			if (wide) face(t, s, x0, 8, aw, 12, 40 + aw, 52, 56 + aw, 52, false);
+			else face(t, s, x0, 8, aw, 12, 48 + aw, 20, -1, -1, true);
+			face(t, s, bx + 8, 8, aw, 12, 48 + aw, 20, wide ? 48 + aw : -1, 36, false);
+			if (wide) face(t, s, bx, 20, 4, 12, 28, 52, 12, 52, false);
+			else face(t, s, bx, 20, 4, 12, 12, 20, -1, -1, true);
+			face(t, s, bx + 4, 20, 4, 12, 12, 20, wide ? 12 : -1, 36, false);
+		}
 		return t;
 	}
 
