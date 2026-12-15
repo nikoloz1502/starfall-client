@@ -163,6 +163,9 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.6 · лаунчер 1.4.7.6", [
+    ["Крылья из скинов стали объёмными, как предметы в игре, а не плоскими картинками", "Wing skins have depth now, like items in the game, instead of flat pictures"],
+    ["Стоя крылья сложены за спиной и медленно дышат, в полёте раскрываются и машут волной от плеча к кончику. Переход между позами плавный, без рывков", "Standing, the wings fold behind your back and breathe slowly; flying, they open and beat in a wave from the shoulder to the tip. The pose changes smoothly, without jerks"]]],
   ["Starfall 1.3.5.5 · лаунчер 1.4.7.5", [
     ["Тотем «Мой скин» теперь объёмный: маленький персонаж из твоего скина с головой, телом, руками и ногами, со всех сторон, а не плоская картинка", "The My skin totem is 3D now: a little figure made from your skin, with head, body, arms and legs, seen from every side instead of a flat picture"],
     ["Крылья из скинов растут прямо из спины и машут по-настоящему: каждое крыло из четырёх частей, взмах идёт от плеча к кончику. Тень под крыльями убрана", "Wing skins grow right out of your back and really flap: each wing has four parts and the flap rolls from the shoulder to the tip. The shadow under the wings is gone"],

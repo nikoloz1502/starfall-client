@@ -46,7 +46,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                // wing skins: drawn here instead of the elytra (see SkinWings)
                if (state instanceof dev.starfall.client.skins.WingFlap wf && wf.starfall$flap()) {
                   String ws = dev.starfall.client.skins.WeaponSkins.skinOf(player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST));
-                  if (ws != null) dev.starfall.client.skins.SkinWings.render(matrices, queue, light, state, ((PlayerEntityModel)this.getContextModel()).body, ws);
+                  if (ws != null) dev.starfall.client.skins.SkinWings.render(matrices, queue, light, ((PlayerEntityModel)this.getContextModel()).body, ws, player.isGliding() || player.getAbilities().flying);
                }
                if (!ModuleManager.OPTIMIZE.hideCosmetics(mc, player)) {
                   Cosmetics.Set set = Cosmetics.of(player);
