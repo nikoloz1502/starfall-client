@@ -1,0 +1,76 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "starfall:item/skin/bow_longbow_pulling_1"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        -80,
+        260,
+        -40
+      ],
+      "translation": [
+        -1.041,
+        -2.019,
+        3.951
+      ],
+      "scale": [
+        1.215,
+        1.215,
+        1.215
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        -80,
+        -280,
+        40
+      ],
+      "translation": [
+        -0.748,
+        -3.411,
+        2.267
+      ],
+      "scale": [
+        1.215,
+        1.215,
+        1.215
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        3.052,
+        1.658
+      ],
+      "scale": [
+        0.799,
+        0.799,
+        0.799
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        2.7,
+        0.903
+      ],
+      "scale": [
+        0.799,
+        0.799,
+        0.799
+      ]
+    }
+  }
+}

@@ -1,11 +1,15 @@
 package dev.starfall.client.skins;
 
+import dev.starfall.client.mixin.PersistentProjectileAccessor;
 import dev.starfall.client.module.ModuleManager;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.particle.DustParticleEffect;
@@ -42,6 +46,11 @@ public final class SkinEffects {
 			case "STORM" -> new Look(ParticleTypes.ELECTRIC_SPARK, new DustParticleEffect(0x4FD2FF, 0.8f));
 			case "BLOOD" -> new Look(ParticleTypes.CRIT, new DustParticleEffect(0xC42A2A, 1.0f));
 			case "WATER" -> new Look(ParticleTypes.BUBBLE_POP, new DustParticleEffect(0x7FE6DC, 0.8f));
+			case "POISON" -> new Look(ParticleTypes.ITEM_SLIME, new DustParticleEffect(0x7CFF3A, 0.8f));
+			case "SAKURA" -> new Look(ParticleTypes.CHERRY_LEAVES, new DustParticleEffect(0xFFB7D5, 0.8f));
+			case "BONE" -> new Look(ParticleTypes.WHITE_ASH, new DustParticleEffect(0xE8E0C8, 0.8f));
+			case "BIO" -> new Look(ParticleTypes.ITEM_SLIME, new DustParticleEffect(0xB8FF3A, 0.9f));
+			case "SCOPE" -> new Look(ParticleTypes.CRIT, new DustParticleEffect(0xFF3030, 0.7f));
 			default -> new Look(ParticleTypes.CRIT, new DustParticleEffect(0xD0D6DC, 0.7f));
 		};
 	}
@@ -71,12 +80,35 @@ public final class SkinEffects {
 		}
 	}
 
+	private static String rangedSkin;
+	private static final Map<Integer, String> FLYING = new HashMap<>();
+
+	/** A trail behind arrows and tridents you shot from a skinned bow, crossbow or trident. */
+	private static void trails(ClientPlayerEntity p, ClientWorld w) {
+		for (ItemStack st : new ItemStack[]{p.getMainHandStack(), p.getOffHandStack()}) {
+			WeaponSkins.Kind k = WeaponSkins.kindOf(st);
+			if (k == WeaponSkins.Kind.BOW || k == WeaponSkins.Kind.CROSSBOW || k == WeaponSkins.Kind.TRIDENT) {
+				rangedSkin = WeaponSkins.skinOf(st);
+				break;
+			}
+		}
+		FLYING.keySet().removeIf(id -> w.getEntityById(id) == null);
+		for (Entity e : w.getEntities()) {
+			if (!(e instanceof PersistentProjectileEntity a) || a.getOwner() != p) continue;
+			String s = FLYING.computeIfAbsent(a.getId(), id -> rangedSkin == null ? "" : rangedSkin);
+			if (s.isEmpty() || ((PersistentProjectileAccessor) (Object) a).starfall$inGround()) continue;
+			Look l = look(s);
+			w.addParticleClient(ticks % 2 == 0 ? l.main : l.dust, a.getX(), a.getY(), a.getZ(), 0, 0, 0);
+		}
+	}
+
 	/** Every tick: armor aura and wing trail. */
 	public static void tick(MinecraftClient mc) {
 		ClientPlayerEntity p = mc.player;
 		ClientWorld w = mc.world;
 		if (p == null || w == null || mc.isPaused() || !ModuleManager.SKINS.isEnabled()) return;
 		ticks++;
+		if (ModuleManager.SKINS.hitEffects()) trails(p, w);
 		if (ModuleManager.SKINS.wingTrail() && p.isGliding()) {
 			String s = WeaponSkins.skinOf(p.getEquippedStack(EquipmentSlot.CHEST));
 			if (s != null && WeaponSkins.kindOf(p.getEquippedStack(EquipmentSlot.CHEST)) == WeaponSkins.Kind.ELYTRA) {

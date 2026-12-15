@@ -1,0 +1,76 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "starfall:item/skin/axe_jarl"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        55
+      ],
+      "translation": [
+        -0.0,
+        5.182,
+        0.292
+      ],
+      "scale": [
+        1.037,
+        1.037,
+        1.037
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -55
+      ],
+      "translation": [
+        0.0,
+        3.792,
+        -0.682
+      ],
+      "scale": [
+        1.037,
+        1.037,
+        1.037
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        3.651,
+        1.294
+      ],
+      "scale": [
+        0.755,
+        0.755,
+        0.755
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        3.364,
+        0.679
+      ],
+      "scale": [
+        0.755,
+        0.755,
+        0.755
+      ]
+    }
+  }
+}

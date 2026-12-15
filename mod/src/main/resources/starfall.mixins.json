@@ -42,7 +42,10 @@
     "ItemModelManagerMixin",
     "BipedEntityRendererMixin",
     "ElytraFeatureRendererMixin",
-    "ClientPlayerInteractionManagerMixin"
+    "ClientPlayerInteractionManagerMixin",
+    "BipedEntityRenderStateMixin",
+    "ElytraEntityModelMixin",
+    "PersistentProjectileAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

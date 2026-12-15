@@ -61,8 +61,8 @@ public sealed class Api
             // ---- support
             case "support.mail":
                 // opens the default mail app with the address, a subject and the launcher/Windows versions filled in
-                string subject = Uri.EscapeDataString("Starfall Launcher " + Updater.Current.ToString(3) + " — ");
-                string body = Uri.EscapeDataString("\n\n\n---\nStarfall Launcher " + Updater.Current.ToString(3) + "\n" + Environment.OSVersion.VersionString);
+                string subject = Uri.EscapeDataString("Starfall Launcher " + Updater.Shown + " — ");
+                string body = Uri.EscapeDataString("\n\n\n---\nStarfall Launcher " + Updater.Shown + "\n" + Environment.OSVersion.VersionString);
                 try
                 {
                     Process.Start(new ProcessStartInfo($"mailto:{SupportEmail}?subject={subject}&body={body}") { UseShellExecute = true });
@@ -84,7 +84,7 @@ public sealed class Api
                 var o = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(settings))!.AsObject();
                 o["instancesResolved"] = builds.InstancesDir;
                 o["gameDir"] = GameEngine.Root;
-                o["launcherVersion"] = Updater.Current.ToString(3);
+                o["launcherVersion"] = Updater.Shown;
                 o["defaultRepo"] = Updater.DefaultRepo;
                 return o;
             case "settings.set":

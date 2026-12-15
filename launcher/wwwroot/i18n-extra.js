@@ -1,5 +1,10 @@
 const EXTRA_LANG = {
   "uk": {
+    "Update launcher": "Оновити лаунчер",
+    "New launcher available:": "Доступний новий лаунчер:",
+    "The launcher will close, update and open again": "Лаунчер закриється, оновиться і відкриється знову",
+    "Downloading…": "Завантажую…",
+    "Restarting…": "Перезапуск…",
     "Link to a track, album, playlist or podcast": "Посилання на трек, альбом, плейліст або подкаст",
     "Load player": "Завантажити плеєр",
     "Open Spotify": "Відкрити Spotify",
@@ -518,6 +523,11 @@ const EXTRA_LANG = {
     "HDR settings": "Налаштування HDR"
   },
   "es": {
+    "Update launcher": "Actualizar launcher",
+    "New launcher available:": "Nuevo launcher disponible:",
+    "The launcher will close, update and open again": "El launcher se cerrará, se actualizará y se abrirá de nuevo",
+    "Downloading…": "Descargando…",
+    "Restarting…": "Reiniciando…",
     "Link to a track, album, playlist or podcast": "Enlace a una canción, álbum, lista o pódcast",
     "Load player": "Cargar reproductor",
     "Open Spotify": "Abrir Spotify",
@@ -1036,6 +1046,11 @@ const EXTRA_LANG = {
     "HDR settings": "Ajustes de HDR"
   },
   "de": {
+    "Update launcher": "Launcher aktualisieren",
+    "New launcher available:": "Neuer Launcher verfügbar:",
+    "The launcher will close, update and open again": "Der Launcher schließt sich, aktualisiert sich und startet neu",
+    "Downloading…": "Lade herunter…",
+    "Restarting…": "Neustart…",
     "Settings": "Einstellungen",
     "Play": "Spielen",
     "Builds": "Builds",
@@ -1552,6 +1567,11 @@ const EXTRA_LANG = {
     "HDR settings": "HDR-Einstellungen"
   },
   "fr": {
+    "Update launcher": "Mettre à jour le launcher",
+    "New launcher available:": "Nouveau launcher disponible :",
+    "The launcher will close, update and open again": "Le launcher va se fermer, se mettre à jour et se rouvrir",
+    "Downloading…": "Téléchargement…",
+    "Restarting…": "Redémarrage…",
     "Settings": "Paramètres",
     "Play": "Jouer",
     "Builds": "Profils",
@@ -2068,6 +2088,11 @@ const EXTRA_LANG = {
     "HDR settings": "Réglages HDR"
   },
   "pt": {
+    "Update launcher": "Atualizar launcher",
+    "New launcher available:": "Novo launcher disponível:",
+    "The launcher will close, update and open again": "O launcher vai fechar, atualizar e abrir de novo",
+    "Downloading…": "Baixando…",
+    "Restarting…": "Reiniciando…",
     "Settings": "Configurações",
     "Play": "Jogar",
     "Builds": "Perfis",
@@ -2584,6 +2609,11 @@ const EXTRA_LANG = {
     "HDR settings": "Configurações de HDR"
   },
   "pl": {
+    "Update launcher": "Zaktualizuj launcher",
+    "New launcher available:": "Dostępny nowy launcher:",
+    "The launcher will close, update and open again": "Launcher zamknie się, zaktualizuje i uruchomi ponownie",
+    "Downloading…": "Pobieranie…",
+    "Restarting…": "Ponowne uruchamianie…",
     "Settings": "Ustawienia",
     "Play": "Graj",
     "Builds": "Profile",
@@ -3100,6 +3130,11 @@ const EXTRA_LANG = {
     "HDR settings": "Ustawienia HDR"
   },
   "tr": {
+    "Update launcher": "Başlatıcıyı güncelle",
+    "New launcher available:": "Yeni başlatıcı mevcut:",
+    "The launcher will close, update and open again": "Başlatıcı kapanacak, güncellenecek ve yeniden açılacak",
+    "Downloading…": "İndiriliyor…",
+    "Restarting…": "Yeniden başlatılıyor…",
     "Settings": "Ayarlar",
     "Play": "Oyna",
     "Builds": "Profiller",

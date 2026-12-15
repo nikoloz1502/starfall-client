@@ -1,6 +1,7 @@
 package dev.starfall.client.mixin;
 
 import dev.starfall.client.skins.WeaponSkins;
+import dev.starfall.client.skins.WingFlap;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.entity.BipedEntityRenderer;
@@ -16,7 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class BipedEntityRendererMixin {
 	@Inject(method = "updateBipedRenderState", at = @At("TAIL"))
 	private static void starfall$armorSkin(LivingEntity entity, BipedEntityRenderState state, float tickDelta, ItemModelManager models, CallbackInfo ci) {
-		if (entity != MinecraftClient.getInstance().player) return;
+		boolean mine = entity == MinecraftClient.getInstance().player;
+		if (state instanceof WingFlap w) {
+			w.starfall$setFlap(mine && WeaponSkins.kindOf(state.equippedChestStack) == WeaponSkins.Kind.ELYTRA && WeaponSkins.skinOf(state.equippedChestStack) != null);
+		}
+		if (!mine) return;
 		try {
 			state.equippedHeadStack = WeaponSkins.worn(state.equippedHeadStack);
 			state.equippedChestStack = WeaponSkins.worn(state.equippedChestStack);

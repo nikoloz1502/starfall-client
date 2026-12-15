@@ -78,6 +78,7 @@ const EN = {
   "Клиент для Minecraft": "Minecraft client", "ИГРАТЬ": "PLAY", "ИГРА ЗАПУЩЕНА": "GAME RUNNING", "ЗАПУСК...": "LAUNCHING...",
   "Сборка": "Build", "Версия Starfall": "Starfall version", "Последняя": "Latest",
   "Что нового": "What's new", "Проверить обновления": "Check for updates",
+  "Обновить лаунчер": "Update launcher", "Доступен новый лаунчер:": "New launcher available:", "Лаунчер закроется, обновится и откроется снова": "The launcher will close, update and open again", "Скачиваю…": "Downloading…", "Перезапуск…": "Restarting…",
   "+ Новая сборка": "+ New build", "Импорт .mrpack": "Import .mrpack",
   "Выберите сборку слева или создайте новую": "Pick a build on the left or create a new one",
   "Добавить": "Add", "Ник игрока...": "Player name...",

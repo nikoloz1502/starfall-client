@@ -31,6 +31,8 @@ public sealed class Updater
 
     static Version Full(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
     public static Version Current => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+    /// <summary>The version as people see it: 1.4.7 for a big update, 1.4.7.4 for a fix.</summary>
+    public static string Shown => Current.Revision > 0 ? Current.ToString(4) : Current.ToString(3);
 
     private string Repo => string.IsNullOrWhiteSpace(settings.UpdateRepo) ? DefaultRepo : NormalizeRepo(settings.UpdateRepo);
 

@@ -6,6 +6,7 @@ mod/       starfall-client (Fabric 1.21.11)
 legacy/    starfall-legacy (1.16.5 and 1.8.9 ports)
 launcher/  starfall-launcher (C# WinForms + WebView2)
 installer/ starfall-installer (StarfallSetup, StarfallStart, release scripts)
+docs/      starfall-site (the website, served by GitHub Pages)
 """
 import os
 import re
@@ -18,6 +19,7 @@ PARTS = {
     "legacy": os.path.join(HOME, "starfall-legacy"),
     "launcher": os.path.join(HOME, "starfall-launcher"),
     "installer": os.path.join(HOME, "starfall-installer"),
+    "docs": os.path.join(HOME, "starfall-site"),
 }
 SKIP_DIRS = {".gradle", "build", "run", "out", ".idea", ".vs", ".vscode", "bin", "obj", "publish", "publish-sc", "node_modules", "__pycache__"}
 SKIP_EXT = {".key", ".env", ".zip", ".exe", ".dll", ".pdb", ".jar", ".log", ".user", ".suo", ".cache"}

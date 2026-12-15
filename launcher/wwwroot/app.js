@@ -163,6 +163,11 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.4 · лаунчер 1.4.7.4", [
+    ["Новые скины со своей формой, а не просто перекраска: катана, двуручник, ядовитый кинжал, секира ярла, громовой молот, моргенштерн, длинный и костяной луки, живой арбалет, арбалет с прицелом, коралловый и громовой трезубцы", "New skins with their own shape, not just a recolor: katana, greatsword, venom dagger, jarl's axe, thunder hammer, morning star, longbow, bone bow, living crossbow, scoped crossbow, coral and thunder tridents"],
+    ["Двуручник, секира, молоты и длинный лук в руке больше обычного. Многие скины теперь анимированы: руны и прожилки светятся, звёзды мерцают, по буре бегают молнии, по металлу проходит блик", "The greatsword, the axe, the hammers and the longbow are bigger in hand. Many skins are animated now: runes and veins glow, stars twinkle, lightning runs over Storm, light glides over metal"],
+    ["Скины элитр стали настоящими крыльями с перьями или перепонками. Они больше элитр и машут, а в полёте сильнее. За стрелами и трезубцами из скина тянется след", "Elytra skins are real wings now, feathered or webbed. They are bigger than an elytra and flap, harder while flying. Arrows and tridents from a skinned weapon leave a trail"],
+    ["Лаунчер сам предлагает обновиться: слева появится кнопка «Обновить лаунчер», он закроется, обновится и откроется снова. Ещё у Starfall появился свой сайт: nikoloz1502.github.io/starfall-client", "The launcher offers its own update: an Update launcher button appears on the left, it closes, updates and opens again. Starfall also has a website now: nikoloz1502.github.io/starfall-client"]]],
   ["Starfall 1.3.5.3 · лаунчер 1.4.7.3", [
     ["Скины стали заметнее отличаться от обычных предметов. Рыцарский теперь из тёмной синей стали с золотой полосой по клинку и синей рукоятью, а не как железный", "Skins now differ more from normal items. Knight is dark blue steel with a gold line along the blade and a blue grip, not like iron"],
     ["Солнце стало оранжево-белым с лучами и тёмно-красной рукоятью, а Изумруд по-настоящему зелёным, без голубого", "Sun is orange and white with rays and a dark red grip, and Emerald is truly green, without the blue"],
@@ -1151,11 +1156,36 @@ async function checkUpdates(quiet) {
     const r = await api("update.check");
     if (!r.configured) { if (!quiet) toast(T("Не указан репозиторий обновлений (Настройки → Обновления)"), true); return; }
     if (r.clients > 0) toast(T("Новых версий:") + " " + r.clients);
+    showLauncherUpdate(r.launcher);
+    if (r.launcher && !quiet) toast(T("Доступен новый лаунчер:") + " " + r.launcher);
     if (!r.clients && !quiet) toast(T("Нет новых версий клиента"));
     await refreshPlay();
   } catch (e) { if (!quiet) fail(e); }
   finally { updateCheckRunning = false; }
 }
+
+// a newer launcher: one button, the launcher closes, the installer updates it and starts it again
+function showLauncherUpdate(version) {
+  const box = $("#launcher-update");
+  if (!version) { box.classList.add("hidden"); return; }
+  $("#lu-text").textContent = T("Доступен новый лаунчер:") + " " + version;
+  $("#lu-go").title = T("Лаунчер закроется, обновится и откроется снова");
+  box.classList.remove("hidden");
+}
+$("#lu-go").onclick = async () => {
+  const b = $("#lu-go");
+  if (b.disabled) return;
+  b.disabled = true;
+  b.textContent = T("Скачиваю…");
+  try {
+    await api("update.applyLauncher");
+    b.textContent = T("Перезапуск…");
+  } catch (e) {
+    b.disabled = false;
+    b.textContent = T("Обновить лаунчер");
+    fail(e);
+  }
+};
 
 setInterval(() => {
   if (S.AutoUpdate && !document.hidden && !INFO.running && !$("#play").dataset.launching) checkUpdates(true);
