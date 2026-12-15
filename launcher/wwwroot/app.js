@@ -163,6 +163,10 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.5.3 · лаунчер 1.4.7.3", [
+    ["Скины стали заметнее отличаться от обычных предметов. Рыцарский теперь из тёмной синей стали с золотой полосой по клинку и синей рукоятью, а не как железный", "Skins now differ more from normal items. Knight is dark blue steel with a gold line along the blade and a blue grip, not like iron"],
+    ["Солнце стало оранжево-белым с лучами и тёмно-красной рукоятью, а Изумруд по-настоящему зелёным, без голубого", "Sun is orange and white with rays and a dark red grip, and Emerald is truly green, without the blue"],
+    ["Буря перекрашена в тёмно-синий, и на ней теперь много молний. Северный, Глубина и Бездна тоже перекрашены, чтобы не путались с железом, алмазом и незеритом", "Storm is dark blue now and covered in lightning. Northern, Deep and Void were changed too so they don't look like iron, diamond or netherite"]]],
   ["Starfall 1.3.5.2 · лаунчер 1.4.7.2", [
     ["Тотем «Мой скин» стал в полный рост, как настоящий персонаж: голова, туловище, ноги и руки до кистей, так что перчатки и рукава теперь видно", "The \"My skin\" totem is now full height like a real character: head, body, legs and arms down to the hands, so gloves and sleeves show"],
     ["С обратной стороны тотема теперь твоя спина из скина, а не то же самое лицо", "The back of the totem now shows your back from the skin, not the same front again"]]],

@@ -46,8 +46,8 @@ THEMES = {
     'nebula': dict(name='Туманность', metal=R('1a0b24', '4a1450', '8a2a8a', 'd04fb0', 'ff8ad8', 'ffe0f6'),
                    tip=R('0f0b2a', '2a1a6a', '4a3ab0', '7a6ae0', 'b0a8ff', 'f0eeff'), grip=R('1e0f24', '3a1a40', '5a2a60', '7a3a80', '9a5aa0'),
                    trim=SILVER, gem=C('8afff0'), glow=C('ffe0ff'), pattern='stars', effect='NEBULA'),
-    'emerald': dict(name='Изумруд', metal=R('062414', '0d5a33', '1f9e5a', '3fcf7c', '8dffb0', 'e6fff0'), grip=LEATHER,
-                    trim=GOLD, gem=C('5cff9d'), glow=C('c8ffd8'), pattern='veins', effect='NATURE'),
+    'emerald': dict(name='Изумруд', metal=R('021a06', '064a12', '0d8a22', '1fc23a', '6aee5a', 'd8ffb8'), grip=LEATHER,
+                    trim=GOLD, gem=C('b8ff4a'), glow=C('eaffb0'), pattern='veins', effect='NATURE'),
     'jungle': dict(name='Джунгли', metal=R('14260a', '2e4f16', '4f7f22', '7fb33a', 'b8e06a', 'eaffc0'),
                    grip=R('1a1006', '3a2610', '5a4018', '7a5a26', '9a7a3a'), trim=BRONZE, gem=C('ffd84a'), glow=C('d8ff8a'), pattern='veins', effect='NATURE'),
     'flame': dict(name='Пламя', metal=R('2a0904', '7a1208', 'd8341f', 'ff6a1f', 'ffb23b', 'fff3c4'),
@@ -62,20 +62,20 @@ THEMES = {
                     pattern='crystals', effect='ICE'),
     'shadow': dict(name='Тень', metal=R('050308', '140a1e', '2a1838', '4a2a5e', '7a3ea8', 'b06ad8'), grip=DARKGRIP,
                    trim=R('101014', '24242c', '3c3c48', '5e5e6e', '8a8a9a'), gem=C('ff3b8a'), glow=C('ff4f9a'), pattern='runes', effect='SHADOW'),
-    'void': dict(name='Бездна', metal=R('000000', '0a0610', '17101f', '241a30', '352645', '4f3a6a'), grip=DARKGRIP,
+    'void': dict(name='Бездна', metal=R('05000a', '140825', '26103f', '3a1a5c', '5a2a88', '8a50c0'), grip=DARKGRIP,
                  trim=R('1a0a2a', '3a1a5a', '6a2ab0', 'a860ff', 'e0c0ff'), gem=C('c070ff'), glow=C('b84dff'), pattern='voidstars', effect='VOID'),
-    'solar': dict(name='Солнце', metal=R('2e1d06', '7a4a0c', 'c98a1a', 'f0c040', 'fff2a0', 'ffffff'),
-                  grip=R('2a1406', '5a2c10', '7a4a1e', '9a6a30', 'c09050'), trim=R('6a5a3a', 'b8a880', 'fff6d6', 'ffffff', 'ffffff'), gem=C('ff5a3b'), glow=C('ffffff'),
-                  pattern='polish', effect='SUN'),
-    'storm': dict(name='Буря', metal=R('12161a', '3a424c', '6a747f', '9aa4ae', 'c9d0d8', 'f0f4f8'), grip=LEATHER,
-                  trim=GOLD, gem=C('4fd2ff'), glow=C('4fd2ff'), pattern='runes', effect='STORM'),
-    'norse': dict(name='Северный', metal=R('14181c', '3b3f44', '5f6a75', '8f99a3', 'b8c0c8', 'e0e6ea'), grip=LEATHER,
-                  trim=BRONZE, gem=C('5ad1ff'), glow=C('7fdcff'), pattern='runes_dim', effect='STEEL'),
+    'solar': dict(name='Солнце', metal=R('3a1404', '8a3006', 'e06a0c', 'ffa01e', 'ffd860', 'fff6d0'),
+                  tip=R('5a2a04', 'c06a10', 'ffc030', 'fff080', 'fffbe0', 'ffffff'), grip=R('1a0404', '3a0a0a', '6a1414', '8a2020', 'b03030'),
+                  trim=R('6a5a3a', 'b8a880', 'fff6d6', 'ffffff', 'ffffff'), gem=C('ff2a1a'), glow=C('fffbe0'), pattern=['rays'], effect='SUN'),
+    'storm': dict(name='Буря', metal=R('0a0e1e', '1a2444', '2c3e6e', '46629c', '7a96c8', 'c8dcff'), grip=R('0a0a14', '161a2e', '242c48', '343e62', '48567e'),
+                  trim=R('1a2a3a', '3a5a7a', '8ab0d0', 'd8f0ff', 'ffffff'), gem=C('7ff0ff'), glow=C('6fe8ff'), pattern=['lightning'], effect='STORM'),
+    'norse': dict(name='Северный', metal=R('0e1012', '22262a', '363c42', '50585e', '6e767c', '949ca0'), grip=LEATHER,
+                  trim=BRONZE, gem=C('5ad1ff'), glow=C('7fdcff'), pattern=['runes', 'fuller'], effect='STEEL'),
     'crimson': dict(name='Багровый', metal=R('1a0204', '4a0a10', '8a1420', 'c42a2a', 'ff5a4a', 'ffc0b0'), grip=DARKGRIP,
                     trim=R('0a0a0a', '2a2420', '6a5030', 'c9a050', 'ffe0a0'), gem=C('ff2a2a'), glow=C('ff8070'), pattern='veins_dark', effect='BLOOD'),
-    'knight': dict(name='Рыцарский', metal=R('1a1c20', '3c4048', '6a707a', 'a0a8b2', 'd0d6dc', 'ffffff'), grip=LEATHER,
-                   trim=GOLD, gem=C('3a6aff'), glow=C('ffffff'), pattern='polish', effect='STEEL'),
-    'ocean': dict(name='Глубина', metal=R('042428', '0b4a52', '137c84', '2ab0b0', '7fe6dc', 'e0fffa'),
+    'knight': dict(name='Рыцарский', metal=R('0c1224', '1c2a4a', '34487a', '5a72a8', '9ab0d8', 'e8f0ff'),
+                   grip=R('0a0e2a', '141e4a', '22306e', '33479a', '4a62c0'), trim=GOLD, gem=C('ff2a3a'), glow=C('ffffff'), pattern=['fuller', 'polish'], effect='STEEL'),
+    'ocean': dict(name='Глубина', metal=R('020a24', '06204e', '0c3e7a', '146aa0', '2aa8c0', 'a8fff0'),
                   grip=R('061c24', '0c3440', '144c5c', '1e6a7a', '3a8a9a'), trim=R('3a3a44', '8a8a9a', 'e8e0f0', 'fff8ff', 'ffffff'), gem=C('fff0f8'), glow=C('c0fff4'),
                   pattern='bubbles', effect='WATER'),
     # wings only
@@ -273,14 +273,55 @@ def walk(rng, d, x, y, n, mind=1):
     return pts
 
 
-def pattern(img, gmap, th, seed, scale=1.0):
+def pattern(img, gmap, th, seed, scale=1.0, blade=False):
     rng = random.Random(seed)
     w, h = img.w, img.h
     d = dist_map(gmap, 'metal', w, h)
     cells = [(x, y) for y in range(h) for x in range(w) if d[y][x] >= 2]
     if not cells: return
     area = len(cells)
-    P = th['pattern']; glow = th['glow']; px = img.px
+    glow = th['glow']; px = img.px
+    for P in (th['pattern'] if isinstance(th['pattern'], list) else [th['pattern']]):
+        if P == 'fuller' and not blade: continue  # an inlaid line only makes sense along a blade
+        extra(P, img, gmap, th, rng, d, cells, area, scale, glow, px, w, h)
+
+
+def extra(P, img, gmap, th, rng, d, cells, area, scale, glow, px, w, h):
+    if P == 'lightning':
+        # bright zig-zag bolts: white core with a glow around it
+        for _ in range(max(3, int(area / 32 * scale))):
+            x, y = rng.choice(cells)
+            pts = [(x, y)]
+            steps = rng.randint(6, 12)
+            dirs = ((1, -1), (1, 0)) if rng.random() < 0.5 else ((-1, 1), (0, 1))
+            for k in range(steps):
+                dx, dy = dirs[(k // rng.randint(1, 2)) % 2]
+                if rng.random() < 0.25: dx, dy = dy, dx
+                nx, ny = x + dx, y + dy
+                if not (0 <= ny < h and 0 <= nx < w) or gmap[ny][nx] != 'metal': break
+                x, y = nx, ny; pts.append((x, y))
+            for (a, b) in pts:
+                for ex, ey in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    xx, yy = a + ex, b + ey
+                    if 0 <= yy < h and 0 <= xx < w and gmap[yy][xx] == 'metal' and (xx, yy) not in pts:
+                        px[yy][xx] = mix(px[yy][xx], glow, 0.55)
+            for (a, b) in pts:
+                px[b][a] = mix(glow, WHITE, 0.75)
+        return
+    if P == 'fuller':
+        # an inlaid line of the trim metal along the middle of the blade (local maxima of the distance to the edge)
+        for y in range(h):
+            for x in range(w):
+                if d[y][x] >= 2 and all(d[y + j][x + i] <= d[y][x] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)) if 0 <= y + j < h and 0 <= x + i < w):
+                    px[y][x] = ramp_at(th['trim'], 0.8 if (x + y) % 3 else 0.55)
+        return
+    if P == 'rays':
+        for x, y in cells:
+            if (x + y) % 6 == 0: px[y][x] = mix(px[y][x], glow, 0.7)
+            elif (x + y) % 6 == 1: px[y][x] = mix(px[y][x], glow, 0.3)
+        for x, y in rng.sample(cells, max(1, area // 70)):
+            px[y][x] = WHITE
+        return
     if P in ('stars', 'voidstars', 'embers', 'bubbles'):
         n = max(2, int(area * (0.05 if P != 'bubbles' else 0.03)))
         for x, y in rng.sample(cells, min(n, area)):
@@ -350,9 +391,9 @@ def gem(img, cx, cy, th, r=1):
         img.px[cy][cx] = mix(g, WHITE, 0.6)
 
 
-def finish(img, gmap, fmap, th, seed, scale=1.0, groups=('metal', 'trim')):
+def finish(img, gmap, fmap, th, seed, scale=1.0, groups=('metal', 'trim'), blade=False):
     bevel(img, gmap, fmap, groups)
-    pattern(img, gmap, th, seed, scale)
+    pattern(img, gmap, th, seed, scale, blade)
     return img
 
 
@@ -363,7 +404,7 @@ TOOL_TEMPLATE = {'sword': 'diamond_sword', 'axe': 'diamond_axe', 'pickaxe': 'dia
 def make_tool(kind, tid, th):
     cls = cls_sword if kind == 'sword' else cls_diamond
     img, g, f = recolor(vanilla('item/' + TOOL_TEMPLATE[kind]), cls, th)
-    finish(img, g, f, th, kind + tid)
+    finish(img, g, f, th, kind + tid, blade=kind == 'sword')
     if kind == 'sword': gem(img, 10, 20, th)
     return img
 
@@ -380,9 +421,9 @@ def make_trident(tid, th):
 
 def make_spear(tid, th):
     a, g, f = recolor(vanilla('item/diamond_spear'), cls_diamond, th)
-    finish(a, g, f, th, 'spear' + tid)
+    finish(a, g, f, th, 'spear' + tid, blade=True)
     b, g, f = recolor(vanilla('item/diamond_spear_in_hand'), cls_diamond, th, gradient='anti')
-    finish(b, g, f, th, 'spearh' + tid)
+    finish(b, g, f, th, 'spearh' + tid, blade=True)
     return a, b
 
 
