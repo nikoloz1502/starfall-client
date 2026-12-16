@@ -4,8 +4,10 @@ import dev.starfall.client.StarfallClient;
 import dev.starfall.client.gui.games.GamesScreen;
 import dev.starfall.client.module.ModuleManager;
 import dev.starfall.client.social.FriendsScreen;
+import dev.starfall.client.util.FrameTimer;
 import dev.starfall.client.util.L;
 import dev.starfall.client.util.Render;
+import dev.starfall.client.util.Smooth;
 import dev.starfall.client.util.Theme;
 import dev.starfall.client.util.UiSounds;
 import java.util.List;
@@ -22,6 +24,9 @@ import org.joml.Matrix3x2fStack;
 public class StarfallTitleScreen extends Screen {
    public static boolean showVanillaOnce;
    private List<StarfallTitleScreen.Entry> entries;
+   private final FrameTimer timer = new FrameTimer();
+   private float open;
+   private final float[] hover = new float[8];
 
    public StarfallTitleScreen() {
       super(Text.literal("Starfall"));
@@ -29,13 +34,13 @@ public class StarfallTitleScreen extends Screen {
 
    protected void init() {
       this.entries = List.of(
-         new StarfallTitleScreen.Entry(L.t("Одиночная игра"), () -> this.client.setScreen(new SelectWorldScreen(this))),
-         new StarfallTitleScreen.Entry(L.t("Сетевая игра"), () -> this.client.setScreen(new MultiplayerScreen(this))),
-         new StarfallTitleScreen.Entry(L.t("Мини-игры"), () -> this.client.setScreen(new GamesScreen(this))),
-         new StarfallTitleScreen.Entry(L.t("Друзья"), () -> this.client.setScreen(new FriendsScreen(this))),
-         new StarfallTitleScreen.Entry(L.t("Меню Starfall"), () -> this.client.setScreen(new StarfallScreen(this))),
-         new StarfallTitleScreen.Entry(L.t("Настройки игры"), () -> this.client.setScreen(new OptionsScreen(this, this.client.options))),
-         new StarfallTitleScreen.Entry(L.t("Выход"), () -> this.client.scheduleStop())
+         new StarfallTitleScreen.Entry("▶", L.t("Одиночная игра"), true, () -> this.client.setScreen(new SelectWorldScreen(this))),
+         new StarfallTitleScreen.Entry("◎", L.t("Сетевая игра"), true, () -> this.client.setScreen(new MultiplayerScreen(this))),
+         new StarfallTitleScreen.Entry("✦", L.t("Меню Starfall"), false, () -> this.client.setScreen(new StarfallScreen(this))),
+         new StarfallTitleScreen.Entry("◈", L.t("Друзья"), false, () -> this.client.setScreen(new FriendsScreen(this))),
+         new StarfallTitleScreen.Entry("❖", L.t("Мини-игры"), false, () -> this.client.setScreen(new GamesScreen(this))),
+         new StarfallTitleScreen.Entry("⚙", L.t("Настройки игры"), false, () -> this.client.setScreen(new OptionsScreen(this, this.client.options))),
+         new StarfallTitleScreen.Entry("⏻", L.t("Выход"), false, () -> this.client.scheduleStop())
       );
    }
 
@@ -45,137 +50,224 @@ public class StarfallTitleScreen extends Screen {
 
    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
       this.renderPanoramaBackground(context, deltaTicks);
+      // subtle cosmic ambient vignette so the floating glass dock pops cleanly
+      context.fillGradient(0, 0, this.width, this.height / 3, 0x44060911, 0x00060911);
+      context.fillGradient(0, this.height / 2, this.width, this.height, 0x00060911, 0x7A060911);
    }
 
    private int panelWidth() {
-      return Math.min(238, this.width - 32);
+      return Math.min(286, this.width - 28);
+   }
+
+   private int panelHeight() {
+      return 154;
    }
 
    private int panelX() {
-      return Math.max(12, this.width / 32);
+      return Math.max(16, this.width / 22);
    }
 
    private int panelY() {
-      return Math.max(16, this.height - 141);
+      return Math.max(20, this.height - this.panelHeight() - 28);
    }
 
-   private int buttonWidth() {
-      return (this.panelWidth() - 27) / 2;
-   }
-
-   private int buttonX(int i) {
-      return this.panelX() + 10 + i % 2 * (this.buttonWidth() + 7);
-   }
-
-   private int buttonY(int i) {
-      return this.panelY() + 30 + i / 2 * 20;
+   private int[] buttonRect(int i) {
+      int px = this.panelX();
+      int py = this.panelY();
+      int pw = this.panelWidth();
+      int pad = 12;
+      int gap = 7;
+      int innerW = pw - pad * 2;
+      int halfW = (innerW - gap) / 2;
+      if (i < 2) {
+         // Hero row: Singleplayer & Multiplayer
+         return new int[]{px + pad + i * (halfW + gap), py + 44, halfW, 24};
+      }
+      if (i < 6) {
+         int j = i - 2;
+         int col = j % 2;
+         int row = j / 2;
+         return new int[]{px + pad + col * (halfW + gap), py + 75 + row * 23, halfW, 19};
+      }
+      // Quit button spanning bottom cleanly
+      return new int[]{px + pad, py + 123, innerW, 19};
    }
 
    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
       Theme.update();
+      float dt = this.timer.tick();
+      float sp = ModuleManager.INTERFACE.animations.on() ? ModuleManager.INTERFACE.animSpeed.getFloat() : 100.0F;
+      this.open = Math.min(1.0F, this.open + dt * 3.8F * sp);
+      float e = Render.easeOut(this.open);
+
       int theme = ModuleManager.INTERFACE.selectedTheme();
       boolean legacy = ModuleManager.INTERFACE.legacyThemeLook();
       boolean dream = !legacy && theme == 7;
-      int radius = theme != 8 && theme != 9 ? Theme.radius : 0;
+      int radius = theme != 8 && theme != 9 ? Math.max(Theme.radius, 4) : 0;
 
       int face = switch (theme) {
-         case 5 -> -1289801654;
-         case 6 -> -334079871;
-         case 7 -> -252316932;
-         case 8 -> -232445919;
-         case 9 -> -265276372;
-         case 10 -> -283625172;
-         default -> Render.lerpColor(-351464933, -352321536 | Theme.BACKDROP & 16777215, 0.5F);
-         case 15 -> -233687458;
+         case 5 -> 0x42FFFFFF;
+         case 6 -> 0xEB165A8E;
+         case 7 -> 0xEBF2F6FF;
+         case 8 -> 0xEC1F231E;
+         case 9 -> 0xEC1D281C;
+         case 10 -> 0xEC0E2A20;
+         case 15 -> 0xF2EDF6FF;
+         default -> Render.withAlpha(Theme.BACKDROP, 224);
       };
 
       int rim = switch (theme) {
-         case 6 -> -1737963019;
-         case 7 -> -385875969;
-         case 8 -> -1332899201;
-         case 9 -> -1063279222;
-         case 10 -> -1462325902;
-         default -> 1174405119;
-         case 15 -> -744829953;
+         case 6 -> 0x999CE4FF;
+         case 7 -> 0xE8FFFFFF;
+         case 8 -> 0x99A5AB95;
+         case 9 -> 0xAA83B760;
+         case 10 -> 0xB5E0C280;
+         case 15 -> 0xC8245DAC;
+         default -> Render.withAlpha(Theme.LINE, 210);
       };
-      int ink = dream ? -14075560 : Theme.TEXT;
-
+      int ink = (dream || theme == 15) ? 0xFF1C2D4F : Theme.TEXT;
+      int subInk = (dream || theme == 15) ? 0xFF4A628A : Theme.SUBTEXT;
       int star = switch (theme) {
-         case 6 -> -5444097;
-         case 7 -> -9023346;
-         case 8 -> -22880;
-         case 9 -> -2495076;
-         case 10 -> -9846;
+         case 6 -> 0xFF83E0FF;
+         case 7 -> 0xFF6E94E8;
+         case 8 -> 0xFFF2958E;
+         case 9 -> 0xFFD9ED9C;
+         case 10 -> 0xFFFFD98A;
          default -> Theme.accent;
       };
+
+      int px = this.panelX();
+      int py = this.panelY() + Math.round((1.0F - e) * 14.0F);
+      int pw = this.panelWidth();
+      int ph = this.panelHeight();
+
+      Render.shadow(context, px, py, pw, ph, radius, e);
+      if (Theme.glow) {
+         Render.glow(context, px, py, pw, ph, star, 0.38F * e);
+      }
       if (legacy) {
-         Render.round(context, this.panelX(), this.panelY(), this.panelWidth(), 112, Render.mulAlpha(Theme.BACKDROP, 0.86F), Theme.radius);
-         Render.roundOutline(context, this.panelX(), this.panelY(), this.panelWidth(), 112, Theme.LINE, Theme.radius);
+         Render.round(context, px, py, pw, ph, Render.mulAlpha(Theme.BACKDROP, 0.88F * e), Theme.radius);
+         Render.roundOutline(context, px, py, pw, ph, Render.mulAlpha(Theme.LINE, e), Theme.radius);
       } else {
-         Render.round(context, this.panelX(), this.panelY(), this.panelWidth(), 112, face, radius);
-         Render.roundOutline(context, this.panelX(), this.panelY(), this.panelWidth(), 112, rim, radius);
+         Render.round(context, px, py, pw, ph, Render.mulAlpha(face, e), radius);
+         if (Theme.glass && Theme.smooth) {
+            Panels.glassFrame(context, px, py, pw, ph, e);
+         } else {
+            context.fillGradient(px + 4, py + 1, px + pw - 4, py + 32, Render.mulAlpha(0x1EFFFFFF, e), 0x00FFFFFF);
+         }
+         Render.roundOutline(context, px, py, pw, ph, Render.mulAlpha(rim, e), radius);
       }
 
-      if (!legacy && (theme == 6 || dream)) {
-         context.fillGradient(this.panelX() + 4, this.panelY() + 2, this.panelX() + this.panelWidth() - 4, this.panelY() + 23, 671088639, 16777215);
-      }
+      // Luminous accent top beam
+      int beamW = Math.round((pw - 32) * e);
+      context.fill(px + (pw - beamW) / 2, py, px + (pw + beamW) / 2, py + 1, Render.mulAlpha(star, 0.85F * e));
 
+      // Header: ✦ STARFALL + version pill
       Matrix3x2fStack m = context.getMatrices();
       m.pushMatrix();
-      m.translate(this.panelX() + 10, this.panelY() + 10);
-      m.scale(1.55F, 1.55F);
-      context.drawText(this.textRenderer, "✦", 0, 0, legacy ? Theme.accent : star, false);
-      context.drawText(this.textRenderer, "STARFALL", 10, 0, ink, false);
+      m.translate(px + 13, py + 13);
+      m.scale(1.65F, 1.65F);
+      context.drawText(this.textRenderer, "✦", 0, 0, Render.mulAlpha(legacy ? Theme.accent : star, e), false);
+      context.drawText(this.textRenderer, "STARFALL", 10, 0, Render.mulAlpha(ink, e), false);
       m.popMatrix();
-      if (theme == 15) {
-         int badgeX = this.panelX() + this.panelWidth() - 25;
-         int badgeY = this.panelY() + 9;
-         Render.round(context, badgeX, badgeY, 16, 15, -787713, radius);
-         String emblem = "✡";
-         context.drawText(this.textRenderer, emblem, badgeX + (16 - this.textRenderer.getWidth(emblem)) / 2, badgeY + 4, -14525523, false);
-      }
 
+      String ver = "v" + StarfallClient.VERSION;
+      int vwBadge = this.textRenderer.getWidth(ver) + 10;
+      int vbx = px + pw - 12 - vwBadge;
+      int vby = py + 13;
+      Render.round(context, vbx, vby, vwBadge, 13, Render.mulAlpha(Render.withAlpha(star, 44), e), 4);
+      Render.roundOutline(context, vbx, vby, vwBadge, 13, Render.mulAlpha(Render.withAlpha(star, 120), e), 4);
+      context.drawText(this.textRenderer, ver, vbx + 5, vby + 3, Render.mulAlpha(star, e), false);
+
+      context.fill(px + 12, py + 35, px + pw - 12, py + 36, Render.mulAlpha(rim, 0.55F * e));
+
+      // Buttons
       for (int i = 0; i < this.entries.size(); i++) {
-         int bx = this.buttonX(i);
-         int by = this.buttonY(i);
-         boolean h = Render.inside(mouseX, mouseY, bx, by, this.buttonWidth(), 17);
-         if (dream) {
-            Render.round(context, bx, by, this.buttonWidth(), 17, h ? -662793 : -1281, radius);
-            Render.roundOutline(context, bx, by, this.buttonWidth(), 17, h ? -7179602 : -2636575, radius);
-         } else {
-            Panels.button(context, bx, by, this.buttonWidth(), 17, h, true, 1.0F);
-         }
+         Entry entry = this.entries.get(i);
+         int[] r = this.buttonRect(i);
+         int bx = r[0];
+         int by = r[1] + Math.round((1.0F - e) * 14.0F);
+         int bw = r[2];
+         int bh = r[3];
+         boolean h = Render.inside(mouseX, mouseY, bx, by, bw, bh);
+         this.hover[i] = this.timer.approach(this.hover[i], h ? 1.0F : 0.0F, 15.0F * sp);
+         float ht = this.hover[i];
 
-         String label = this.textRenderer.trimToWidth(this.entries.get(i).label(), Math.max(5, this.buttonWidth() - 12));
-         context.drawText(this.textRenderer, label, bx + 7, by + 5, ink, false);
+         if (entry.primary()) {
+            if (Theme.glow && ht > 0.02F) {
+               Render.glow(context, bx, by, bw, bh, star, 0.55F * ht * e);
+            }
+            int pBg = i == 0
+               ? Render.lerpColor(Render.withAlpha(star, 215), Render.lerpColor(star, 0xFFFFFFFF, 0.16F), ht)
+               : Render.lerpColor(dream ? 0xE0FFFFFF : Theme.CARD, dream ? 0xFFFFFFFF : Theme.CARD_HOVER, ht);
+            Render.round(context, bx, by, bw, bh, Render.mulAlpha(pBg, e), Math.min(radius, 4));
+            Render.roundOutline(
+               context, bx, by, bw, bh,
+               Render.mulAlpha(i == 0 ? 0x50FFFFFF : Render.lerpColor(rim, star, ht), e),
+               Math.min(radius, 4)
+            );
+            int labelColor = i == 0 ? Theme.ON_ACCENT : ink;
+            String text = this.textRenderer.trimToWidth(entry.label(), Math.max(10, bw - 24));
+            context.drawText(this.textRenderer, entry.icon(), bx + 8, by + (bh - 8) / 2, Render.mulAlpha(i == 0 ? Theme.ON_ACCENT : star, e), false);
+            context.drawText(this.textRenderer, text, bx + 20, by + (bh - 8) / 2, Render.mulAlpha(labelColor, e), false);
+         } else {
+            if (dream) {
+               Render.round(context, bx, by, bw, bh, Render.mulAlpha(h ? 0xFFF5F8FF : 0xCCFFFFFF, e), Math.min(radius, 4));
+               Render.roundOutline(context, bx, by, bw, bh, Render.mulAlpha(h ? star : 0xAAC8D6F0, e), Math.min(radius, 4));
+            } else {
+               Panels.button(context, bx, by, bw, bh, h, true, e);
+            }
+            int iconCol = i == this.entries.size() - 1
+               ? Render.lerpColor(subInk, 0xFFFF6B7A, ht)
+               : Render.lerpColor(subInk, star, ht);
+            int textCol = Render.lerpColor(subInk, ink, Math.max(0.55F, ht));
+            String text = this.textRenderer.trimToWidth(entry.label(), Math.max(10, bw - 22));
+            if (i == this.entries.size() - 1) {
+               int totalW = this.textRenderer.getWidth(entry.icon() + " " + text);
+               int sx = bx + (bw - totalW) / 2;
+               context.drawText(this.textRenderer, entry.icon(), sx, by + (bh - 8) / 2, Render.mulAlpha(iconCol, e), false);
+               context.drawText(this.textRenderer, text, sx + this.textRenderer.getWidth(entry.icon() + " "), by + (bh - 8) / 2, Render.mulAlpha(textCol, e), false);
+            } else {
+               context.drawText(this.textRenderer, entry.icon(), bx + 7, by + (bh - 8) / 2, Render.mulAlpha(iconCol, e), false);
+               context.drawText(this.textRenderer, text, bx + 18, by + (bh - 8) / 2, Render.mulAlpha(textCol, e), false);
+            }
+         }
       }
 
-      context.drawText(this.textRenderer, "Starfall " + StarfallClient.VERSION + L.t(" · Right Shift — меню в игре"), 6, this.height - 12, Theme.SUBTEXT, true);
-      boolean vh = Render.inside(
-         mouseX, mouseY, this.width - 6 - this.textRenderer.getWidth(L.t("Классическое меню")), 6, this.textRenderer.getWidth(L.t("Классическое меню")), 10
-      );
-      context.drawText(
-         this.textRenderer,
-         L.t("Классическое меню"),
-         this.width - 6 - this.textRenderer.getWidth(L.t("Классическое меню")),
-         6,
-         vh ? Theme.accent : Theme.SUBTEXT,
-         true
-      );
+      // Bottom-left cosmic pill badge
+      String foot = "✦ Starfall " + StarfallClient.VERSION + L.t(" · Right Shift — меню в игре");
+      int fw = this.textRenderer.getWidth(foot) + 14;
+      Render.round(context, 10, this.height - 20, fw, 14, Render.mulAlpha(0x990A0E18, e), 4);
+      Render.roundOutline(context, 10, this.height - 20, fw, 14, Render.mulAlpha(0x35FFFFFF, e), 4);
+      context.drawText(this.textRenderer, foot, 17, this.height - 17, Render.mulAlpha(Theme.SUBTEXT, e), false);
+
+      // Top-right vanilla switch pill
+      String vanillaText = L.t("Классическое меню");
+      int vw = this.textRenderer.getWidth(vanillaText) + 14;
+      int vx = this.width - 10 - vw;
+      int vy = 8;
+      boolean vh = Render.inside(mouseX, mouseY, vx, vy, vw, 16);
+      Render.round(context, vx, vy, vw, 16, Render.mulAlpha(vh ? 0xCC182236 : 0x990A0E18, e), 4);
+      Render.roundOutline(context, vx, vy, vw, 16, Render.mulAlpha(vh ? star : 0x35FFFFFF, e), 4);
+      context.drawText(this.textRenderer, vanillaText, vx + 7, vy + 4, Render.mulAlpha(vh ? Theme.TEXT : Theme.SUBTEXT, e), false);
+
       super.render(context, mouseX, mouseY, deltaTicks);
    }
 
    public boolean mouseClicked(Click click, boolean doubled) {
       for (int i = 0; i < this.entries.size(); i++) {
-         if (Render.inside(click.x(), click.y(), this.buttonX(i), this.buttonY(i), this.buttonWidth(), 17)) {
+         int[] r = this.buttonRect(i);
+         if (Render.inside(click.x(), click.y(), r[0], r[1], r[2], r[3])) {
             UiSounds.click(true);
             this.entries.get(i).action().run();
             return true;
          }
       }
 
-      int vw = this.textRenderer.getWidth(L.t("Классическое меню"));
-      if (Render.inside(click.x(), click.y(), this.width - 6 - vw, 6, vw, 10)) {
+      String vanillaText = L.t("Классическое меню");
+      int vw = this.textRenderer.getWidth(vanillaText) + 14;
+      int vx = this.width - 10 - vw;
+      if (Render.inside(click.x(), click.y(), vx, 8, vw, 16)) {
          showVanillaOnce = true;
          this.client.setScreen(new TitleScreen());
          return true;
@@ -184,6 +276,6 @@ public class StarfallTitleScreen extends Screen {
       }
    }
 
-   private record Entry(String label, Runnable action) {
+   private record Entry(String icon, String label, boolean primary, Runnable action) {
    }
 }

@@ -13,6 +13,7 @@ public sealed class MainForm : Form
 
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
     public MainForm()
     {
@@ -20,13 +21,29 @@ public sealed class MainForm : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); // starfall.ico is embedded into the exe
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(1200, 740);
-        MinimumSize = new Size(980, 620);
-        BackColor = Color.FromArgb(11, 13, 17);
+        Size = new Size(1260, 780);
+        MinimumSize = new Size(980, 640);
+        BackColor = Color.FromArgb(9, 11, 16);
         Padding = new Padding(1);
         Controls.Add(web);
         api = new Api(this);
-        Load += async (_, _) => await InitWeb();    }
+        HandleCreated += (_, _) => ApplyWindowChrome();
+        Load += async (_, _) => await InitWeb();
+    }
+
+    private void ApplyWindowChrome()
+    {
+        try
+        {
+            int dark = 1;
+            DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE
+            int corner = 2; // DWMWCP_ROUND
+            DwmSetWindowAttribute(Handle, 33, ref corner, sizeof(int)); // DWMWA_WINDOW_CORNER_PREFERENCE
+            int border = 0x002C241E; // subtle dark cosmic hairline (BGR)
+            DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int)); // DWMWA_BORDER_COLOR
+        }
+        catch { /* Windows 10 or older DWM */ }
+    }
 
     /// <summary>Lets the window be resized from its 1-px border even though it has no frame.</summary>
     protected override void WndProc(ref Message m)

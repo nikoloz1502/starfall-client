@@ -78,13 +78,22 @@ public final class HotbarTheme {
 	// ---------------------------------------------------------------- surfaces
 
 	private static void surface(DrawContext ctx, float x, float y, float w, float h, float r) {
+		if (Theme.smooth) {
+			Smooth.rect(ctx, x - 1, y + 1.5f, w + 2, h + 1.5f, 0x38000000, r + 1f);
+		}
 		if (Theme.glass) {
 			if (Theme.smooth) Smooth.liquidGlass(ctx, x, y, w, h, r, 1f, Theme.accent);
 			else Render.round(ctx, (int) x, (int) y, (int) w, (int) h, 0x40FFFFFF, 2);
 		} else {
-			int bg = Render.withAlpha(Theme.CARD, 0xD0);
-			if (Theme.smooth) Smooth.rect(ctx, x, y, w, h, bg, r);
-			else Render.round(ctx, (int) x, (int) y, (int) w, (int) h, bg, 2);
+			int bg = Render.withAlpha(Theme.BACKDROP, 0xDF);
+			if (Theme.smooth) {
+				Smooth.rect(ctx, x, y, w, h, bg, r);
+				Smooth.outline(ctx, x, y, w, h, Render.withAlpha(Theme.LINE, 0xB8), r, 1);
+				Smooth.hairline(ctx, x + r, x + w - r, y + 1f / Smooth.scale(), 0x2CFFFFFF);
+			} else {
+				Render.round(ctx, (int) x, (int) y, (int) w, (int) h, bg, 2);
+				Render.roundOutline(ctx, (int) x, (int) y, (int) w, (int) h, Render.withAlpha(Theme.LINE, 0xB8), 2);
+			}
 		}
 	}
 

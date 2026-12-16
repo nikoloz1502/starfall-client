@@ -72,6 +72,7 @@ public class ToolsScreen extends StarfallWindow {
          }
 
          Render.roundT(ctx, tx, y, this.tileW(), 58, Render.mulAlpha(h ? Theme.CARD_HOVER : Theme.CARD, a));
+         Render.roundOutline(ctx, tx, y, this.tileW(), 58, Render.mulAlpha(h ? Theme.accent : Theme.LINE, a * (h ? 0.9F : 0.65F)), Theme.radius);
          Matrix3x2fStack m = ctx.getMatrices();
          m.pushMatrix();
          m.translate(tx + this.tileW() / 2.0F - 12.0F, y + 7);

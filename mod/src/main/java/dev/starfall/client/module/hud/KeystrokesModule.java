@@ -70,8 +70,14 @@ public class KeystrokesModule extends HudModule {
 		}
 		int pressedBg = themed ? Render.withAlpha(dev.starfall.client.util.Theme.accent, 0xE0) : 0xD0FFFFFF;
 		int bg = Render.lerpColor(idle, pressedBg, t);
-		if (themed) Render.round(ctx, x, y, w, h, bg, dev.starfall.client.util.Theme.radius);
-		else Render.round(ctx, x, y, w, h, bg);
+		if (themed) {
+			Render.round(ctx, x, y, w, h, bg, dev.starfall.client.util.Theme.radius);
+			int rim = Render.lerpColor(Render.withAlpha(dev.starfall.client.util.Theme.LINE, 110), dev.starfall.client.util.Theme.accent, t);
+			Render.roundOutline(ctx, x, y, w, h, rim, dev.starfall.client.util.Theme.radius);
+		} else {
+			Render.round(ctx, x, y, w, h, bg);
+			Render.roundOutline(ctx, x, y, w, h, Render.lerpColor(0x28FFFFFF, 0x90FFFFFF, t));
+		}
 		int fg = Render.lerpColor(textColor(idx * 0.1f), themed ? 0xFFFFFFFF : 0xFF111111, t);
 		if (label == null) {
 			int lw = w / 2;

@@ -99,9 +99,11 @@ public class HudEditorScreen extends Screen {
 		}
 
 		String help = L.t("Перетаскивайте элементы  •  Колесо — размер  •  ПКМ — настройки");
-		int hw = textRenderer.getWidth(help) + 16;
-		Render.round(ctx, (width - hw) / 2, 6, hw, 16, 0xC0101217);
-		ctx.drawCenteredTextWithShadow(textRenderer, help, width / 2, 10, Theme.SUBTEXT);
+		int hw = textRenderer.getWidth(help) + 20;
+		Render.shadow(ctx, (width - hw) / 2, 6, hw, 18, 4, 0.8f);
+		Render.round(ctx, (width - hw) / 2, 6, hw, 18, Render.withAlpha(Theme.BACKDROP, 232), 4);
+		Render.roundOutline(ctx, (width - hw) / 2, 6, hw, 18, Render.withAlpha(Theme.accent, 120), 4);
+		ctx.drawCenteredTextWithShadow(textRenderer, help, width / 2, 11, Theme.TEXT);
 		if (enabled().isEmpty()) {
 			ctx.drawCenteredTextWithShadow(textRenderer, L.t("Нет включённых HUD-модулей — включите их в меню Starfall"), width / 2, height / 2, Theme.TEXT);
 		}

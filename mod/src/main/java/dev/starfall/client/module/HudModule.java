@@ -121,10 +121,14 @@ public abstract class HudModule extends Module {
          if (themed() && Theme.glass && Theme.smooth) {
             Smooth.liquidGlass(ctx, 0.0F, 0.0F, w, h, Math.min(5.0F, h / 2.0F), Math.min(1.0F, this.bgOpacity.getFloat() / 40.0F), Theme.accent);
          } else {
-            if (themed()) {
-               Render.round(ctx, 0, 0, w, h, this.bgColor(), Theme.radius);
-            } else {
-               Render.round(ctx, 0, 0, w, h, this.bgColor());
+            int r = themed() ? Math.min(Theme.radius, 4) : Math.min(Theme.radius, 3);
+            Render.round(ctx, 0, 0, w, h, this.bgColor(), r);
+            if (this.bgOpacity.get() >= 15.0) {
+               int rim = themed() ? Render.withAlpha(Theme.LINE, 115) : 0x26FFFFFF;
+               Render.roundOutline(ctx, 0, 0, w, h, rim, r);
+               if (Theme.smooth && w > 12) {
+                  Smooth.hairline(ctx, r + 1, w - r - 1, 1.0F / Smooth.scale(), 0x22FFFFFF);
+               }
             }
          }
       }

@@ -22,11 +22,22 @@ public final class Panels {
    }
 
    public static void window(DrawContext ctx, int x, int y, int w, int h, float alpha) {
+      Render.shadow(ctx, x, y, w, h, Theme.radius, alpha);
       if (Theme.glow) {
-         Render.glow(ctx, x, y, w, h, Theme.accent, 0.35F * alpha);
+         Render.glow(ctx, x, y, w, h, Theme.accent, 0.42F * alpha);
       }
 
       Render.roundT(ctx, x, y, w, h, Render.mulAlpha(Theme.BACKDROP, alpha));
+      if (!Theme.glass && h > 24) {
+         int inset = Math.max(2, Theme.radius);
+         ctx.fillGradient(
+            x + inset, y + 1, x + w - inset, y + Math.min(28, h / 3),
+            Render.mulAlpha(0x16FFFFFF, alpha), 0x00FFFFFF
+         );
+         if (Theme.smooth) {
+            Smooth.hairline(ctx, x + Theme.radius * 1.5F, x + w - Theme.radius * 1.5F, y + 1.0F / Smooth.scale(), Render.mulAlpha(0x38FFFFFF, alpha));
+         }
+      }
       Render.roundOutline(ctx, x, y, w, h, Render.mulAlpha(Theme.LINE, alpha), Theme.radius);
       if (Theme.glass) {
          glassFrame(ctx, x, y, w, h, alpha);
@@ -47,12 +58,19 @@ public final class Panels {
       } else {
          int bg = !active ? Render.mulAlpha(Theme.CARD, 0.55F) : (hovered ? Theme.CARD_HOVER : Theme.CARD);
          int radius = Math.min(Theme.radius, h / 2);
+         if (hovered && active && Theme.glow) {
+            Render.glow(ctx, x, y, w, h, Theme.accent, 0.35F * alpha);
+         }
          Render.round(ctx, x, y, w, h, Render.mulAlpha(bg, alpha), radius);
+         if (active && Theme.smooth && w > 12) {
+            Smooth.hairline(ctx, x + radius * 1.2F + 1, x + w - radius * 1.2F - 1, y + 1.0F / Smooth.scale(), Render.mulAlpha(hovered ? 0x3CFFFFFF : 0x1EFFFFFF, alpha));
+         }
          if (hovered && active) {
-            Render.roundOutline(ctx, x, y, w, h, Render.mulAlpha(Theme.accent, alpha), radius);
-            ctx.fill(x + 3, y + h - 1, x + w - 3, y + h, Render.mulAlpha(Theme.accent, alpha));
-         } else if (Theme.glass) {
-            Render.roundOutline(ctx, x, y, w, h, Render.mulAlpha(822083583, alpha), Math.min(Theme.radius, 3));
+            Render.roundOutline(ctx, x, y, w, h, Render.mulAlpha(Theme.accent, alpha * 0.9F), radius);
+            int barW = Math.max(4, w - 10);
+            ctx.fill(x + (w - barW) / 2, y + h - 1, x + (w + barW) / 2, y + h, Render.mulAlpha(Theme.accent, alpha));
+         } else {
+            Render.roundOutline(ctx, x, y, w, h, Render.mulAlpha(Theme.glass ? 822083583 : Theme.LINE, alpha * 0.72F), Math.min(Theme.radius, radius));
          }
 
          ThemeDecor.button(ctx, x, y, w, h, hovered && active, alpha);

@@ -87,6 +87,17 @@ public final class Render {
 		ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
 	}
 
+	/** Soft ambient drop shadow beneath floating panels and cards. */
+	public static void shadow(DrawContext ctx, int x, int y, int w, int h, int r, float alpha) {
+		if (alpha <= 0.02f || w <= 0 || h <= 0) return;
+		if (Theme.smooth) {
+			Smooth.rect(ctx, x - 2, y + 2, w + 4, h + 4, mulAlpha(0x36000000, alpha), r * 1.5f + 2f);
+			Smooth.rect(ctx, x - 5, y + 5, w + 10, h + 8, mulAlpha(0x1E000000, alpha), r * 1.5f + 5f);
+		} else {
+			round(ctx, x + 2, y + 2, w, h, mulAlpha(0x48000000, alpha), r);
+		}
+	}
+
 	/** Soft glow: a few expanding translucent rounded outlines. strength is 0..1. */
 	public static void glow(DrawContext ctx, int x, int y, int w, int h, int color, float strength) {
 		if (Theme.smooth) {
@@ -100,10 +111,21 @@ public final class Render {
 	}
 
 	public static void toggle(DrawContext ctx, int x, int y, float t, float alpha) {
-		int track = lerpColor(Theme.SWITCH_OFF, Theme.accent, t);
+		float e = easeOut(t);
+		if (Theme.glow && e > 0.08f) {
+			if (Theme.smooth) Smooth.glow(ctx, x, y, 22, 12, Theme.accent, e * 0.45f * alpha, 6f);
+		}
+		int track = lerpColor(Theme.SWITCH_OFF, Theme.accent, e);
 		round(ctx, x, y, 22, 12, mulAlpha(track, alpha), 4);
-		int knobX = x + 2 + Math.round(easeOut(t) * 10);
-		round(ctx, knobX, y + 2, 8, 8, mulAlpha(0xFFFFFFFF, alpha), 4);
+		int rim = lerpColor(withAlpha(0xFFFFFF, 34), withAlpha(0xFFFFFF, 95), e);
+		roundOutline(ctx, x, y, 22, 12, mulAlpha(rim, alpha), 4);
+		float knobX = x + 2f + e * 10f;
+		if (Theme.smooth) {
+			Smooth.rect(ctx, knobX, y + 2.5f, 8f, 8f, mulAlpha(0x40000000, alpha), 4f);
+			Smooth.rect(ctx, knobX, y + 2f, 8f, 8f, mulAlpha(0xFFFFFFFF, alpha), 4f);
+		} else {
+			round(ctx, Math.round(knobX), y + 2, 8, 8, mulAlpha(0xFFFFFFFF, alpha), 4);
+		}
 	}
 
 	public static void toggle(DrawContext ctx, int x, int y, float t) {

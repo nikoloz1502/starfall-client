@@ -9,41 +9,16 @@
     <AssemblyName>StarfallStart</AssemblyName>
     <RootNamespace />
     <ApplicationIcon>../starfall.ico</ApplicationIcon>
-    <Version>1.4.7.8</Version>
+    <Version>1.4.8.0</Version>
     <Product>Starfall Launcher</Product>
     <Company>Starfall</Company>
     <ApplicationManifest>../app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 </Project>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

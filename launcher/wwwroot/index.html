@@ -12,77 +12,153 @@
 <body>
 <canvas id="bg"></canvas>
 <video id="video-bg" aria-hidden="true" muted loop playsinline preload="none" hidden></video>
+<div class="ambient-vignette" aria-hidden="true"></div>
+
 <div id="app">
   <header id="titlebar">
-    <div class="brand"><img src="logo.png" alt=""><span>STARFALL</span><em>LAUNCHER</em></div>
+    <div class="brand">
+      <div class="brand-mark"><img src="logo.png" alt=""></div>
+      <div class="brand-copy">
+        <span class="brand-name">STARFALL</span>
+        <em class="brand-tag">CLIENT</em>
+      </div>
+    </div>
     <div class="drag" id="drag"></div>
     <div class="win">
-      <button aria-label="Свернуть" data-win="minimize">&#x2212;</button>
-      <button aria-label="Развернуть" data-win="maximize">&#x25A1;</button>
-      <button aria-label="Закрыть" data-win="close" class="close">&#x2715;</button>
+      <button aria-label="Свернуть" data-win="minimize">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+      </button>
+      <button aria-label="Развернуть" data-win="maximize">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.6"/></svg>
+      </button>
+      <button aria-label="Закрыть" data-win="close" class="close">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>
+      </button>
     </div>
   </header>
 
   <aside id="sidebar">
+    <div class="nav-label" data-t>Навигация</div>
     <nav>
-      <button class="tab active" data-tab="play"><span class="ico">&#x25B6;</span><span data-t>Играть</span></button>
-      <button class="tab" data-tab="builds"><span class="ico">&#x25A6;</span><span data-t>Сборки</span></button>
-      <button class="tab" data-tab="skin"><span class="ico">&#x263A;</span><span data-t>Скин</span></button>
-      <button class="tab" data-tab="friends"><span class="ico">&#x2726;</span><span data-t>Друзья</span><span class="badge hidden" id="friends-badge"></span></button>
-      <button class="tab" data-tab="spotify"><span class="ico" aria-hidden="true">&#x266B;</span><span data-t>Spotify</span></button>
-      <button class="tab" data-tab="settings"><span class="ico">&#x2699;</span><span data-t>Настройки</span></button>
+      <button class="tab active" data-tab="play">
+        <span class="ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.14-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"/></svg>
+        </span>
+        <span class="tab-label" data-t>Играть</span>
+      </button>
+      <button class="tab" data-tab="builds">
+        <span class="ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 2.5 7.5 12 12.5l9.5-5L12 2.5Z"/><path d="M2.5 12.5 12 17.5l9.5-5"/><path d="M2.5 17.5 12 22.5l9.5-5"/></svg>
+        </span>
+        <span class="tab-label" data-t>Сборки</span>
+      </button>
+      <button class="tab" data-tab="skin">
+        <span class="ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z"/></svg>
+        </span>
+        <span class="tab-label" data-t>Скин</span>
+      </button>
+      <button class="tab" data-tab="friends">
+        <span class="ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </span>
+        <span class="tab-label" data-t>Друзья</span>
+        <span class="badge hidden" id="friends-badge"></span>
+      </button>
+      <button class="tab" data-tab="spotify">
+        <span class="ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </span>
+        <span class="tab-label" data-t>Spotify</span>
+      </button>
+      <button class="tab" data-tab="settings">
+        <span class="ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2.2" fill="var(--bg)"/><circle cx="15" cy="12" r="2.2" fill="var(--bg)"/><circle cx="11" cy="18" r="2.2" fill="var(--bg)"/></svg>
+        </span>
+        <span class="tab-label" data-t>Настройки</span>
+      </button>
     </nav>
-    <button id="account" class="account">
-      <div class="avatar" id="acc-avatar">?</div>
-      <div class="acc-text"><div class="bname" id="acc-name"></div><div class="bmeta" id="acc-type"></div></div>
-    </button>
-    <div id="launcher-update" class="hidden">
-      <div class="ptext" id="lu-text"></div>
-      <button class="btn accent small" id="lu-go" type="button" data-t>Обновить лаунчер</button>
+
+    <div class="sidebar-bottom">
+      <div id="launcher-update" class="hidden">
+        <div class="update-pill"><span class="pulse-dot"></span><span class="ptext" id="lu-text"></span></div>
+        <button class="btn accent small" id="lu-go" type="button" data-t>Обновить лаунчер</button>
+      </div>
+      <div id="progress" class="hidden">
+        <div class="ptext" id="ptext"></div>
+        <div class="pbar"><i id="pbar"></i></div>
+      </div>
+      <button id="account" class="account">
+        <div class="avatar" id="acc-avatar">?</div>
+        <div class="acc-text">
+          <div class="bname" id="acc-name"></div>
+          <div class="bmeta" id="acc-type"></div>
+        </div>
+        <span class="acc-chevron" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </span>
+      </button>
+      <div class="sidefoot" id="sidefoot">Starfall Launcher</div>
     </div>
-    <div id="progress" class="hidden">
-      <div class="ptext" id="ptext"></div>
-      <div class="pbar"><i id="pbar"></i></div>
-    </div>
-    <div class="sidefoot" id="sidefoot">Starfall Launcher</div>
   </aside>
 
   <main id="content">
     <section id="tab-play" class="page active">
-      <div class="hero glass">
-        <div class="logo-big"><span class="star">&#x2726;</span>STARFALL</div>
-        <div class="israel-chip hidden"><span aria-hidden="true">&#x2721;</span><span data-t>Израиль</span></div>
-        <button id="play" class="play"><span id="play-label" data-t>ИГРАТЬ</span></button>
-        <div class="pickers">
-          <label><span data-t>Сборка</span><select id="pick-build"></select></label>
-          <label><span data-t>Версия Starfall</span><select id="pick-version"></select></label>
+      <div class="play-layout">
+        <div class="hero glass">
+          <div class="hero-top">
+            <div class="hero-eyebrow"><span class="eyebrow-dot"></span><span>MINECRAFT EDITION</span></div>
+            <div class="israel-chip hidden"><span aria-hidden="true">&#x2721;</span><span data-t>Израиль</span></div>
+          </div>
+          <div class="logo-big"><span class="star">&#x2726;</span><span class="word">STARFALL</span></div>
+          <div class="pickers">
+            <label><span data-t>Сборка</span><select id="pick-build"></select></label>
+            <label><span data-t>Версия Starfall</span><select id="pick-version"></select></label>
+          </div>
+          <button id="play" class="play">
+            <span class="play-inner">
+              <svg class="play-ico" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.14-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"/></svg>
+              <span id="play-label" data-t>ИГРАТЬ</span>
+            </span>
+          </button>
+          <div class="hero-foot">
+            <div class="status" id="play-status"></div>
+            <div class="play-tools" aria-label="Действия со сборкой">
+              <button id="play-favorite" class="btn small icon-btn" type="button" aria-pressed="false">☆</button>
+              <button id="play-folder" class="btn small" type="button" data-t>Папка сборки</button>
+              <button id="play-logs" class="btn small" type="button" data-t>Логи</button>
+            </div>
+          </div>
         </div>
-        <div class="play-tools" aria-label="Действия со сборкой">
-          <button id="play-favorite" class="btn small" type="button" aria-pressed="false">☆</button>
-          <button id="play-folder" class="btn small" type="button" data-t>Папка сборки</button>
-          <button id="play-logs" class="btn small" type="button" data-t>Логи</button>
-        </div>
-        <div class="status" id="play-status"></div>
-      </div>
-      <details class="play-news">
-        <summary data-t>Что нового</summary>
-        <div class="news glass">
-          <div class="news-head"><button class="link" id="check-updates" data-t>Проверить обновления</button></div>
-          <div id="news-list"></div>
-        </div>
-      </details>
-    </section>
 
+        <details class="play-news">
+          <summary>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 4.7L19 9.5l-5.1 1.8L12 16l-1.9-4.7L5 9.5l5.1-1.8L12 3Z"/></svg>
+            <span data-t>Что нового</span>
+          </summary>
+          <div class="news glass">
+            <div class="news-head">
+              <span class="news-title" data-t>Что нового</span>
+              <button class="link" id="check-updates" data-t>Проверить обновления</button>
+            </div>
+            <div id="news-list"></div>
+          </div>
+        </details>
+      </div>
+    </section>
 
     <section id="tab-builds" class="page">
       <div class="builds">
-        <div class="col-list">
-          <div class="row gap">
+        <div class="col-list glass-col">
+          <div class="row gap col-actions">
             <button class="btn accent" id="new-build" data-t>+ Новая сборка</button>
             <button class="btn" id="import-pack" data-t>Импорт .mrpack</button>
           </div>
           <div class="build-filters">
-            <input id="find-build" type="search" autocomplete="off" data-tp="Название, версия или загрузчик" aria-label="Поиск сборок">
+            <div class="search-wrap">
+              <svg class="search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="find-build" type="search" autocomplete="off" data-tp="Название, версия или загрузчик" aria-label="Поиск сборок">
+            </div>
             <button id="favorite-only" class="btn small" type="button" aria-pressed="false" data-t>★ Избранное</button>
           </div>
           <div id="build-list" class="list"></div>
@@ -93,9 +169,9 @@
 
     <section id="tab-friends" class="page">
       <div class="friends">
-        <div class="col-list">
-          <div class="row gap">
-            <input id="friend-name" maxlength="16" data-tp="Ник игрока...">
+        <div class="col-list glass-col">
+          <div class="row gap col-actions">
+            <input id="friend-name" maxlength="16" data-tp="Ник игрока..." style="flex:1;min-width:0">
             <button class="btn accent" id="friend-add" data-t>Добавить</button>
           </div>
           <div class="hint" id="friend-hint"></div>
@@ -111,9 +187,16 @@
 
     <section id="tab-spotify" class="page">
       <div class="spotify-panel glass" aria-labelledby="spotify-title">
-        <h1 id="spotify-title">Spotify</h1>
+        <div class="spotify-head">
+          <div class="spotify-badge" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </div>
+          <div>
+            <h1 id="spotify-title">Spotify</h1>
+            <p class="spotify-sub" data-t>Ссылка на трек, альбом, плейлист или подкаст</p>
+          </div>
+        </div>
         <form id="spotify-form">
-          <label for="spotify-link" data-t>Ссылка на трек, альбом, плейлист или подкаст</label>
           <div class="spotify-controls">
             <input id="spotify-link" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="512" placeholder="https://open.spotify.com/…" required>
             <button type="submit" class="btn accent" data-t>Загрузить плеер</button>

@@ -103,12 +103,15 @@ public abstract class StarfallWindow extends Screen {
       m.scale(s, s);
       m.translate(-this.width / 2.0F, -this.height / 2.0F);
       Panels.window(context, this.wx, this.wy, this.ww, this.wh, e);
-      context.drawText(this.textRenderer, "✦", this.wx + 10, this.wy + 10, Render.mulAlpha(Theme.accent, e), false);
-      context.drawText(this.textRenderer, L.t(this.title.getString()), this.wx + 22, this.wy + 10, Render.mulAlpha(Theme.TEXT, e), false);
-      boolean backHover = Render.inside(mouseX, mouseY, this.wx + this.ww - 62, this.wy + 6, 54, 16);
-      Panels.button(context, this.wx + this.ww - 62, this.wy + 6, 54, 16, backHover, true, e);
-      context.drawCenteredTextWithShadow(this.textRenderer, L.t("‹ Назад"), this.wx + this.ww - 35, this.wy + 10, Render.mulAlpha(Theme.TEXT, e));
-      context.fill(this.wx + 8, this.wy + 25, this.wx + this.ww - 8, this.wy + 26, Render.mulAlpha(Theme.LINE, e));
+      // subtle top accent beam
+      int beamW = Math.max(40, this.ww - 48);
+      context.fill(this.wx + (this.ww - beamW) / 2, this.wy, this.wx + (this.ww + beamW) / 2, this.wy + 1, Render.mulAlpha(Theme.accent, 0.78F * e));
+      context.drawText(this.textRenderer, "✦", this.wx + 11, this.wy + 10, Render.mulAlpha(Theme.accent, e), false);
+      context.drawText(this.textRenderer, L.t(this.title.getString()), this.wx + 23, this.wy + 10, Render.mulAlpha(Theme.TEXT, e), false);
+      boolean backHover = Render.inside(mouseX, mouseY, this.wx + this.ww - 64, this.wy + 6, 56, 16);
+      Panels.button(context, this.wx + this.ww - 64, this.wy + 6, 56, 16, backHover, true, e);
+      context.drawCenteredTextWithShadow(this.textRenderer, L.t("‹ Назад"), this.wx + this.ww - 36, this.wy + 10, Render.mulAlpha(Theme.TEXT, e));
+      context.fill(this.wx + 10, this.wy + 25, this.wx + this.ww - 10, this.wy + 26, Render.mulAlpha(Theme.LINE, 0.75F * e));
       this.renderContent(context, mouseX, mouseY, deltaTicks, e);
       super.render(context, mouseX, mouseY, deltaTicks);
       m.popMatrix();
@@ -117,7 +120,7 @@ public abstract class StarfallWindow extends Screen {
    protected abstract void renderContent(DrawContext var1, int var2, int var3, float var4, float var5);
 
    public boolean mouseClicked(Click click, boolean doubled) {
-      if (Render.inside(click.x(), click.y(), this.wx + this.ww - 62, this.wy + 6, 54, 16)) {
+      if (Render.inside(click.x(), click.y(), this.wx + this.ww - 64, this.wy + 6, 56, 16)) {
          this.click();
          this.close();
          return true;

@@ -77,9 +77,13 @@ public final class InventoryTheme {
 		int tw = Math.round((tr.getWidth("✦ ") + tr.getWidth(word)) * scale);
 		int bw = tw + 16, bh = 17;
 		int bx = cx - bw / 2, by = cy - bh;
-		if (Theme.glow) Render.glow(ctx, bx, by, bw, bh, Theme.accent, 0.8f);
+		Render.shadow(ctx, bx, by, bw, bh, 5, 0.85f);
+		if (Theme.glow) Render.glow(ctx, bx, by, bw, bh, Theme.accent, 0.75f);
 		if (Theme.glass && Theme.smooth) dev.starfall.client.util.Smooth.liquidGlass(ctx, bx, by, bw, bh, bh / 2f, 1f, Theme.accent);
-		else Render.round(ctx, bx, by, bw, bh, Render.withAlpha(Theme.CARD, 0xF0), 4);
+		else {
+			Render.round(ctx, bx, by, bw, bh, Render.withAlpha(Theme.BACKDROP, 0xEC), 5);
+			Render.roundOutline(ctx, bx, by, bw, bh, Render.withAlpha(Theme.accent, 0xA8), 5);
+		}
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(bx + 8, by + (bh - 8 * scale) / 2f + 0.5f);

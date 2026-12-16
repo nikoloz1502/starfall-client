@@ -1,7 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- .NET Framework 4.8 is built into Windows 10/11: the installer runs on any PC without installing anything first.
-       Installs or updates the launcher; also understands the old  /update "<dir>"  call of launchers 1.2.4â€“1.3.9
-       and the  silent / launch / target call of StarfallStart.exe. -->
+       Installs or updates the launcher; also understands /update "<dir>" and StarfallStart.exe flags. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -11,7 +10,7 @@
     <AssemblyName>StarfallSetup</AssemblyName>
     <RootNamespace />
     <ApplicationIcon>starfall.ico</ApplicationIcon>
-    <Version>1.4.7.8</Version>
+    <Version>1.4.8.0</Version>
     <Product>Starfall Launcher Setup</Product>
     <Company>Starfall</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -19,36 +18,12 @@
   <ItemGroup>
     <Compile Remove="StarfallStart/**" />
     <None Remove="StarfallStart/**" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="Microsoft.CSharp" />
     <EmbeddedResource Include="payload.zip" LogicalName="starfall.payload" />
+    <EmbeddedResource Include="logo.png" LogicalName="starfall.logo" />
   </ItemGroup>
 </Project>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

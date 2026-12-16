@@ -128,7 +128,12 @@ function applyLook() {
   const news = document.querySelector(".play-news");
   if (news) news.classList.toggle("hidden", S.ShowNews === false);
   $(".israel-chip").classList.toggle("hidden", !israelLook());
-  $(".tab[data-tab='friends'] .ico").textContent = israelLook() ? "✡" : "✦";
+  const friendsIco = $(".tab[data-tab='friends'] .ico");
+  if (friendsIco) {
+    if (!friendsIco.dataset.defaultSvg) friendsIco.dataset.defaultSvg = friendsIco.innerHTML;
+    if (israelLook()) friendsIco.textContent = "✡";
+    else friendsIco.innerHTML = friendsIco.dataset.defaultSvg;
+  }
   const accent = root.style.getPropertyValue("--accent");
   const rgb = accent.replace("#", "");
   const luminance = [0,2,4].map(i => parseInt(rgb.slice(i,i+2),16)/255).map(v => v <= .04045 ? v/12.92 : Math.pow((v+.055)/1.055,2.4));
@@ -163,6 +168,11 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.6.0 · лаунчер 1.4.8.0 — Cosmic Redesign", [
+    ["Полностью переработан дизайн лаунчера, клиента 1.21.11 и установщика в едином стиле космического премиум-минимализма", "Complete visual redesign of the launcher, 1.21.11 client and installer in a unified Cosmic Premium Minimalism aesthetic"],
+    ["Новые векторные SVG-иконки, плавающая стеклянная панель запуска, объёмное освещение в студии скинов и скруглённое окно Windows 11", "Crisp custom SVG icons, floating glass Launch Deck, spotlight 3D skin studio, and native Windows 11 rounded window chrome"],
+    ["Обновлены титульный экран, меню Right Shift, HUD-виджеты, Target HUD, Dynamic Island, хотбар, инвентарь и уведомления в Minecraft 1.21.11", "Upgraded title screen, Right Shift menu, HUD widgets, Target HUD, Dynamic Island, hotbar, inventory, and toasts in Minecraft 1.21.11"],
+    ["Новый тёмный установщик StarfallSetup с живым звёздным небом, выбором ярлыка и плавным прогресс-баром", "New dark StarfallSetup installer with animated starfield header, shortcut options, and smooth progress bar"]]],
   ["Starfall 1.3.5.8 · лаунчер 1.4.7.8", [
     ["Трезубцы из скинов в руке теперь объёмные и того же размера, что обычный трезубец, а не огромная плоская картинка", "Trident skins are 3D in your hand now and the same size as a normal trident, not a huge flat picture"],
     ["Щиты из скинов больше не висят рядом с рукой: они сдвигались на полблока, теперь держатся как обычный щит", "Shield skins no longer float next to your hand: they were half a block off, now they sit like a normal shield"]]],
@@ -1160,7 +1170,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.2.11";
+const DISTRIBUTION_VERSION = "1.4.8.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

@@ -31,9 +31,9 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fStack;
 
 public class StarfallScreen extends Screen {
-   private static final int SIDEBAR = 112;
-   private static final int GAP = 8;
-   private static final int ROW_H = 24;
+   private static final int SIDEBAR = 122;
+   private static final int GAP = 9;
+   private static final int ROW_H = 26;
    private static final Category[] LISTED = new Category[]{Category.HUD, Category.COMBAT, Category.GAMEPLAY, Category.VISUAL, Category.PERFORMANCE};
    @Nullable
    private final Screen parent;
@@ -123,16 +123,16 @@ public class StarfallScreen extends Screen {
       float s = this.ui.scale.getFloat();
       int vw = (int)(this.width / s);
       int vh = (int)(this.height / s);
-      this.pw = Math.min(vw - 16, 650);
-      this.ph = Math.min(vh - 16, 356);
+      this.pw = Math.min(vw - 16, 676);
+      this.ph = Math.min(vh - 16, 374);
       this.px = (this.width - this.pw) / 2 - Math.round(this.panelShift);
       this.py = (this.height - this.ph) / 2;
-      this.cx = this.px + 112 + 16;
-      this.cy = this.py + (this.page == null ? 70 : 44);
-      this.cw = this.pw - 112 - 33;
-      this.ch = this.py + this.ph - 13 - this.cy;
-      this.search.setPosition(this.cx + 21, this.py + 45);
-      this.search.setWidth(Math.max(30, this.cw - 32));
+      this.cx = this.px + SIDEBAR + 16;
+      this.cy = this.py + (this.page == null ? 72 : 46);
+      this.cw = this.pw - SIDEBAR - 32;
+      this.ch = this.py + this.ph - 14 - this.cy;
+      this.search.setPosition(this.cx + 22, this.py + 46);
+      this.search.setWidth(Math.max(30, this.cw - 34));
    }
 
    private void setPage(@Nullable Category newCategory, @Nullable Module newPage, int dir) {
@@ -230,22 +230,26 @@ public class StarfallScreen extends Screen {
          m.translate(this.width / 2.0F, this.height / 2.0F + this.curTy);
          m.scale(this.curScale, this.curScale);
          m.translate(-this.width / 2.0F, -this.height / 2.0F);
+         Render.shadow(context, this.px, this.py, this.pw, this.ph, Theme.radius, this.alpha);
          if (Theme.glow) {
-            Render.glow(context, this.px, this.py, this.pw, this.ph, Theme.accent, 0.35F * this.alpha);
+            Render.glow(context, this.px, this.py, this.pw, this.ph, Theme.accent, 0.42F * this.alpha);
          }
 
          Render.roundT(context, this.px, this.py, this.pw, this.ph, this.c(Theme.BACKDROP));
-         Render.roundT(context, this.px, this.py, 112, this.ph, this.c(Theme.SIDEBAR));
+         Render.roundT(context, this.px, this.py, SIDEBAR, this.ph, this.c(Theme.SIDEBAR));
          if (!Theme.glass) {
-            context.fill(this.px + 112 - 4, this.py, this.px + 112, this.py + this.ph, this.c(Theme.SIDEBAR));
+            context.fill(this.px + SIDEBAR - 4, this.py, this.px + SIDEBAR, this.py + this.ph, this.c(Theme.SIDEBAR));
+            context.fillGradient(this.px + 4, this.py + 1, this.px + this.pw - 4, this.py + 30, this.c(0x16FFFFFF), 0x00FFFFFF);
          }
 
-         context.fill(this.px + 112, this.py + 6, this.px + 112 + 1, this.py + this.ph - 6, this.c(Theme.LINE));
+         context.fill(this.px + SIDEBAR, this.py + 8, this.px + SIDEBAR + 1, this.py + this.ph - 8, this.c(Render.mulAlpha(Theme.LINE, 0.85F)));
          if (Theme.glass) {
             Panels.glassFrame(context, this.px, this.py, this.pw, this.ph, this.alpha);
          }
 
          Render.roundOutline(context, this.px, this.py, this.pw, this.ph, this.c(Theme.LINE), Theme.radius);
+         int topBeam = Math.max(48, this.pw - 80);
+         context.fill(this.px + (this.pw - topBeam) / 2, this.py, this.px + (this.pw + topBeam) / 2, this.py + 1, this.c(Render.mulAlpha(Theme.accent, 0.82F)));
          ThemeDecor.panel(context, this.px, this.py, this.pw, this.ph, this.alpha);
          this.renderSidebar(context, mx, my);
          float pe = Render.easeOut(Math.min(1.0F, this.pageTime * 4.0F));
@@ -278,9 +282,10 @@ public class StarfallScreen extends Screen {
       ctx.drawText(this.textRenderer, "v" + StarfallClient.VERSION, this.px + 14, this.py + 31, this.c(Theme.MUTED), false);
       this.renderStyleSwitch(ctx, mx, my);
       String langLabel = L.code().toUpperCase(Locale.ROOT);
-      boolean lh = Render.inside(mx, my, this.px + 112 - 32, this.py + 28, 24, 12);
-      Render.round(ctx, this.px + 112 - 32, this.py + 28, 24, 12, this.c(lh ? Theme.accent : Theme.CARD), 3);
-      ctx.drawCenteredTextWithShadow(this.textRenderer, langLabel, this.px + 112 - 20, this.py + 30, this.c(Theme.TEXT));
+      boolean lh = Render.inside(mx, my, this.px + SIDEBAR - 34, this.py + 28, 26, 13);
+      Render.round(ctx, this.px + SIDEBAR - 34, this.py + 28, 26, 13, this.c(lh ? Theme.accent : Theme.CARD), 3);
+      Render.roundOutline(ctx, this.px + SIDEBAR - 34, this.py + 28, 26, 13, this.c(lh ? Theme.accent : Theme.LINE), 3);
+      ctx.drawCenteredTextWithShadow(this.textRenderer, langLabel, this.px + SIDEBAR - 21, this.py + 31, this.c(lh ? Theme.ON_ACCENT : Theme.TEXT));
       int selIndex = -1;
       if (this.page == null) {
          selIndex = this.category == null ? 0 : indexOf(this.category) + 1;
@@ -293,18 +298,20 @@ public class StarfallScreen extends Screen {
          this.indicatorY = this.indicatorY < 0.0F ? targetY : this.timer.approach(this.indicatorY, targetY, 14.0F * this.speed());
          int iy = Math.round(this.indicatorY);
          int h = this.itemHeight(selIndex);
-         Render.roundT(ctx, this.px + 8, iy, 96, h, this.c(Theme.CARD));
-         Render.round(ctx, this.px + 8, iy + 3, 2, h - 6, this.c(Theme.accent), 0);
+         int pillBg = Render.lerpColor(Theme.CARD, Theme.accent, 0.16F);
+         Render.roundT(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(pillBg));
+         Render.roundOutline(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(Render.mulAlpha(Theme.accent, 0.45F)), Theme.radius);
+         Render.round(ctx, this.px + 8, iy + 3, 2, h - 6, this.c(Theme.accent), 1);
       }
 
       for (int i = 0; i <= LISTED.length + 2; i++) {
          int y = this.itemY(i);
          int h = this.itemHeight(i);
          int labelY = y + (h - 8) / 2;
-         boolean hovered = Render.inside(mx, my, this.px + 8, y, 96, h);
+         boolean hovered = Render.inside(mx, my, this.px + 8, y, SIDEBAR - 16, h);
          this.sideHover[i] = this.timer.approach(this.sideHover[i], hovered ? 1.0F : 0.0F, 14.0F * this.speed());
          if (this.sideHover[i] > 0.01F && i != selIndex) {
-            Render.roundT(ctx, this.px + 8, y, 96, h, this.c(Render.mulAlpha(Theme.CARD, this.sideHover[i] * 0.6F)));
+            Render.roundT(ctx, this.px + 8, y, SIDEBAR - 16, h, this.c(Render.mulAlpha(Theme.CARD, this.sideHover[i] * 0.65F)));
          }
 
          boolean selected = i == selIndex;
@@ -331,20 +338,21 @@ public class StarfallScreen extends Screen {
 
             String count = on + "/" + total;
             ctx.drawText(
-               this.textRenderer, count, this.px + 112 - 14 - this.textRenderer.getWidth(count), labelY, this.c(selected ? Theme.accent : Theme.MUTED), false
+               this.textRenderer, count, this.px + SIDEBAR - 14 - this.textRenderer.getWidth(count), labelY, this.c(selected ? Theme.accent : Theme.MUTED), false
             );
          }
       }
 
-      int by = this.py + this.ph - 29;
-      boolean hb = Render.inside(mx, my, this.px + 8, by, 96, 20);
+      int by = this.py + this.ph - 30;
+      boolean hb = Render.inside(mx, my, this.px + 8, by, SIDEBAR - 16, 21);
       this.editorHover = this.timer.approach(this.editorHover, hb ? 1.0F : 0.0F, 14.0F * this.speed());
       if (Theme.glow && this.editorHover > 0.01F) {
-         Render.glow(ctx, this.px + 8, by, 96, 20, Theme.accent, this.editorHover * this.alpha * 0.7F);
+         Render.glow(ctx, this.px + 8, by, SIDEBAR - 16, 21, Theme.accent, this.editorHover * this.alpha * 0.75F);
       }
 
-      Render.roundT(ctx, this.px + 8, by, 96, 20, this.c(Render.lerpColor(Theme.accent, -1, this.editorHover * 0.18F)));
-      this.drawCenteredLabel(ctx, L.t("Редактор HUD"), this.px + 56, by + 6, this.c(Theme.ON_ACCENT));
+      Render.roundT(ctx, this.px + 8, by, SIDEBAR - 16, 21, this.c(Render.lerpColor(Theme.accent, -1, this.editorHover * 0.18F)));
+      Render.roundOutline(ctx, this.px + 8, by, SIDEBAR - 16, 21, this.c(0x45FFFFFF), Theme.radius);
+      this.drawCenteredLabel(ctx, L.t("Редактор HUD"), this.px + SIDEBAR / 2, by + 6, this.c(Theme.ON_ACCENT));
    }
 
    private int itemY(int i) {
@@ -450,15 +458,23 @@ public class StarfallScreen extends Screen {
 
             int bg = Render.lerpColor(Render.lerpColor(Theme.CARD, Theme.CARD_ON, mod.anim), Theme.CARD_HOVER, mod.hover);
             Render.roundT(ctx, x, y, cardW, cardH, this.c(bg));
-            Render.roundOutline(
-               ctx, x, y, cardW, cardH, this.c(Render.mulAlpha(mod.isEnabled() ? Theme.accent : Theme.LINE, mod.isEnabled() ? 0.35F : 0.65F)), Theme.radius
+            if (!Theme.glass && Theme.smooth) {
+               ctx.fillGradient(x + 3, y + 1, x + cardW - 3, y + Math.min(14, cardH / 2), this.c(0x14FFFFFF), 0x00FFFFFF);
+            }
+            int borderCol = Render.lerpColor(
+               Render.mulAlpha(Theme.LINE, 0.72F),
+               Theme.accent,
+               Math.max(mod.anim * 0.65F, mod.hover * 0.85F)
             );
+            Render.roundOutline(ctx, x, y, cardW, cardH, this.c(borderCol), Theme.radius);
             if (mod.anim > 0.01F) {
-               int lineW = Math.round((cardW - 8) * Render.easeOut(mod.anim));
+               int lineW = Math.round((cardW - 14) * Render.easeOut(mod.anim));
                ctx.fill(x + cardW / 2 - lineW / 2, y, x + cardW / 2 + lineW / 2, y + 1, this.c(Render.mulAlpha(Theme.accent, mod.anim)));
             }
 
-            ctx.drawText(this.textRenderer, mod.label(), x + 8, y + 8, this.c(Theme.TEXT), false);
+            int dotColor = Render.lerpColor(Theme.MUTED, Theme.accent, mod.anim);
+            Render.round(ctx, x + 8, y + 10, 4, 4, this.c(dotColor), 2);
+            ctx.drawText(this.textRenderer, this.textRenderer.trimToWidth(mod.label(), cardW - 22), x + 16, y + 8, this.c(Theme.TEXT), false);
             if (!this.ui.compact.on()) {
                String info = mod.info();
                String desc = this.textRenderer.trimToWidth(info, cardW - 16);
@@ -678,11 +694,12 @@ public class StarfallScreen extends Screen {
    private void renderStyleSwitch(DrawContext ctx, int mx, int my) {
       int x = this.px + 8;
       int y = this.py + 44;
-      int w = 96;
+      int w = SIDEBAR - 16;
       int h = 16;
       float target = this.ui.smoothShapes.on() ? 1.0F : 0.0F;
       this.styleAnim = this.styleAnim < 0.0F ? target : this.timer.approach(this.styleAnim, target, 14.0F * this.speed());
-      Render.round(ctx, x, y, w, h, this.c(Render.lerpColor(Theme.CARD, -16777216, 0.25F)), 3);
+      Render.round(ctx, x, y, w, h, this.c(Render.lerpColor(Theme.CARD, -16777216, 0.3F)), 4);
+      Render.roundOutline(ctx, x, y, w, h, this.c(Render.mulAlpha(Theme.LINE, 0.7F)), 4);
       int half = w / 2;
       int kx = x + 1 + Math.round(this.styleAnim * (half - 1));
       Render.round(ctx, kx, y + 1, half - 1, h - 2, this.c(Theme.accent), 3);
@@ -695,7 +712,7 @@ public class StarfallScreen extends Screen {
    }
 
    private boolean clickSidebar(double mx, double my) {
-      if (Render.inside(mx, my, this.px + 112 - 32, this.py + 28, 24, 12)) {
+      if (Render.inside(mx, my, this.px + SIDEBAR - 34, this.py + 28, 26, 13)) {
          ModeSetting var10000 = this.ui.language;
          String var12 = L.code();
 
@@ -716,7 +733,7 @@ public class StarfallScreen extends Screen {
       } else {
          int sx = this.px + 8;
          int sy = this.py + 44;
-         int sw = 96;
+         int sw = SIDEBAR - 16;
          if (Render.inside(mx, my, sx, sy, sw, 16)) {
             boolean smooth = mx >= sx + sw / 2.0;
             if (this.ui.smoothShapes.on() != smooth) {
@@ -729,7 +746,7 @@ public class StarfallScreen extends Screen {
          } else {
             for (int i = 0; i <= LISTED.length + 2; i++) {
                int y = this.itemY(i);
-               if (Render.inside(mx, my, this.px + 8, y, 96, this.itemHeight(i))) {
+               if (Render.inside(mx, my, this.px + 8, y, SIDEBAR - 16, this.itemHeight(i))) {
                   this.click(true);
                   if (i == LISTED.length + 2) {
                      Config.save();
@@ -746,7 +763,7 @@ public class StarfallScreen extends Screen {
                }
             }
 
-            if (Render.inside(mx, my, this.px + 8, this.py + this.ph - 29, 96, 20)) {
+            if (Render.inside(mx, my, this.px + 8, this.py + this.ph - 30, SIDEBAR - 16, 21)) {
                this.click(true);
                Config.save();
                this.client.setScreen(new HudEditorScreen(this));

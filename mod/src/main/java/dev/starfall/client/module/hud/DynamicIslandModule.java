@@ -49,18 +49,23 @@ public final class DynamicIslandModule extends Module {
                int x = (sw - width) / 2;
                int y = atEdge ? 0 : 6;
                int radius = ModuleManager.INTERFACE.smoothShapes.on() ? height / 2 : 0;
-               int face = -116782318;
-               Render.round(ctx, x - 1, y + 2, width + 2, height + 1, 1006632960, radius);
+               int face = 0xF2080B14;
+               Render.shadow(ctx, x, y, width, height, radius, 0.9F);
+               if (dev.starfall.client.util.Theme.glow) {
+                  Render.glow(ctx, x, y, width, height, dev.starfall.client.util.Theme.accent, 0.28F);
+               }
                Render.round(ctx, x, y, width, height, face, radius);
                if (atEdge && radius > 0) {
                   ctx.fill(x, y, x + width, y + radius, face);
                }
+               Render.roundOutline(ctx, x, y, width, height, Render.withAlpha(dev.starfall.client.util.Theme.accent, 92), radius);
 
                TextRenderer font = MinecraftClient.getInstance().textRenderer;
+               float pulse = 0.78F + 0.22F * (float)Math.sin(System.currentTimeMillis() / 420.0);
                ctx.getMatrices().pushMatrix();
                ctx.getMatrices().translate(x + 8.0F * zoom, y + (height - (9 - 1) * zoom) / 2.0F);
                ctx.getMatrices().scale(zoom, zoom);
-               ctx.drawText(font, "✦", 0, 0, -1578241, false);
+               ctx.drawText(font, "✦", 0, 0, Render.mulAlpha(dev.starfall.client.util.Theme.accent, pulse), false);
                ctx.getMatrices().popMatrix();
                int contentStart = x + Math.round(17.0F * zoom);
                ctx.enableScissor(contentStart, y, x + width - Math.round(5.0F * zoom), y + height);

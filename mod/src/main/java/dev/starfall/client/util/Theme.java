@@ -224,16 +224,16 @@ public final class Theme {
             SWITCH_OFF = -11832933;
             break;
          default:
-            backdrop = 1053207;
-            sidebar = 724241;
-            CARD = -14999769;
-            CARD_HOVER = -14473164;
-            CARD_ON = -14801613;
-            LINE = -14012614;
-            TEXT = -1446670;
-            SUBTEXT = -7564381;
-            MUTED = -10656653;
-            SWITCH_OFF = -13288632;
+            backdrop = 0x0B0F1A;
+            sidebar = 0x080B14;
+            CARD = 0xFF141B2B;
+            CARD_HOVER = 0xFF1E2840;
+            CARD_ON = 0xFF18243C;
+            LINE = 0xFF28344E;
+            TEXT = 0xFFF2F5FC;
+            SUBTEXT = 0xFF9AA6C2;
+            MUTED = 0xFF66728E;
+            SWITCH_OFF = 0xFF2B354C;
       }
 
       glass = picked == 5;

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -9,9 +10,11 @@ namespace StarfallLauncher;
 /// </summary>
 public sealed class LoginForm : Form
 {
-    private readonly WebView2 web = new() { Dock = DockStyle.Fill };
+    private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(255, 11, 14, 20) };
     public string? Code { get; private set; }
     public string? Error { get; private set; }
+
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
     public LoginForm()
     {
@@ -19,7 +22,17 @@ public sealed class LoginForm : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterParent;
         Size = new Size(520, 700);
+        BackColor = Color.FromArgb(11, 14, 20);
         Controls.Add(web);
+        HandleCreated += (_, _) =>
+        {
+            try
+            {
+                int dark = 1;
+                DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int));
+            }
+            catch { }
+        };
         Load += async (_, _) => await Init();
     }
 
