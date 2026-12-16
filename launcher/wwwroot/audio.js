@@ -1,6 +1,6 @@
 "use strict";
 // UI-only preferences live in WebView storage: the 1.3.8 native host does not know these fields.
-const UI_DEFAULTS = Object.freeze({UiSounds: true, UiVolume: 30, UiSoundPack: "soft", UiNavigation: true, UiNotifications: true, ThemeAccent: true, ThemeWallpaperV2: false, ThemePack: "modern", LegacyTheme: "dark", LegacyWallpaper: "space", IsraelMode: false, Lightweight: false, VideoWallpaper: false});
+const UI_DEFAULTS = Object.freeze({UiSounds: true, UiVolume: 30, UiSoundPack: "soft", UiNavigation: true, UiNotifications: true, ThemeAccent: true, ThemeWallpaperV2: false, ThemePack: "modern", LegacyTheme: "dark", LegacyWallpaper: "space", IsraelMode: false, Lightweight: false, VideoWallpaper: false, NavLayout: "side"});
 function readUiPreferences() {
   try {
     const raw = JSON.parse(localStorage.getItem("starfall.studio.audio.v1") || "{}");
@@ -9,6 +9,7 @@ function readUiPreferences() {
     if (Number.isFinite(raw.UiVolume)) p.UiVolume = Math.max(0, Math.min(100, raw.UiVolume));
     if (["soft", "crystal", "retro", "custom"].includes(raw.UiSoundPack)) p.UiSoundPack = raw.UiSoundPack;
     if (raw.ThemePack === "legacy") p.ThemePack = "legacy";
+    if (raw.NavLayout === "top" || raw.NavLayout === "side") p.NavLayout = raw.NavLayout;
     if (LEGACY_THEME_IDS.includes(raw.LegacyTheme)) p.LegacyTheme = raw.LegacyTheme;
     if (LEGACY_WALLS.some(([id]) => id === raw.LegacyWallpaper)) p.LegacyWallpaper = raw.LegacyWallpaper;
     return p;

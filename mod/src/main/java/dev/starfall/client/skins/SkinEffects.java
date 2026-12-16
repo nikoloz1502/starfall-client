@@ -34,6 +34,10 @@ public final class SkinEffects {
 	private static Look look(String skin) {
 		String e = SkinData.EFFECTS.getOrDefault(skin, "STEEL");
 		return switch (e) {
+			case "PULSAR" -> new Look(ParticleTypes.END_ROD, new DustParticleEffect(0x6EF8FF, 0.9f));
+			case "CYBER" -> new Look(ParticleTypes.ELECTRIC_SPARK, new DustParticleEffect(0x1CE8B8, 0.85f));
+			case "AMETHYST" -> new Look(ParticleTypes.ENCHANT, new DustParticleEffect(0xC57BFF, 0.85f));
+			case "ROYAL" -> new Look(ParticleTypes.WAX_ON, new DustParticleEffect(0xFFE07D, 0.85f));
 			case "STAR" -> new Look(ParticleTypes.END_ROD, new DustParticleEffect(0xB9A8FF, 0.8f));
 			case "NEBULA" -> new Look(ParticleTypes.END_ROD, new DustParticleEffect(0xFF8AD8, 0.8f));
 			case "NATURE" -> new Look(ParticleTypes.HAPPY_VILLAGER, new DustParticleEffect(0x5CFF9D, 0.8f));

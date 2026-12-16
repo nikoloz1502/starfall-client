@@ -116,6 +116,8 @@ public class StarfallScreen extends Screen {
                || this.page == ModuleManager.BLOCK_OUTLINE
                || this.page == ModuleManager.HITBOX
                || this.page == ModuleManager.CAMERA_SHAKE
+               || this.page == ModuleManager.GLINT
+               || this.page == ModuleManager.COMPANION
          );
    }
 

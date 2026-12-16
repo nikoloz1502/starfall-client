@@ -82,6 +82,8 @@ public final class ModuleManager {
    public static final CameraShakeModule CAMERA_SHAKE = add(new CameraShakeModule());
    public static final CosmeticsModule COSMETICS = add(new CosmeticsModule());
    public static final dev.starfall.client.module.visual.SkinsModule SKINS = add(new dev.starfall.client.module.visual.SkinsModule());
+   public static final dev.starfall.client.module.visual.GlintModule GLINT = add(new dev.starfall.client.module.visual.GlintModule());
+   public static final dev.starfall.client.module.visual.CompanionModule COMPANION = add(new dev.starfall.client.module.visual.CompanionModule());
    public static final NametagsModule NAMETAGS = add(new NametagsModule());
    public static final OptimizationModule OPTIMIZE = add(new OptimizationModule());
    public static final InterfaceModule INTERFACE = add(new InterfaceModule());

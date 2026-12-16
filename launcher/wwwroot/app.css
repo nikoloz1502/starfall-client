@@ -1079,6 +1079,42 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.18); }
 :root[data-style="pixel"] .tab.active::before { width: 4px; box-shadow: none; }
 
 /* =====================================================================
+   TOP NAVIGATION BAR MODE (как раньше — горизонтальная верхняя панель)
+   ===================================================================== */
+:root[data-nav="top"] #app {
+  grid-template: var(--titlebar-h) 56px minmax(0, 1fr) / minmax(0, 1fr);
+}
+:root[data-nav="top"] #titlebar { grid-column: 1; }
+:root[data-nav="top"] #sidebar {
+  flex-direction: row; align-items: center; justify-content: space-between;
+  border-right: 0; border-bottom: 1px solid var(--line);
+  padding: 6px clamp(12px, 2.5vw, 28px); gap: 12px;
+}
+:root[data-nav="top"] .nav-label,
+:root[data-nav="top"] .sidefoot { display: none; }
+:root[data-nav="top"] #sidebar nav {
+  flex-direction: row; align-items: center; gap: 5px; min-width: 0;
+}
+:root[data-nav="top"] .tab {
+  padding: 6px 11px; gap: 8px; white-space: nowrap;
+}
+:root[data-nav="top"] .tab .ico { width: 24px; height: 24px; flex-basis: 24px; }
+:root[data-nav="top"] .tab.active::before {
+  left: 10px; right: 10px; top: auto; bottom: -7px;
+  width: auto; height: 2.5px; border-radius: 3px 3px 0 0;
+}
+:root[data-nav="top"] .sidebar-bottom {
+  margin-top: 0; flex-direction: row; align-items: center; gap: 10px; flex-shrink: 0;
+}
+:root[data-nav="top"] .account { padding: 5px 10px; }
+:root[data-nav="top"] #progress,
+:root[data-nav="top"] #launcher-update {
+  position: fixed; right: 20px; bottom: 20px; width: min(320px, 82vw); z-index: 12;
+  box-shadow: var(--shadow-lg);
+}
+:root[data-nav="top"] #launcher-update { bottom: 84px; }
+
+/* =====================================================================
    RESPONSIVE
    ===================================================================== */
 @media (max-width: 960px) {

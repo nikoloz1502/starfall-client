@@ -47,7 +47,15 @@ public final class SkyShaderRenderer {
 		.build();
 
 	/** Horizon colour of each full-sky style (aurora is an overlay and keeps vanilla fog). */
-	private static final float[][] HORIZON = {null, {0.07f, 0.04f, 0.13f}, {0.85f, 0.53f, 0.24f}, {0.42f, 0.22f, 0.55f}, {0.03f, 0.03f, 0.08f}};
+	private static final float[][] HORIZON = {
+		null,
+		{0.07f, 0.04f, 0.13f},
+		{0.85f, 0.53f, 0.24f},
+		{0.42f, 0.22f, 0.55f},
+		{0.03f, 0.03f, 0.08f},
+		null, null, null, null, null,
+		{0.02f, 0.05f, 0.14f}
+	};
 	/** Blend factor and colour the fog should take on, updated each frame the sky is drawn. */
 	private static volatile float fogBlend;
 	private static volatile float fogR, fogG, fogB;
@@ -124,7 +132,7 @@ public final class SkyShaderRenderer {
 	public static boolean hidesSunAndMoon() {
 		SkyModule sky = ModuleManager.SKY;
 		int st = sky.style.get();
-		return sky.isEnabled() && !failed && (st == 7 || st == 8);
+		return sky.isEnabled() && !failed && (st == 7 || st == 8 || st == 10);
 	}
 
 	public static void render(int skyColor) {

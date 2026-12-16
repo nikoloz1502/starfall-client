@@ -119,6 +119,7 @@ function applyLook() {
   root.dataset.themePack = legacyCollection() ? "legacy" : "modern";
   root.dataset.themeArtwork = legacyArtwork ? "legacy" : "modern";
   root.dataset.style = S.Style === "pixel" ? "pixel" : "smooth";
+  root.dataset.nav = S.NavLayout === "top" ? "top" : "side";
   root.dataset.motion = S.ReduceMotion ? "reduce" : "full";
   root.dataset.lightweight = String(!!S.Lightweight);
   const themeAccent = legacyArtwork ? LEGACY_ACCENTS[theme] || S.Accent : THEME_ACCENT[theme];
@@ -168,6 +169,12 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.7.0 · лаунчер 1.4.9.0 — Пульсар, Компаньоны и Зачарование", [
+    ["Два варианта расположения кнопок: в лаунчере (Сбоку / Сверху как раньше) и на титульном экране клиента (Сбоку / Вертикально)", "Two button layout modes: in the launcher (Sidebar / Top bar like before) and on the client title screen (Side / Vertical)"],
+    ["6 новых коллекций скинов на оружие, инструменты и броню: Пульсар, Кибер, Сакура, Аметист, Императорский и Токсик", "6 new weapon, tool & armor skin collections: Pulsar, Cyber, Sakura, Amethyst, Royal, and Toxic"],
+    ["Новый космический шейдер неба «Пульсар» с вращающейся нейтронной звездой, джетами и аккреционным диском", "New deep-space Pulsar sky shader featuring a spinning neutron star, twin relativistic jets and accretion disk"],
+    ["Модуль «Цвет зачарования» (Glint): меняй цвет перелива зачарования на предметах и броне (палитра, оттенок, цвет темы, радуга, пульсар)", "Custom Enchantment Glint Color module: recolor the shimmering enchantment glint on items and armor (palette, hue, theme accent, rainbow, pulsar)"],
+    ["Новый модуль «Компаньон»: 6 анимированных 3D-спутников (Звёздный дух, Мини-дракон, Котёнок, Дрон-спутник, Фея-огонёк, Астральный лис), которые всегда ходят и летают рядом", "New Companion module: 6 animated 3D companions (Star Wisp, Mini Dragon, Cosmic Cat, Orbital Drone, Luminous Fairy, Astral Fox) walking and flying beside you"]]],
   ["Starfall 1.3.6.0 · лаунчер 1.4.8.0 — Cosmic Redesign", [
     ["Полностью переработан дизайн лаунчера, клиента 1.21.11 и установщика в едином стиле космического премиум-минимализма", "Complete visual redesign of the launcher, 1.21.11 client and installer in a unified Cosmic Premium Minimalism aesthetic"],
     ["Новые векторные SVG-иконки, плавающая стеклянная панель запуска, объёмное освещение в студии скинов и скруглённое окно Windows 11", "Crisp custom SVG icons, floating glass Launch Deck, spotlight 3D skin studio, and native Windows 11 rounded window chrome"],
@@ -1170,7 +1177,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.4.8.0";
+const DISTRIBUTION_VERSION = "1.4.9.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
@@ -1656,6 +1663,7 @@ function renderSettings() {
       ${row("Акцент", `<div class="swatches">${ACCENTS.map(c => `<button data-acc="${c}" class="${(S.Accent || "").toUpperCase() === c ? "sel" : ""}" style="background:${c}"></button>`).join("")}<label class="picker ${custom ? "sel" : ""}" title="${esc(T("Свой цвет"))}"><input type="color" id="acc-custom" value="${esc(S.Accent || "#5B8CFF")}"></label></div>`)}
       `}
       ${row("Стиль", seg("Style", [["smooth", "Гладкий"], ["pixel", "Пиксельный"]]), esc(T("Как в клиенте: плавные формы или пиксели")))}
+      ${row("Расположение кнопок", seg("NavLayout", [["side", "Сбоку"], ["top", "Сверху (как раньше)"]]), esc(T("Боковая панель или верхняя полоса навигации")))}
       ${row("Прозрачность панелей", range("PanelOpacity", 30, 100, 5, v => v + "%"))}
       ${S.Style === "pixel" ? "" : row("Скругление углов", range("Radius", 0, 22, 1, v => v + "px"))}
     </div>

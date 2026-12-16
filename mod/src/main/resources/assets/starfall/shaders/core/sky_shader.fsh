@@ -318,6 +318,72 @@ vec4 newYearSky(vec3 d, float t) {
     return vec4(c, smoothstep(-0.25, -0.02, y) * 0.97);
 }
 
+vec4 pulsarSky(vec3 d, float t) {
+    // Deep cosmic space with a blazing spinning Pulsar neutron star, twin relativistic plasma jets, accretion disk and pulsing shockwaves
+    vec3 p = d * 2.5;
+    float n1 = fbm(p + vec3(t * 0.012, 0.0, 0.0));
+    float n2 = fbm(p * 1.9 - vec3(0.0, t * 0.01, t * 0.008) + n1 * 1.3);
+    vec3 col = mix(vec3(0.008, 0.012, 0.032), vec3(0.06, 0.04, 0.19), smoothstep(0.32, 0.85, n2));
+    col = mix(col, vec3(0.02, 0.18, 0.38), smoothstep(0.52, 0.92, n1) * 0.65);
+
+    // Galactic dust band
+    float band = exp(-pow(dot(d, normalize(vec3(-0.35, 0.68, 0.64))) * 4.2, 2.0));
+    col += band * vec3(0.14, 0.22, 0.42) * fbm(d * 8.5);
+
+    // Multi-layer deep space starfield
+    float s1 = stars(d, t, 0.075, 190.0);
+    float s2 = stars(d, t * 0.8, 0.025, 78.0) * 1.45;
+    float s3 = stars(d, t * 0.5, 0.01, 42.0) * 1.8;
+    col += s1 * vec3(0.85, 0.93, 1.0) + s2 * vec3(1.0, 0.95, 0.9) + s3 * vec3(0.65, 0.92, 1.0);
+
+    // Pulsar position in upper sky + local tangent basis
+    vec3 center = normalize(vec3(0.28, 0.56, -0.78));
+    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), center));
+    vec3 up = cross(center, right);
+    float cosA = dot(d, center);
+    if (cosA > -0.2) {
+        vec2 lp = vec2(dot(d, right), dot(d, up)) / max(cosA, 0.28);
+        float r = length(lp);
+
+        // Tilted accretion disk ellipse
+        float diskAng = 0.42;
+        mat2 diskRot = mat2(cos(diskAng), -sin(diskAng), sin(diskAng), cos(diskAng));
+        vec2 dp = diskRot * lp;
+        vec2 ell = vec2(dp.x, dp.y * 4.6);
+        float er = length(ell);
+        float swirl = fbm(vec3(atan(ell.y, ell.x) * 2.2 - t * 1.8, er * 18.0, t * 0.35));
+        float disk = exp(-abs(er - 0.145) * 32.0) * (0.65 + 0.55 * swirl) * smoothstep(0.03, 0.075, er);
+        col += mix(vec3(0.18, 0.65, 1.0), vec3(0.75, 0.42, 1.0), clamp(er * 4.0, 0.0, 1.0)) * disk * 1.65;
+
+        // Rotating twin relativistic plasma jets (pulsar lighthouse beams)
+        float spin = t * 1.55;
+        float jetTilt = 0.42 + 0.36 * sin(spin);
+        vec2 jetDir = vec2(-sin(jetTilt), cos(jetTilt));
+        float along = dot(lp, jetDir);
+        float perp = abs(dot(lp, vec2(-jetDir.y, jetDir.x)));
+        float pulseBeat = 0.72 + 0.28 * pow(0.5 + 0.5 * cos(spin * 2.0), 3.0);
+        float spread = 0.008 + abs(along) * 0.075;
+        float beamCore = exp(-pow(perp / spread, 2.0)) * exp(-abs(along) * 1.35);
+        float beamHalo = exp(-pow(perp / (spread * 3.4), 2.0)) * exp(-abs(along) * 0.85);
+        float jetEnergy = 0.75 + 0.25 * sin(abs(along) * 42.0 - t * 14.0);
+        col += vec3(0.55, 0.96, 1.0) * beamCore * 2.4 * pulseBeat * jetEnergy;
+        col += vec3(0.45, 0.48, 1.0) * beamHalo * 0.75 * pulseBeat;
+
+        // Expanding electromagnetic pulse shockwave rings
+        float wavePhase = fract(r * 4.2 - t * 0.55);
+        float ring = exp(-pow((wavePhase - 0.5) * 14.0, 2.0)) * exp(-r * 3.2) * smoothstep(0.04, 0.14, r);
+        col += vec3(0.32, 0.86, 1.0) * ring * 0.55 * pulseBeat;
+
+        // Blazing neutron star core + diffraction cross spikes
+        float core = exp(-r * 44.0) * 3.8 + exp(-r * 14.0) * 1.25 + exp(-r * 4.2) * 0.42;
+        float spike = (exp(-abs(lp.x) * 140.0) * exp(-abs(lp.y) * 9.0) + exp(-abs(lp.y) * 140.0) * exp(-abs(lp.x) * 9.0)) * 0.75 * pulseBeat;
+        col += mix(vec3(0.28, 0.82, 1.0), vec3(1.0, 0.99, 1.0), clamp(exp(-r * 22.0), 0.0, 1.0)) * core * pulseBeat;
+        col += vec3(0.75, 0.95, 1.0) * spike;
+    }
+
+    return vec4(col, 0.98);
+}
+
 // ---------------------------------------------------------------- the lower half of the sphere (below the horizon)
 // Every sky draws its own lower half instead of leaving a black void: never a stretched or mirrored copy of the top.
 vec3 lowerSky(int style, vec3 d, float t) {
@@ -359,6 +425,10 @@ vec3 lowerSky(int style, vec3 d, float t) {
         vec3 c = mix(vec3(0.16, 0.25, 0.46), vec3(0.015, 0.03, 0.1), smoothstep(0.0, 0.45, y));
         return c + stars(d, t, 0.02, 120.0) * 0.35;
     }
+    if (style == 10) {                             // Pulsar: deep cosmic void with faint cyan-indigo horizon glow & stars
+        vec3 c = mix(vec3(0.02, 0.06, 0.16), vec3(0.005, 0.008, 0.024), smoothstep(0.0, 0.55, y));
+        return c + stars(d, t, 0.04, 150.0) * 0.65;
+    }
     return vec3(0.0);
 }
 
@@ -376,6 +446,7 @@ void main() {
     else if (style == 7) col = weirdSky(d, t);
     else if (style == 8) col = mcWeirdSky(d, t);
     else if (style == 9) col = newYearSky(d, t);
+    else if (style == 10) col = pulsarSky(d, t);
     else col = starfall(d, t);
 
     // fill the lower half: blend into each sky's own lower half across a narrow band at the horizon
