@@ -668,7 +668,7 @@ public final class CustomEffectsRenderer {
 	}
 
 	// =========================================================================
-	// KILL 5: SKY BLADE FINISHER 3D (Colossal Dragon Slayer falls from the sky!)
+	// KILL 5: SKY BLADE FINISHER 3D (Colossal greatsword falls from the sky!)
 	// =========================================================================
 	private static final class KillSkyBlade extends VfxInstance {
 		final int col;

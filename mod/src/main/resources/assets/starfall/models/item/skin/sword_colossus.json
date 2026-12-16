@@ -1,7 +1,7 @@
 {
   "textures": {
-    "tex": "starfall:item/skin/dragon_slayer",
-    "particle": "starfall:item/skin/dragon_slayer"
+    "tex": "starfall:item/skin/colossus",
+    "particle": "starfall:item/skin/colossus"
   },
   "elements": [
     {
