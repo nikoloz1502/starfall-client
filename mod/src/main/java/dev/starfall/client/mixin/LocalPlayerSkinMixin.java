@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin({AbstractClientPlayerEntity.class})
 public abstract class LocalPlayerSkinMixin {
    @Inject(
-      method = {"method_52814"},
+      method = {"getSkin"},
       at = {@At("HEAD")},
       cancellable = true
    )

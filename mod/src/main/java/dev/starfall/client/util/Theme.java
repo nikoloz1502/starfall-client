@@ -92,16 +92,16 @@ public final class Theme {
             SWITCH_OFF = -12964523;
             break;
          case 5:
-            backdrop = 16777215;
-            sidebar = 16777215;
-            CARD = 520093695;
-            CARD_HOVER = 889192447;
-            CARD_ON = 687865855;
-            LINE = 1090519039;
+            backdrop = 0x0C1524;
+            sidebar = 0x08101C;
+            CARD = 0x24FFFFFF;
+            CARD_HOVER = 0x3CFFFFFF;
+            CARD_ON = 0x32FFFFFF;
+            LINE = 0x66FFFFFF;
             TEXT = -1;
-            SUBTEXT = -2038032;
-            MUTED = -4932405;
-            SWITCH_OFF = 1442840575;
+            SUBTEXT = 0xFFE6F0FF;
+            MUTED = 0xFFB8CCE6;
+            SWITCH_OFF = 0x48FFFFFF;
             break;
          case 6:
             backdrop = 1931458;
@@ -286,8 +286,8 @@ public final class Theme {
 
       smooth = ui.smoothShapes.on();
       if (glass) {
-         BACKDROP = backdrop | Math.round(opacity * 0.16F) << 24;
-         SIDEBAR = sidebar | Math.round(opacity * 0.09F) << 24;
+         BACKDROP = backdrop | Math.round(opacity * 0.14F) << 24;
+         SIDEBAR = sidebar | Math.round(opacity * 0.10F) << 24;
       } else {
          BACKDROP = backdrop | opacity << 24;
          SIDEBAR = sidebar | Math.min(255, opacity + 10) << 24;

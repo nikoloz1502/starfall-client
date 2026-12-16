@@ -96,6 +96,7 @@ public class InterfaceModule extends Module {
    public final BoolSetting customTitle = this.add(new BoolSetting("custom_title", "Своё главное меню Starfall", true));
    public final ModeSetting titleLayout = this.add(new ModeSetting("title_layout", "Кнопки в главном меню", 0, "Сбоку", "Вертикально"))
       .visibleWhen(() -> this.customTitle.on());
+   public final BoolSetting customPause = this.add(new BoolSetting("custom_pause", "Своё плавное меню паузы (Esc)", true));
    public final BoolSetting themeWidgets = this.add(new BoolSetting("theme_widgets", "Оформлять кнопки и окна игры", true));
    public final BoolSetting themeInventory = this.add(new BoolSetting("theme_inventory", "Оформлять инвентарь и сундуки", true));
    public final ModeSetting wallpaper = this.add(

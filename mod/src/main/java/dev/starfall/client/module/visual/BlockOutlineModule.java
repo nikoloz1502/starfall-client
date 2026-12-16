@@ -14,8 +14,11 @@ public class BlockOutlineModule extends Module {
 	public final SliderSetting width = add(new SliderSetting("width", "Толщина", 1, 8, 0.5, 3));
 	public final SliderSetting opacity = add(new SliderSetting("opacity", "Непрозрачность линий", 10, 100, 5, 90, "%"));
 	public final SliderSetting fill = add(new SliderSetting("fill", "Заливка блока", 0, 80, 5, 15, "%"));
+	public final BoolSetting smooth = add(new BoolSetting("smooth", "Плавный переход между блоками", true));
+	public final SliderSetting smoothSpeed = add(new SliderSetting("smooth_speed", "Скорость перехода", 4, 30, 1, 16, ""));
 
 	public BlockOutlineModule() {
-		super("blockoutline", "Обводка блоков", "Свой цвет, толщина, заливка и радуга для выделения блока", Category.VISUAL, false);
+		super("blockoutline", "Обводка блоков", "Свой цвет, толщина, заливка, радуга и плавный переход выделения блока", Category.VISUAL, false);
+		smoothSpeed.visibleWhen(smooth::on);
 	}
 }

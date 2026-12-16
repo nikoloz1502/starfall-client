@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 
 @Mixin({PlayerSkinTextureDownloader.class})
 public interface PlayerSkinTextureInvoker {
-   @Invoker("method_65863")
+   @Invoker("remapTexture")
    static NativeImage starfall$remap(NativeImage image, String origin) {
       throw new AssertionError();
    }

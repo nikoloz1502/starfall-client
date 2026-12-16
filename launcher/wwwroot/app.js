@@ -154,11 +154,50 @@ $(".brand").addEventListener("mousedown", e => { if (e.button === 0) api("window
 
 /* ================================================================ tabs */
 let currentTab = "play";
+let navPillEl = null, navPillTimer = 0;
+function ensureNavPill() {
+  if (navPillEl) return navPillEl;
+  const nav = $("#sidebar nav");
+  if (!nav) return null;
+  navPillEl = document.createElement("span");
+  navPillEl.className = "nav-liquid-pill";
+  navPillEl.setAttribute("aria-hidden", "true");
+  nav.prepend(navPillEl);
+  return navPillEl;
+}
+function updateNavPill(instant = false) {
+  const pill = ensureNavPill();
+  const active = $("#sidebar nav .tab.active");
+  if (!pill || !active) return;
+  if (instant) pill.style.transition = "none";
+  const x = active.offsetLeft;
+  const y = active.offsetTop;
+  const w = active.offsetWidth;
+  const h = active.offsetHeight;
+  if (!instant && pill.classList.contains("ready")) {
+    pill.classList.add("morphing");
+    clearTimeout(navPillTimer);
+    navPillTimer = setTimeout(() => pill.classList.remove("morphing"), 310);
+  }
+  pill.style.width = w + "px";
+  pill.style.height = h + "px";
+  pill.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  pill.classList.add("ready");
+  if (instant) {
+    pill.getBoundingClientRect();
+    pill.style.transition = "";
+  }
+}
+window.addEventListener("resize", () => updateNavPill(true));
+document.addEventListener("starfall:appearance", () => requestAnimationFrame(() => updateNavPill(false)));
+requestAnimationFrame(() => updateNavPill(true));
+
 $$(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(name) {
   currentTab = name;
   $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   $$(".page").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
+  updateNavPill(false);
   document.dispatchEvent(new Event("starfall:appearance"));
   if (name === "builds") renderBuilds();
   if (name === "friends") loadFriends();
@@ -169,6 +208,13 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.8.0 · лаунчер 1.5.0.0 — Liquid Glass, 3D Крылья, Плавное меню и Фиксы", [
+    ["Новое жидкое стекло как на iPhone (Apple iOS 26 Liquid Glass) в лаунчере и в клиенте с перетекающей стеклянной капсулой при переключении вкладок, кнопок и слотов хотбара", "Authentic Apple iOS 26 Liquid Glass in both launcher and client with fluid gliding glass capsule transitions across tabs, buttons, and hotbar slots"],
+    ["Убрано затемнение по краям (виньетка) в лаунчере и в клиенте — обои и интерфейс теперь кристально чистые от края до края", "Removed edge darkening/vignettes across both launcher and client for edge-to-edge clarity"],
+    ["Плавное кастомное меню паузы Minecraft (Esc) + плавная анимация наведения на всех классических кнопках игры", "Smooth custom Minecraft Pause Menu (Esc) plus fluid hover animations on all vanilla game buttons"],
+    ["Полностью переработаны 3D-крылья и косметика: многослойное объёмное оперение с 3 суставами, когтистые крылья дракона/демона, двойные крылья бабочки, улучшенные шапки и полное исправление багов вращения крыльев под разными углами", "Overhauled 3D wings & cosmetics: 3-joint sculpted multi-layered feathers, clawed dragon/demon wings, double-lobed butterfly wings, higher-detail hats, and fixed all camera-angle rotation bugs"],
+    ["Починен тотем «Мой скин» (убран Z-fighting 2-го слоя, починена загрузка онлайн/оффлайн-скинов и ориентация в руке), починены пропадающие грани у питомцев и сделана плавная ходьба для наземных компаньонов", "Fixed My Skin totem (zero 2nd-layer Z-fighting, reliable skin loading & hand orientation), fixed disappearing companion faces with Z-buffer rendering, and smoothed ground-companion walking"],
+    ["Плавный переход обводки блоков (Block Outline): рамка мягко скользит с блока на блок вместо телепортации (с переключателем и скоростью в настройках)", "Smooth Block Outline gliding between blocks instead of snapping (with toggle and speed slider)"]]],
   ["Starfall 1.3.7.0 · лаунчер 1.4.9.0 — Пульсар, Компаньоны и Зачарование", [
     ["Два варианта расположения кнопок: в лаунчере (Сбоку / Сверху как раньше) и на титульном экране клиента (Сбоку / Вертикально)", "Two button layout modes: in the launcher (Sidebar / Top bar like before) and on the client title screen (Side / Vertical)"],
     ["6 новых коллекций скинов на оружие, инструменты и броню: Пульсар, Кибер, Сакура, Аметист, Императорский и Токсик", "6 new weapon, tool & armor skin collections: Pulsar, Cyber, Sakura, Amethyst, Royal, and Toxic"],
@@ -1177,7 +1223,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.4.9.0";
+const DISTRIBUTION_VERSION = "1.5.0.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

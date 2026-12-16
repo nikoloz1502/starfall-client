@@ -16,6 +16,7 @@ import dev.starfall.client.setting.SliderSetting;
 import dev.starfall.client.util.FrameTimer;
 import dev.starfall.client.util.L;
 import dev.starfall.client.util.Render;
+import dev.starfall.client.util.Smooth;
 import dev.starfall.client.util.Theme;
 import dev.starfall.client.util.UiSounds;
 import java.util.ArrayList;
@@ -297,13 +298,19 @@ public class StarfallScreen extends Screen {
 
       int targetY = selIndex < 0 ? -1 : this.itemY(selIndex);
       if (targetY >= 0) {
-         this.indicatorY = this.indicatorY < 0.0F ? targetY : this.timer.approach(this.indicatorY, targetY, 14.0F * this.speed());
+         float prevY = this.indicatorY < 0.0F ? targetY : this.indicatorY;
+         this.indicatorY = this.indicatorY < 0.0F ? targetY : this.timer.approach(this.indicatorY, targetY, 15.0F * this.speed());
+         float motion = Math.min(1.0F, Math.abs(this.indicatorY - prevY) * 0.22F);
          int iy = Math.round(this.indicatorY);
          int h = this.itemHeight(selIndex);
-         int pillBg = Render.lerpColor(Theme.CARD, Theme.accent, 0.16F);
-         Render.roundT(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(pillBg));
-         Render.roundOutline(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(Render.mulAlpha(Theme.accent, 0.45F)), Theme.radius);
-         Render.round(ctx, this.px + 8, iy + 3, 2, h - 6, this.c(Theme.accent), 1);
+         if (Theme.glass && Theme.smooth) {
+            Smooth.liquidGlassPill(ctx, this.px + 8, this.indicatorY, SIDEBAR - 16, h, Math.min(h / 2.0F, 9.0F), this.alpha, Theme.accent, motion);
+         } else {
+            int pillBg = Render.lerpColor(Theme.CARD, Theme.accent, 0.16F);
+            Render.roundT(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(pillBg));
+            Render.roundOutline(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(Render.mulAlpha(Theme.accent, 0.45F)), Theme.radius);
+            Render.round(ctx, this.px + 8, iy + 3, 2, h - 6, this.c(Theme.accent), 1);
+         }
       }
 
       for (int i = 0; i <= LISTED.length + 2; i++) {

@@ -26,7 +26,7 @@ import java.util.function.BiConsumer;
 /** Starfall-styled bottom panel: hotbar slots, health, hunger, armor, air and experience, following the menu theme. */
 public final class HotbarTheme {
 	private static final FrameTimer TIMER = new FrameTimer();
-	private static float selX = -1, shownHealth = -1, shownFood = -1;
+	private static float selX = -1, selVel = 0, shownHealth = -1, shownFood = -1;
 
 	private HotbarTheme() {
 	}
@@ -123,13 +123,20 @@ public final class HotbarTheme {
 
 		int sel = p.getInventory().getSelectedSlot();
 		float target = x + 1 + sel * 20;
-		selX = selX < 0 ? target : TIMER.approach(selX, target, 22f);
-		shape(ctx, selX, y + 1, 20, 20, Render.withAlpha(Theme.accent, 0x50), 5);
-		if (Theme.smooth) {
-			Smooth.outline(ctx, selX, y + 1, 20, 20, Theme.accent, 5, Math.max(1, Math.round(Smooth.scale() * 0.67f)));
-			if (Theme.glow) Smooth.glow(ctx, selX, y + 1, 20, 20, Theme.accent, 0.6f, 5);
+		float prevSelX = selX < 0 ? target : selX;
+		selX = selX < 0 ? target : TIMER.approach(selX, target, 19f);
+		selVel = Math.abs(selX - prevSelX) * 0.25f;
+		if (Theme.glass && Theme.smooth) {
+			Smooth.liquidGlassPill(ctx, selX, y + 1, 20, 20, 6.5f, 1.0f, Theme.accent, selVel);
+			if (Theme.glow) Smooth.glow(ctx, selX, y + 1, 20, 20, Theme.accent, 0.45f, 6.5f);
 		} else {
-			Render.outline(ctx, Math.round(selX), (int) y + 1, 20, 20, Theme.accent);
+			shape(ctx, selX, y + 1, 20, 20, Render.withAlpha(Theme.accent, 0x50), 5);
+			if (Theme.smooth) {
+				Smooth.outline(ctx, selX, y + 1, 20, 20, Theme.accent, 5, Math.max(1, Math.round(Smooth.scale() * 0.67f)));
+				if (Theme.glow) Smooth.glow(ctx, selX, y + 1, 20, 20, Theme.accent, 0.6f, 5);
+			} else {
+				Render.outline(ctx, Math.round(selX), (int) y + 1, 20, 20, Theme.accent);
+			}
 		}
 
 		int seed = 1;

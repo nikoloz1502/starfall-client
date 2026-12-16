@@ -516,7 +516,6 @@ vec3 paintStarfall(vec2 uv, float aspect, float t, int style) {
     else if(style==19)c=sfIsrael(p,aspect,t);
     else c=sfSpace(p,aspect,t,false);
     float paper=sfHash(floor(vec2(p.x*530.,p.y*450.)))-.5;
-    float vignette=1.-.16*smoothstep(.25,.78,length((uv-.5)*vec2(1.,.92)));
-    return clamp(c*vignette+paper*.021,0.,1.);
+    return clamp(c+paper*.021,0.,1.);
 }
 

@@ -28,6 +28,9 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 
 public final class WorldOverlays {
+   private static Box smoothOutlineBox;
+   private static long lastOutlineNs;
+
    private WorldOverlays() {
    }
 
@@ -42,33 +45,76 @@ public final class WorldOverlays {
 
    private static boolean blockOutline(WorldRenderContext context, OutlineRenderState state) {
       BlockOutlineModule m = ModuleManager.BLOCK_OUTLINE;
-      if (m.isEnabled() && state != null) {
+      if (m.isEnabled() && state != null && !state.shape().isEmpty()) {
          Vec3d cam = context.worldState().cameraRenderState.pos;
          BlockPos pos = state.pos();
          int base = m.accent.on() ? Theme.accent : (m.chroma.on() ? Render.chroma(0.0F) : m.color.argb());
          int lineColor = Render.withAlpha(base, (int)Math.round(m.opacity.get() * 2.55));
          MatrixStack matrices = context.matrices();
-         double ox = pos.getX() - cam.x;
-         double oy = pos.getY() - cam.y;
-         double oz = pos.getZ() - cam.z;
-         if (m.fill.get() > 0.0) {
-            int fillColor = Render.withAlpha(base, (int)Math.round(m.fill.get() * 2.55));
-            VertexConsumer quads = context.consumers().getBuffer(RenderLayers.debugQuads());
-            Entry entry = matrices.peek();
-            state.shape()
-               .forEachBox(
-                  (x1, y1, z1, x2, y2, z2) -> box(
-                     quads, entry, x1 + ox - 0.002, y1 + oy - 0.002, z1 + oz - 0.002, x2 + ox + 0.002, y2 + oy + 0.002, z2 + oz + 0.002, fillColor
-                  )
-               );
-         }
 
-         VertexConsumer lines = context.consumers().getBuffer(RenderLayers.lines());
-         VertexRendering.drawOutline(matrices, lines, state.shape(), ox, oy, oz, lineColor, m.width.getFloat());
+         if (m.smooth.on()) {
+            long now = System.nanoTime();
+            double dt = lastOutlineNs == 0L ? 0.016 : Math.min(0.1, (now - lastOutlineNs) / 1.0e9);
+            boolean gap = lastOutlineNs == 0L || (now - lastOutlineNs) > 180_000_000L;
+            lastOutlineNs = now;
+
+            Box target = state.shape().getBoundingBox().offset(pos.getX(), pos.getY(), pos.getZ());
+            if (gap || smoothOutlineBox == null || smoothOutlineBox.getCenter().squaredDistanceTo(target.getCenter()) > 144.0) {
+               smoothOutlineBox = target;
+            } else {
+               double k = 1.0 - Math.exp(-dt * m.smoothSpeed.get());
+               smoothOutlineBox = new Box(
+                  smoothOutlineBox.minX + (target.minX - smoothOutlineBox.minX) * k,
+                  smoothOutlineBox.minY + (target.minY - smoothOutlineBox.minY) * k,
+                  smoothOutlineBox.minZ + (target.minZ - smoothOutlineBox.minZ) * k,
+                  smoothOutlineBox.maxX + (target.maxX - smoothOutlineBox.maxX) * k,
+                  smoothOutlineBox.maxY + (target.maxY - smoothOutlineBox.maxY) * k,
+                  smoothOutlineBox.maxZ + (target.maxZ - smoothOutlineBox.maxZ) * k
+               );
+            }
+
+            double err = Math.abs(smoothOutlineBox.minX - target.minX) + Math.abs(smoothOutlineBox.minY - target.minY)
+               + Math.abs(smoothOutlineBox.minZ - target.minZ) + Math.abs(smoothOutlineBox.maxX - target.maxX)
+               + Math.abs(smoothOutlineBox.maxY - target.maxY) + Math.abs(smoothOutlineBox.maxZ - target.maxZ);
+
+            // Once settled on a multi-box shape (stairs/fences), render exact voxel shape; while gliding, morph smoothly
+            if (err < 0.003 && state.shape().getBoundingBoxes().size() > 1) {
+               drawExactOutline(context, matrices, state.shape(), pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z, base, lineColor, m);
+            } else {
+               Box rel = smoothOutlineBox.offset(-cam.x, -cam.y, -cam.z);
+               if (m.fill.get() > 0.0) {
+                  int fillColor = Render.withAlpha(base, (int)Math.round(m.fill.get() * 2.55));
+                  VertexConsumer quads = context.consumers().getBuffer(RenderLayers.debugQuads());
+                  box(quads, matrices.peek(), rel.minX - 0.002, rel.minY - 0.002, rel.minZ - 0.002, rel.maxX + 0.002, rel.maxY + 0.002, rel.maxZ + 0.002, fillColor);
+               }
+               VertexConsumer lines = context.consumers().getBuffer(RenderLayers.lines());
+               VertexRendering.drawOutline(matrices, lines, VoxelShapes.cuboid(rel), 0.0, 0.0, 0.0, lineColor, m.width.getFloat());
+            }
+         } else {
+            smoothOutlineBox = null;
+            lastOutlineNs = 0L;
+            drawExactOutline(context, matrices, state.shape(), pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z, base, lineColor, m);
+         }
          return false;
       } else {
          return true;
       }
+   }
+
+   private static void drawExactOutline(WorldRenderContext context, MatrixStack matrices, VoxelShape shape,
+                                        double ox, double oy, double oz, int base, int lineColor, BlockOutlineModule m) {
+      if (m.fill.get() > 0.0) {
+         int fillColor = Render.withAlpha(base, (int)Math.round(m.fill.get() * 2.55));
+         VertexConsumer quads = context.consumers().getBuffer(RenderLayers.debugQuads());
+         Entry entry = matrices.peek();
+         shape.forEachBox(
+            (x1, y1, z1, x2, y2, z2) -> box(
+               quads, entry, x1 + ox - 0.002, y1 + oy - 0.002, z1 + oz - 0.002, x2 + ox + 0.002, y2 + oy + 0.002, z2 + oz + 0.002, fillColor
+            )
+         );
+      }
+      VertexConsumer lines = context.consumers().getBuffer(RenderLayers.lines());
+      VertexRendering.drawOutline(matrices, lines, shape, ox, oy, oz, lineColor, m.width.getFloat());
    }
 
    private static void hitboxes(WorldRenderContext context) {
