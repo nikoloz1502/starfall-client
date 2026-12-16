@@ -10,7 +10,7 @@
     <AssemblyName>StarfallSetup</AssemblyName>
     <RootNamespace />
     <ApplicationIcon>starfall.ico</ApplicationIcon>
-    <Version>1.5.2.0</Version>
+    <Version>1.5.3.0</Version>
     <Product>Starfall Launcher Setup</Product>
     <Company>Starfall</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>

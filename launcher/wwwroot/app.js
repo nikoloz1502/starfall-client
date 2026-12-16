@@ -209,6 +209,10 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.1.0 · лаунчер 1.5.3.0 — 13 новых арт-обоев точно по названиям тем", [
+    ["Все 13 современных фонов в лаунчере и клиенте заменены на детализированные широкоформатные арт-обои точно по их названиям: «Планета с кольцами», «Маяк», «Горизонт событий», «Графитовый цех», «Аметистовая туманность», «Стеклянные волны», «Лестница в облака», «Пустое поле», «Зимняя деревня», «Северное сияние», «Цветение сакуры», «Песчаные дюны» и «Ледяная пещера»", "Replaced all 13 modern wallpapers in both launcher and client with bespoke high-resolution artwork matching every theme title"],
+    ["Плавное живое дыхание камеры (Ken Burns) + атмосферные частицы (снег, лепестки сакуры, искры, звёзды) поверх новых артов при полной поддержке размытия и Жидкого стекла", "Subtle living Ken Burns camera motion + theme-matched ambient particles (snow, sakura petals, forge embers, starlight) with full blur & Liquid Glass support"],
+    ["Frutiger Aero («Холмы и пузыри») и Minecraft Weirdcore («Пиксельная равнина») полностью сохранены без изменений", "Frutiger Aero and Minecraft Weirdcore backgrounds remain completely unchanged"]]],
   ["Starfall 1.4.0.0 · лаунчер 1.5.2.0 — Новые фоны тем, Dragon Slayer 3D и Кастомные 3D-эффекты", [
     ["Улучшены анимированные фоны всех тем в лаунчере и клиенте (Космос, Полночь, Графит, Туманность, Стекло, Dreamcore, Weirdcore, Aurora, Новогодняя, Sakura, Dune, Glacier) — Frutiger Aero и Minecraft Weirdcore сохранены без изменений", "Upgraded procedural animated wallpaper backgrounds for all themes in both launcher and client (keeping Frutiger Aero and Minecraft Weirdcore unchanged)"],
     ["Добавлен огромный 3D воксельный скин «Dragon Slayer» для Меча и Булавы — массивный кованый клинок с обмоткой, заклёпками и сияющим сердцем дракона", "Added a massive 3D voxel Dragon Slayer skin for both Sword and Mace with forged bevels, wrapped hilt, rivets and glowing dragon core"],
@@ -1235,7 +1239,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.2.0";
+const DISTRIBUTION_VERSION = "1.5.3.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
