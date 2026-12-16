@@ -40,6 +40,7 @@ public final class WorldOverlays {
       WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlays::markerBeams);
       WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlays::waypointBeams);
       WorldRenderEvents.AFTER_ENTITIES.register(ModuleManager.KILL_EFFECTS::renderFlights);
+      WorldRenderEvents.AFTER_ENTITIES.register(CustomEffectsRenderer::render);
       WorldRenderEvents.AFTER_ENTITIES.register(CompanionRenderer::render);
    }
 

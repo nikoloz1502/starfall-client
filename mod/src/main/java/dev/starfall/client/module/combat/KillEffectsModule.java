@@ -3,6 +3,7 @@ package dev.starfall.client.module.combat;
 import dev.starfall.client.combat.CombatTracker;
 import dev.starfall.client.module.Category;
 import dev.starfall.client.module.Module;
+import dev.starfall.client.render.CustomEffectsRenderer;
 import dev.starfall.client.render.DroneKillFlight;
 import dev.starfall.client.setting.BoolSetting;
 import dev.starfall.client.setting.ModeSetting;
@@ -57,6 +58,15 @@ public class KillEffectsModule extends Module {
       "Лепестки сакуры",
       "Импульс"
    };
+   private static final String[] HIT_3D_TYPES = new String[]{
+      "Нет",
+      "Энерго-разрез 3D",
+      "Ударная волна 3D",
+      "Кристальный всплеск 3D",
+      "Удар Пульсара 3D",
+      "Плазменный разряд 3D",
+      "Разрыв Дракона 3D"
+   };
    private static final String[] KILL_TYPES = new String[]{
       "Тотем",
       "Души",
@@ -81,16 +91,25 @@ public class KillEffectsModule extends Module {
       "Сверхновая",
       "Кольца Сатурна",
       "Цветение сакуры",
-      "Налёт дрона"
+      "Налёт дрона 3D",
+      "Орбитальный удар 3D",
+      "Сингулярность 3D",
+      "Молния Зевса 3D",
+      "Раскол кристалла 3D",
+      "Вихрь сакуры 3D",
+      "Клинок с небес 3D"
    };
    private static final String[] HIT_SOUNDS = new String[]{"Нет", "Опыт", "Колокол", "Аметист", "Колокольчик", "Пинг", "Крит", "Стекло"};
-   private final ModeSetting hitParticles = this.add(new ModeSetting("hit", "Частицы при ударе", 1, HIT_TYPES));
+   private final ModeSetting hitEffect3D = this.add(new ModeSetting("hit_3d", "3D-эффект удара (свой)", 1, HIT_3D_TYPES));
+   private final SliderSetting hit3dScale = this.add(new SliderSetting("hit_3d_scale", "Размер 3D-удара", 0.5, 2.5, 0.1, 1.0, "x"))
+      .visibleWhen(() -> !this.hitEffect3D.is(0));
+   private final ModeSetting hitParticles = this.add(new ModeSetting("hit", "Частицы при ударе (ваниль)", 0, HIT_TYPES));
    private final SliderSetting hitAmount = this.add(new SliderSetting("hit_amount", "Количество при ударе", 2.0, 40.0, 1.0, 12.0));
    private final SliderSetting effectVolume = this.add(new SliderSetting("effect_volume", "Громкость эффектов", 0.0, 100.0, 5.0, 40.0, "%"));
    private final SliderSetting particleBudget = this.add(new SliderSetting("particle_budget", "Лимит частиц за тик", 40.0, 400.0, 20.0, 200.0));
    private final BoolSetting hitSweep = this.add(new BoolSetting("hit_sweep", "Взмах-след при ударе", false));
    private final ModeSetting hitSound = this.add(new ModeSetting("hit_sound", "Звук попадания", 0, HIT_SOUNDS));
-   private final ModeSetting killEffect = this.add(new ModeSetting("kill", "Эффект убийства", 0, KILL_TYPES));
+   private final ModeSetting killEffect = this.add(new ModeSetting("kill", "Эффект убийства", 23, KILL_TYPES));
    private final SliderSetting killScale = this.add(new SliderSetting("kill_scale", "Сила эффекта убийства", 0.5, 3.0, 0.25, 1.0, "x"));
    private final BoolSetting onlyPlayers = this.add(new BoolSetting("only_players", "Эффект убийства только для игроков", false));
    private final BoolSetting killSound = this.add(new BoolSetting("kill_sound", "Звук убийства", true));
@@ -146,6 +165,14 @@ public class KillEffectsModule extends Module {
 
    public void onHit(LivingEntity target) {
       if (this.isEnabled()) {
+         if (!this.hitEffect3D.is(0)) {
+            CustomEffectsRenderer.spawnHit(
+               this.hitEffect3D.get(),
+               new Vec3d(target.getX(), target.getBodyY(0.55), target.getZ()),
+               this.hit3dScale.getFloat()
+            );
+         }
+
          int mode = this.hitParticles.get();
          maxParticles = this.particleBudget.getInt();
          if (mode != 0) {
@@ -345,6 +372,32 @@ public class KillEffectsModule extends Module {
                }
 
                this.flights.addLast(new DroneKillFlight(target, mc.player, k, rnd().nextBoolean()));
+               this.sound(pos, SoundEvents.ENTITY_PHANTOM_FLAP, 0.45F, 1.45F);
+               break;
+            case 24:
+               CustomEffectsRenderer.spawnCustomKill(0, pos, k);
+               this.sound(pos, SoundEvents.ENTITY_WARDEN_SONIC_BOOM, 0.55F, 1.35F);
+               break;
+            case 25:
+               CustomEffectsRenderer.spawnCustomKill(1, pos, k);
+               this.sound(pos, SoundEvents.ENTITY_ENDERMAN_TELEPORT, 0.78F, 0.72F);
+               break;
+            case 26:
+               CustomEffectsRenderer.spawnCustomKill(2, pos, k);
+               this.sound(pos, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5F, 1.25F);
+               break;
+            case 27:
+               CustomEffectsRenderer.spawnCustomKill(3, pos, k);
+               this.sound(pos, SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK, 0.92F, 1.08F);
+               break;
+            case 28:
+               CustomEffectsRenderer.spawnCustomKill(4, pos, k);
+               this.sound(pos, SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 0.85F, 1.32F);
+               break;
+            case 29:
+               CustomEffectsRenderer.spawnCustomKill(5, pos, k);
+               this.sound(pos, SoundEvents.ITEM_MACE_SMASH_GROUND_HEAVY, 0.75F, 0.95F);
+               break;
          }
       }
    }
@@ -455,6 +508,7 @@ public class KillEffectsModule extends Module {
       maxParticles = this.particleBudget.getInt();
       if (mc.world != this.effectWorld || mc.world == null) {
          this.flights.clear();
+         CustomEffectsRenderer.clear();
          this.bannerTime = 0L;
       }
 
@@ -464,12 +518,13 @@ public class KillEffectsModule extends Module {
       while (iter.hasNext()) {
          DroneKillFlight flight = iter.next();
          if (flight.tick()) {
-            this.droneImpact(flight);
+            CustomEffectsRenderer.spawnDroneExplosion(flight.impact(), flight.strength());
+            this.sound(flight.impact(), (SoundEvent)SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 0.78F, 1.15F);
+         } else if (flight.justLaunched()) {
+            this.sound(flight.impact(), SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.55F, 1.5F);
+         }
+         if (flight.isDone()) {
             iter.remove();
-         } else {
-            Vec3d tail = flight.tail();
-            spawn(this.effectWorld, ParticleTypes.SMOKE, tail.x, tail.y, tail.z, 0.0, 0.012, 0.0);
-            spawn(this.effectWorld, ParticleTypes.FLAME, tail.x, tail.y, tail.z, 0.0, 0.0, 0.0);
          }
       }
    }
@@ -477,24 +532,7 @@ public class KillEffectsModule extends Module {
    @Override
    protected void onDisable() {
       this.flights.clear();
-   }
-
-   private void droneImpact(DroneKillFlight flight) {
-      Vec3d p = flight.impact();
-      float strength = flight.strength();
-      spawn(this.effectWorld, ParticleTypes.EXPLOSION, p.x, p.y, p.z, 0.0, 0.0, 0.0);
-      int i = 0;
-
-      for (int count = n(26, strength); i < count; i++) {
-         double angle = i * 2.399963;
-         double speed = rnd().nextDouble(0.14, 0.31) * Math.sqrt(strength);
-         double x = Math.cos(angle) * speed;
-         double z = Math.sin(angle) * speed;
-         spawn(this.effectWorld, ParticleTypes.FLAME, p.x, p.y, p.z, x, rnd().nextDouble(0.04, 0.2), z);
-         spawn(this.effectWorld, ParticleTypes.LARGE_SMOKE, p.x + 2.0 * x, p.y, p.z + 2.0 * z, x * 0.25, 0.075, z * 0.25);
-      }
-
-      this.sound(p, (SoundEvent)SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 0.75F, 1.18F);
+      CustomEffectsRenderer.clear();
    }
 
    public void renderFlights(WorldRenderContext context) {

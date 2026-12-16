@@ -209,6 +209,11 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.0.0 · лаунчер 1.5.2.0 — Новые фоны тем, Dragon Slayer 3D и Кастомные 3D-эффекты", [
+    ["Улучшены анимированные фоны всех тем в лаунчере и клиенте (Космос, Полночь, Графит, Туманность, Стекло, Dreamcore, Weirdcore, Aurora, Новогодняя, Sakura, Dune, Glacier) — Frutiger Aero и Minecraft Weirdcore сохранены без изменений", "Upgraded procedural animated wallpaper backgrounds for all themes in both launcher and client (keeping Frutiger Aero and Minecraft Weirdcore unchanged)"],
+    ["Добавлен огромный 3D воксельный скин «Dragon Slayer» для Меча и Булавы — массивный кованый клинок с обмоткой, заклёпками и сияющим сердцем дракона", "Added a massive 3D voxel Dragon Slayer skin for both Sword and Mace with forged bevels, wrapped hilt, rivets and glowing dragon core"],
+    ["Полностью кастомные 3D-эффекты ударов (без ванильных частиц): Энерго-разрез 3D, Ударная волна 3D, Кристальный всплеск 3D, Удар Пульсара 3D, Плазменный разряд 3D и Разрыв Дракона 3D", "6 brand-new 100% custom 3D hit effects (zero vanilla particles): Slash Arc, Shockwave, Crystal Burst, Pulsar Flash, Plasma Arcs, and Dragon Claw"],
+    ["Налёт дрона 3D 2.0 + 6 полностью кастомных 3D-эффектов убийств: Орбитальный удар 3D, Сингулярность 3D, Молния Зевса 3D, Раскол кристалла 3D, Вихрь сакуры 3D и Клинок с небес 3D", "Overhauled 3D Tactical Drone Airstrike 2.0 (sculpted rotors, laser designator, holographic target reticle, 2 glowing 3D missiles & custom volumetric 3D explosion) + 6 brand-new custom 3D kill effects"]]],
   ["Starfall 1.3.9.0 · лаунчер 1.5.1.0 — Глобальное Жидкое стекло, Конфиги, Новые звуки и Фикс крыльев", [
     ["Исправлен баг крыльев при взгляде вверх: теперь крылья используют реальную анимацию шага вместо наклона головы и больше никогда не крутятся и не багаются", "Fixed wings bugging when looking up: wings now use real limb-swing animation instead of head pitch"],
     ["Глобальный режим «Жидкое стекло (Liquid Glass)» на всех современных темах и по всему меню и лаунчеру (можно вкл/выкл в 1 клик)", "Global Apple iOS 26 Liquid Glass mode across all modern themes, full menu & launcher (with a toggle)"],
@@ -1230,7 +1235,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.1.0";
+const DISTRIBUTION_VERSION = "1.5.2.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

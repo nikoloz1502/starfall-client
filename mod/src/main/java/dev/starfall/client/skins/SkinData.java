@@ -7,13 +7,13 @@ final class SkinData {
 
 	/** kind -> skin ids, in display order. */
 	static final java.util.Map<String, String[]> IDS = java.util.Map.ofEntries(
-		java.util.Map.entry("sword", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "katana", "claymore", "dagger", "starfall", "nebula", "emerald", "jungle", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
+		java.util.Map.entry("sword", new String[]{"dragon_slayer", "pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "katana", "claymore", "dagger", "starfall", "nebula", "emerald", "jungle", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
 		java.util.Map.entry("axe", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "jarl", "norse", "storm", "flame", "magma", "frost", "emerald", "shadow", "solar", "crimson", "knight"}),
 		java.util.Map.entry("pickaxe", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "starfall", "emerald", "flame", "magma", "frost", "shadow", "solar", "storm", "knight"}),
 		java.util.Map.entry("shovel", new String[]{"pulsar", "starfall", "emerald", "flame", "frost", "shadow", "solar", "knight"}),
 		java.util.Map.entry("hoe", new String[]{"pulsar", "starfall", "emerald", "jungle", "flame", "frost", "shadow", "solar"}),
 		java.util.Map.entry("spear", new String[]{"pulsar", "cyber", "royal", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson", "knight"}),
-		java.util.Map.entry("mace", new String[]{"pulsar", "cyber", "amethyst", "royal", "toxic", "thunder", "morning", "storm", "norse", "magma", "frost", "solar", "shadow", "crimson", "void"}),
+		java.util.Map.entry("mace", new String[]{"dragon_slayer", "pulsar", "cyber", "amethyst", "royal", "toxic", "thunder", "morning", "storm", "norse", "magma", "frost", "solar", "shadow", "crimson", "void"}),
 		java.util.Map.entry("trident", new String[]{"pulsar", "amethyst", "coral", "thunder", "ocean", "storm", "frost", "solar", "shadow", "emerald"}),
 		java.util.Map.entry("bow", new String[]{"pulsar", "sakura", "amethyst", "toxic", "longbow", "bone", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson"}),
 		java.util.Map.entry("crossbow", new String[]{"pulsar", "cyber", "toxic", "living", "scope", "knight", "flame", "frost", "shadow", "solar", "storm", "void"}),
@@ -24,6 +24,7 @@ final class SkinData {
 
 	/** "kind/id" or "id" -> Russian name (translated through L.t). */
 	static final java.util.Map<String, String> NAMES = java.util.Map.ofEntries(
+		java.util.Map.entry("dragon_slayer", "Dragon Slayer"),
 		java.util.Map.entry("pulsar", "Пульсар"),
 		java.util.Map.entry("cyber", "Кибер"),
 		java.util.Map.entry("sakura", "Сакура"),
@@ -73,6 +74,7 @@ final class SkinData {
 
 	/** id -> effect name (SkinEffects.Effect). */
 	static final java.util.Map<String, String> EFFECTS = java.util.Map.ofEntries(
+		java.util.Map.entry("dragon_slayer", "BLOOD"),
 		java.util.Map.entry("pulsar", "PULSAR"),
 		java.util.Map.entry("cyber", "CYBER"),
 		java.util.Map.entry("sakura", "SAKURA"),
