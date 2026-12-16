@@ -7,14 +7,14 @@ final class SkinData {
 
 	/** kind -> skin ids, in display order. */
 	static final java.util.Map<String, String[]> IDS = java.util.Map.ofEntries(
-		java.util.Map.entry("sword", new String[]{"dragon_slayer", "pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "katana", "claymore", "dagger", "starfall", "nebula", "emerald", "jungle", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
+		java.util.Map.entry("sword", new String[]{"zenith", "terablade", "meowmere", "starwrath", "nights_edge", "influx_waver", "dragon_slayer", "pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "katana", "claymore", "dagger", "starfall", "nebula", "emerald", "jungle", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
 		java.util.Map.entry("axe", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "jarl", "norse", "storm", "flame", "magma", "frost", "emerald", "shadow", "solar", "crimson", "knight"}),
 		java.util.Map.entry("pickaxe", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "starfall", "emerald", "flame", "magma", "frost", "shadow", "solar", "storm", "knight"}),
 		java.util.Map.entry("shovel", new String[]{"pulsar", "starfall", "emerald", "flame", "frost", "shadow", "solar", "knight"}),
 		java.util.Map.entry("hoe", new String[]{"pulsar", "starfall", "emerald", "jungle", "flame", "frost", "shadow", "solar"}),
 		java.util.Map.entry("spear", new String[]{"pulsar", "cyber", "royal", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson", "knight"}),
-		java.util.Map.entry("mace", new String[]{"dragon_slayer", "pulsar", "cyber", "amethyst", "royal", "toxic", "thunder", "morning", "storm", "norse", "magma", "frost", "solar", "shadow", "crimson", "void"}),
-		java.util.Map.entry("trident", new String[]{"pulsar", "amethyst", "coral", "thunder", "ocean", "storm", "frost", "solar", "shadow", "emerald"}),
+		java.util.Map.entry("mace", new String[]{"mjolnir", "infernal_maul", "void_crusher", "celestial_scepter", "dragon_slayer", "pulsar", "cyber", "amethyst", "royal", "toxic", "thunder", "morning", "storm", "norse", "magma", "frost", "solar", "shadow", "crimson", "void"}),
+		java.util.Map.entry("trident", new String[]{"zeus", "pulsar", "amethyst", "coral", "thunder", "ocean", "storm", "frost", "solar", "shadow", "emerald"}),
 		java.util.Map.entry("bow", new String[]{"pulsar", "sakura", "amethyst", "toxic", "longbow", "bone", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson"}),
 		java.util.Map.entry("crossbow", new String[]{"pulsar", "cyber", "toxic", "living", "scope", "knight", "flame", "frost", "shadow", "solar", "storm", "void"}),
 		java.util.Map.entry("shield", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "knight", "starfall", "emerald", "flame", "frost", "shadow", "solar", "norse", "crimson"}),
@@ -24,6 +24,17 @@ final class SkinData {
 
 	/** "kind/id" or "id" -> Russian name (translated through L.t). */
 	static final java.util.Map<String, String> NAMES = java.util.Map.ofEntries(
+		java.util.Map.entry("mjolnir", "Мьёльнир Титана"),
+		java.util.Map.entry("infernal_maul", "Молот Инферно"),
+		java.util.Map.entry("void_crusher", "Сокрушитель Бездны"),
+		java.util.Map.entry("celestial_scepter", "Молот Серафима"),
+		java.util.Map.entry("zeus", "Трезубец Зевса"),
+		java.util.Map.entry("zenith", "Зенит"),
+		java.util.Map.entry("terablade", "Терра-клинок"),
+		java.util.Map.entry("meowmere", "Мяумур"),
+		java.util.Map.entry("starwrath", "Звёздный гнев"),
+		java.util.Map.entry("nights_edge", "Грань Ночи"),
+		java.util.Map.entry("influx_waver", "Волна Прилива"),
 		java.util.Map.entry("dragon_slayer", "Dragon Slayer"),
 		java.util.Map.entry("pulsar", "Пульсар"),
 		java.util.Map.entry("cyber", "Кибер"),
@@ -74,6 +85,17 @@ final class SkinData {
 
 	/** id -> effect name (SkinEffects.Effect). */
 	static final java.util.Map<String, String> EFFECTS = java.util.Map.ofEntries(
+		java.util.Map.entry("mjolnir", "STORM"),
+		java.util.Map.entry("infernal_maul", "LAVA"),
+		java.util.Map.entry("void_crusher", "VOID"),
+		java.util.Map.entry("celestial_scepter", "SUN"),
+		java.util.Map.entry("zeus", "STORM"),
+		java.util.Map.entry("zenith", "PULSAR"),
+		java.util.Map.entry("terablade", "NATURE"),
+		java.util.Map.entry("meowmere", "STAR"),
+		java.util.Map.entry("starwrath", "NEBULA"),
+		java.util.Map.entry("nights_edge", "SHADOW"),
+		java.util.Map.entry("influx_waver", "CYBER"),
 		java.util.Map.entry("dragon_slayer", "BLOOD"),
 		java.util.Map.entry("pulsar", "PULSAR"),
 		java.util.Map.entry("cyber", "CYBER"),

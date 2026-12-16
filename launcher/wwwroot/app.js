@@ -209,6 +209,10 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.3.0 · лаунчер 1.5.5.0 — Огромные Булавы, Трезубец Зевса и Мечи Terraria", [
+    ["Добавлены 4 огромных детализированных 3D-скина булавы: «Мьёльнир Титана», «Молот Инферно», «Сокрушитель Бездны» и «Молот Серафима» (22–26 объёмных элементов на каждый)", "Added 4 colossal high-detail 3D mace skins: Titan Mjölnir, Infernal Maul, Void Crusher, and Seraphim Greatmace"],
+    ["Добавлен огромный 3D-скин «Трезубец Зевса» на трезубец — 36 скульптурных элементов из мрамора, золота и зубцов-молний с отдельной позой замаха для броска и штормовым следом", "Added a colossal 36-element 3D Zeus Trident skin with eagle-wing guard, storm core, jagged lightning prongs, and dedicated throwing pose"],
+    ["Добавлены 6 легендарных 3D-мечей в стиле Terraria: «Зенит», «Терра-клинок», «Мяумур» (с радужным лезвием и золотой головой кота), «Звёздный гнев», «Грань Ночи» и «Волна Прилива»", "Added 6 legendary Terraria-inspired 3D greatsword skins: Zenith, Terra Blade, Meowmere, Star Wrath, Night's Edge, and Influx Waver"]]],
   ["Starfall 1.4.2.0 · лаунчер 1.5.4.0 — 13 полностью живых анимированных стилизованных фонов", [
     ["Убраны статичные картинки — все 13 современных фонов перерисованы с нуля как живые 60-FPS стилизованные шейдер-сцены в едином графичном стиле Starfall точно по названиям: «Планета с кольцами» (вращающиеся кольца, луна на орбите и кометы), «Маяк» (полосатый маяк с вращающимся лучом), «Горизонт событий» (чёрная дыра на чистом OLED), «Графитовый цех» (движущийся кран, горн и искры), «Аметистовая туманность» (гранёные кристаллы и туманность), «Стеклянные волны» (жидкое стекло iOS 26), «Лестница в облака» (лестница в перспективе к светящейся арке), «Пустое поле» (лиминальное поле и качели), «Зимняя деревня» (домики, дым из труб, гирлянды и снег), «Северное сияние» (5 штор сияния и фьорд), «Цветение сакуры» (Фудзи, пагода, ветви и лепестки), «Песчаные дюны» (закатные барханы и ветер) и «Ледяная пещера» (гранёные ледяные своды и сосульки)", "Replaced static images with 13 brand-new 60-FPS live animated stylized GLSL scenes crafted in Starfall's signature graphic style matching every theme name"],
     ["Frutiger Aero («Холмы и пузыри») и Minecraft Weirdcore («Пиксельная равнина») сохранены без изменений, а мод снова стал лёгким (~2.3 МБ)", "Frutiger Aero and Minecraft Weirdcore remain unchanged, and the mod JAR is back to a super-lightweight ~2.3 MB"]]],
@@ -1238,7 +1242,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.4.0";
+const DISTRIBUTION_VERSION = "1.5.5.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
