@@ -209,10 +209,9 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
-  ["Starfall 1.4.1.0 · лаунчер 1.5.3.0 — 13 новых арт-обоев точно по названиям тем", [
-    ["Все 13 современных фонов в лаунчере и клиенте заменены на детализированные широкоформатные арт-обои точно по их названиям: «Планета с кольцами», «Маяк», «Горизонт событий», «Графитовый цех», «Аметистовая туманность», «Стеклянные волны», «Лестница в облака», «Пустое поле», «Зимняя деревня», «Северное сияние», «Цветение сакуры», «Песчаные дюны» и «Ледяная пещера»", "Replaced all 13 modern wallpapers in both launcher and client with bespoke high-resolution artwork matching every theme title"],
-    ["Плавное живое дыхание камеры (Ken Burns) + атмосферные частицы (снег, лепестки сакуры, искры, звёзды) поверх новых артов при полной поддержке размытия и Жидкого стекла", "Subtle living Ken Burns camera motion + theme-matched ambient particles (snow, sakura petals, forge embers, starlight) with full blur & Liquid Glass support"],
-    ["Frutiger Aero («Холмы и пузыри») и Minecraft Weirdcore («Пиксельная равнина») полностью сохранены без изменений", "Frutiger Aero and Minecraft Weirdcore backgrounds remain completely unchanged"]]],
+  ["Starfall 1.4.2.0 · лаунчер 1.5.4.0 — 13 полностью живых анимированных стилизованных фонов", [
+    ["Убраны статичные картинки — все 13 современных фонов перерисованы с нуля как живые 60-FPS стилизованные шейдер-сцены в едином графичном стиле Starfall точно по названиям: «Планета с кольцами» (вращающиеся кольца, луна на орбите и кометы), «Маяк» (полосатый маяк с вращающимся лучом), «Горизонт событий» (чёрная дыра на чистом OLED), «Графитовый цех» (движущийся кран, горн и искры), «Аметистовая туманность» (гранёные кристаллы и туманность), «Стеклянные волны» (жидкое стекло iOS 26), «Лестница в облака» (лестница в перспективе к светящейся арке), «Пустое поле» (лиминальное поле и качели), «Зимняя деревня» (домики, дым из труб, гирлянды и снег), «Северное сияние» (5 штор сияния и фьорд), «Цветение сакуры» (Фудзи, пагода, ветви и лепестки), «Песчаные дюны» (закатные барханы и ветер) и «Ледяная пещера» (гранёные ледяные своды и сосульки)", "Replaced static images with 13 brand-new 60-FPS live animated stylized GLSL scenes crafted in Starfall's signature graphic style matching every theme name"],
+    ["Frutiger Aero («Холмы и пузыри») и Minecraft Weirdcore («Пиксельная равнина») сохранены без изменений, а мод снова стал лёгким (~2.3 МБ)", "Frutiger Aero and Minecraft Weirdcore remain unchanged, and the mod JAR is back to a super-lightweight ~2.3 MB"]]],
   ["Starfall 1.4.0.0 · лаунчер 1.5.2.0 — Новые фоны тем, Dragon Slayer 3D и Кастомные 3D-эффекты", [
     ["Улучшены анимированные фоны всех тем в лаунчере и клиенте (Космос, Полночь, Графит, Туманность, Стекло, Dreamcore, Weirdcore, Aurora, Новогодняя, Sakura, Dune, Glacier) — Frutiger Aero и Minecraft Weirdcore сохранены без изменений", "Upgraded procedural animated wallpaper backgrounds for all themes in both launcher and client (keeping Frutiger Aero and Minecraft Weirdcore unchanged)"],
     ["Добавлен огромный 3D воксельный скин «Dragon Slayer» для Меча и Булавы — массивный кованый клинок с обмоткой, заклёпками и сияющим сердцем дракона", "Added a massive 3D voxel Dragon Slayer skin for both Sword and Mace with forged bevels, wrapped hilt, rivets and glowing dragon core"],
@@ -1239,7 +1238,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.3.0";
+const DISTRIBUTION_VERSION = "1.5.4.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

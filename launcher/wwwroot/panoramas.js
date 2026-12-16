@@ -363,106 +363,8 @@ const Panoramas = (() => {
 
   const styles = {space:0, aurora:1, nebula:2, glass:15, aero:7, dreamcore:8, weirdcore:9,
     mcweird:10, newyear:11, midnight:12, oled:13, graphite:14, sakura:16, dune:17, glacier:18, israel:19};
-  const ARTWORK_KEYS = new Set([
-    "space", "midnight", "oled", "graphite", "nebula", "glass",
-    "dreamcore", "weirdcore", "newyear", "aurora", "sakura", "dune", "glacier"
-  ]);
-  const artworkImages = new Map();
   const surface = document.createElement("canvas");
   let painter = null, revision = 0;
-  const changeListeners = new Set();
-
-  function notifyChange() {
-    revision++;
-    document.dispatchEvent(new Event("starfall:appearance"));
-    for (const fn of [...changeListeners]) {
-      try { if (fn() === false) changeListeners.delete(fn); } catch { changeListeners.delete(fn); }
-    }
-  }
-
-  function ensureArtwork(key) {
-    let entry = artworkImages.get(key);
-    if (entry) return entry;
-    const img = new Image();
-    entry = { img, loaded: false, failed: false };
-    artworkImages.set(key, entry);
-    img.onload = () => {
-      entry.loaded = true;
-      notifyChange();
-    };
-    img.onerror = () => { entry.failed = true; };
-    img.src = "wallpapers/" + key + ".jpg";
-    return entry;
-  }
-
-  function paintArtwork(g, w, h, t, key, level) {
-    const entry = ensureArtwork(key);
-    if (!entry.loaded) return false;
-    const img = entry.img;
-    const iw = img.naturalWidth || 1600, ih = img.naturalHeight || 900;
-    const isThumb = w < 320;
-    // Gentle living Ken Burns motion on the full background (static centered on small thumbnails)
-    const zoom = isThumb ? 1.0 : (1.055 + 0.022 * Math.sin(t * 0.16));
-    const scale = Math.max(w / iw, h / ih) * zoom;
-    const dw = iw * scale, dh = ih * scale;
-    const driftX = isThumb ? 0 : Math.sin(t * 0.13) * (dw - w) * 0.36;
-    const driftY = isThumb ? 0 : Math.cos(t * 0.105) * (dh - h) * 0.36;
-    const dx = (w - dw) * 0.5 + driftX;
-    const dy = (h - dh) * 0.5 + driftY;
-    g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = "high";
-    g.drawImage(img, dx, dy, dw, dh);
-
-    // Subtle theme-tailored ambient floating particles so every wallpaper feels alive
-    if (!isThumb && level > 0) {
-      g.save();
-      g.scale(h, h);
-      const a = w / h;
-      if (key === "newyear") {
-        const count = 24 + level * 14;
-        for (let i = 0; i < count; i++) {
-          const x = random(i + 488) * a + Math.sin(t * 0.7 + i) * 0.018;
-          const y = phase(t * 0.55 + i * 0.19, 3.5 + random(i + 53) * 5.5);
-          disc(g, x, y, 0.001 + random(i + 963) * 0.0028, "rgba(235,248,255,0.62)");
-        }
-      } else if (key === "sakura") {
-        const count = 18 + level * 10;
-        for (let i = 0; i < count; i++) {
-          const depth = random(i + 49);
-          const travel = phase(random(i + 122) + t * (0.06 + depth * 0.09), 1);
-          const x = phase(random(i + 9) * (a + 0.16) + t * (0.04 + depth * 0.07) + 0.026 * Math.sin(3.8 * travel + i), a + 0.16) * (a + 0.16) - 0.08;
-          const y = travel * 1.1 - 0.05;
-          const r = 0.002 + depth * 0.0045;
-          g.fillStyle = depth > 0.55 ? "rgba(255,228,238,0.75)" : "rgba(248,176,204,0.60)";
-          g.beginPath();
-          g.ellipse(x, y, r, r * (0.42 + 0.42 * Math.abs(Math.cos(t * 1.6 + i))), Math.sin(t * 0.9 + i), 0, TAU);
-          g.fill();
-        }
-      } else if (key === "graphite" || key === "dune") {
-        const count = 14 + level * 8;
-        const col = key === "graphite" ? "rgba(255,176,96,0.52)" : "rgba(255,216,158,0.42)";
-        for (let i = 0; i < count; i++) {
-          const x = phase(random(i + 211) * a + t * (key === "dune" ? 0.06 : 0.015), a);
-          const y = key === "graphite" ? (1 - phase(t * 0.18 + i * 0.37, 5 + random(i + 81) * 4)) : (0.45 + random(i + 327) * 0.5 + 0.01 * Math.sin(t + i));
-          disc(g, x, y, 0.001 + random(i + 73) * 0.0022, col);
-        }
-      } else {
-        const count = 14 + level * 8;
-        const col = key === "nebula" ? "rgba(232,190,255,0.55)" : (key === "aurora" || key === "glacier" ? "rgba(182,252,248,0.50)" : "rgba(225,240,255,0.48)");
-        for (let i = 0; i < count; i++) {
-          g.globalAlpha = 0.20 + 0.55 * (0.5 + 0.5 * Math.sin(t * (0.7 + random(i + 64) * 1.5) + i));
-          disc(g, random(i + 14) * a, random(i + 77) * 0.92, 0.0008 + random(i + 309) * 0.0018, col);
-        }
-        g.globalAlpha = 1;
-      }
-      g.restore();
-    }
-    return true;
-  }
-
-  // Preload active/common artwork seamlessly in the background
-  for (const k of ARTWORK_KEYS) ensureArtwork(k);
-
   const ready = (async () => {
     const gl = surface.getContext("webgl2", {alpha:false, antialias:false, depth:false, stencil:false});
     if (!gl) return false;
@@ -518,12 +420,8 @@ const Panoramas = (() => {
   return {
     ready() { return ready; },
     revision() { return revision; },
-    onChange(fn) { changeListeners.add(fn); },
     paint(g,w,h,t,key,level) {
       key = key==="sunset" ? "dune" : key==="stars" ? "space" : key;
-      if (ARTWORK_KEYS.has(key) && paintArtwork(g, w, h, t, key, level)) {
-        return;
-      }
       if (painter) {
         painter(g,w,h,t,styles[key] ?? 0);
         return;

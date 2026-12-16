@@ -74,7 +74,7 @@ const BG = (() => {
         const legacy = usesLegacyArtwork(mode, legacyCollection());
         const accent = legacy ? document.documentElement.style.getPropertyValue("--accent") : "";
         const draw = () => {
-          if (!preview.isConnected) return false;
+          if (!preview.isConnected) return;
           const key = `${mode}:${legacy}:${accent}:${legacy ? 0 : Panoramas.revision()}`;
           let thumbnail = previewCache.get(key);
           if (!thumbnail) {
@@ -88,13 +88,9 @@ const BG = (() => {
             previewCache.set(key,thumbnail);
           }
           preview.getContext("2d").drawImage(thumbnail,0,0);
-          return true;
         };
         draw();
-        if (!legacy) {
-          if (!Panoramas.revision()) Panoramas.ready().then(draw);
-          if (Panoramas.onChange) Panoramas.onChange(draw);
-        }
+        if (!legacy && !Panoramas.revision()) Panoramas.ready().then(draw);
       }
     },
   };
