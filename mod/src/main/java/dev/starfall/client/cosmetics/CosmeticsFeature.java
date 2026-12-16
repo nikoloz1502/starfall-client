@@ -47,7 +47,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
    }
 
    @Override
-   public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbAngle, float limbDistance) {
+   public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float headYaw, float headPitch) {
       if (state.invisible) return;
       MinecraftClient mc = MinecraftClient.getInstance();
       if (mc.world == null) return;
@@ -108,11 +108,12 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          RenderLayer wingLayer = translucentWing ? transLayer : solidLayer;
          boolean flying = player.isGliding() || player.getAbilities().flying;
          float phase = time * (flying ? 6.0F : 2.1F) + (e.getId() & 31) * 0.37F;
-         float runMotion = Math.min(1.0F, limbDistance * 1.15F);
-         // Smooth, strictly symmetric flap + gentle running sway (multiplied by side so wings NEVER cross or twist!)
+         float runMotion = Math.max(0.0F, Math.min(1.0F, state.limbSwingAmplitude));
+         float limbPos = state.limbSwingAnimationProgress;
+         // Smooth, strictly symmetric flap + gentle running sway (uses real limbSwing from state, NEVER headPitch!)
          float rootSweep = (flying ? 26.0F : 32.0F)
             + (float)Math.sin(phase) * (flying ? 26.0F : 7.5F)
-            + runMotion * (6.0F + (float)Math.sin(limbAngle * 0.66F) * 4.0F);
+            + runMotion * (6.0F + (float)Math.sin(limbPos * 0.66F) * 4.0F);
          float rootLift = (flying ? -8.0F : 5.0F) - (float)Math.cos(phase) * (flying ? 9.0F : 2.5F);
          float midBend = (flying ? 12.0F : 16.0F) + (float)Math.sin(phase - 0.75F) * (flying ? 16.0F : 4.5F);
          float tipBend = (flying ? 10.0F : 14.0F) + (float)Math.sin(phase - 1.45F) * (flying ? 14.0F : 4.0F);
@@ -889,62 +890,97 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                }
             }
          }
-         case 7 -> { // Holiday Santa Hat (fluffy trim + drooping tail + round pom-pom)
-            int fur = 0xFFF4F7FA;
-            int furShade = 0xFFD6DCE6;
-            int red = 0xFFC8202E;
-            int redDark = 0xFF9A1622;
-            box(vc, e, -4.65F, -10.0F, -4.65F, 4.65F, -8.0F, 4.65F, fur, light);
-            ring(vc, e, 5, -10.0F, 2.0F, fur, furShade, light);
-            float size = 4.2F, y = -10.0F, side = 0.0F, back = 0.0F;
+         case 7 -> { // Holiday Santa Hat (plush multi-layered fur cuff, velvet droop, gold star clasp & fluffy pom-pom)
+            int fur = 0xFFF7FAFF;
+            int furShade = 0xFFD9E1EE;
+            int red = 0xFFD02232;
+            int redDark = 0xFF9C1422;
+            int gold = 0xFFFFD866;
+            box(vc, e, -4.75F, -10.1F, -4.75F, 4.75F, -8.0F, 4.75F, fur, light);
+            ring(vc, e, 5, -10.1F, 2.1F, fur, furShade, light);
+            // Fluffy fur bumps along front & sides
+            for (int i = -4; i <= 4; i += 2) {
+               box(vc, e, i - 0.6F, -9.8F, -5.25F, i + 0.6F, -8.2F, -4.75F, fur, light);
+               box(vc, e, i - 0.6F, -9.8F, 4.75F, i + 0.6F, -8.2F, 5.25F, furShade, light);
+            }
+            // Golden festive star clasp
+            box(vc, e, -0.75F, -9.6F, -5.45F, 0.75F, -8.5F, -5.15F, gold, FULL_BRIGHT);
+            float size = 4.25F, y = -10.1F, side = 0.0F, back = 0.0F;
             for (int i = 0; i < 5; i++) {
-               box(vc, e, -size + side, y - 1.6F, -size + back, size + side, y, size + back, (i & 1) == 0 ? red : redDark, light);
-               y--;
-               back += 0.9F;
-               side += 0.35F;
+               box(vc, e, -size + side, y - 1.65F, -size + back, size + side, y, size + back, (i & 1) == 0 ? red : redDark, light);
+               y -= 1.05F;
+               back += 0.92F;
+               side += 0.36F;
                size = Math.max(1.0F, size - 0.75F);
             }
-            box(vc, e, side - 0.9F, y - 0.6F, back + 0.2F, side + 0.9F, y + 1.0F, back + 2.4F, red, light);
-            box(vc, e, side - 0.7F, y + 0.6F, back + 2.0F, side + 0.7F, y + 2.2F, back + 3.4F, redDark, light);
-            box(vc, e, side - 1.35F, y + 2.0F, back + 2.6F, side + 1.35F, y + 4.4F, back + 4.9F, fur, light);
+            box(vc, e, side - 0.95F, y - 0.6F, back + 0.2F, side + 0.95F, y + 1.0F, back + 2.4F, red, light);
+            box(vc, e, side - 0.75F, y + 0.6F, back + 2.0F, side + 0.75F, y + 2.2F, back + 3.4F, redDark, light);
+            // Fluffy layered 3D pom-pom
+            box(vc, e, side - 1.45F, y + 1.9F, back + 2.5F, side + 1.45F, y + 4.4F, back + 5.0F, fur, light);
+            box(vc, e, side - 1.1F, y + 1.55F, back + 2.85F, side + 1.1F, y + 4.75F, back + 4.65F, fur, light);
+            box(vc, e, side - 1.75F, y + 2.3F, back + 2.9F, side + 1.75F, y + 4.0F, back + 4.6F, furShade, light);
          }
-         case 8 -> { // Aero Glass Helmet
-            int glass = 0x3C8CE6FF;
-            int rim = 0x80C8F2FF;
-            box(vc, e, -5.0F, -9.4F, -5.0F, 5.0F, -9.0F, 5.0F, glass, light);
-            box(vc, e, -5.0F, -9.0F, -5.2F, 5.0F, 0.5F, -4.9F, glass, light);
-            box(vc, e, -5.0F, -9.0F, 4.9F, 5.0F, 0.5F, 5.2F, glass, light);
-            box(vc, e, -5.2F, -9.0F, -5.0F, -4.9F, 0.5F, 5.0F, glass, light);
-            box(vc, e, 4.9F, -9.0F, -5.0F, 5.2F, 0.5F, 5.0F, glass, light);
-            box(vc, e, -5.25F, 0.2F, -5.25F, 5.25F, 0.9F, 5.25F, rim, light);
+         case 8 -> { // Detailed Aero Glass Helmet (domed bubble visor, chrome collar, LED status & rising micro-bubbles)
+            int glass = 0x3898ECFF;
+            int glassHi = 0x70D8FAFF;
+            int rim = 0xA8C8F2FF;
+            int chrome = 0xD8E8F8FF;
+            box(vc, e, -4.95F, -9.65F, -4.95F, 4.95F, -9.0F, 4.95F, glassHi, light);
+            box(vc, e, -4.2F, -10.1F, -4.2F, 4.2F, -9.65F, 4.2F, glass, light);
+            box(vc, e, -5.0F, -9.1F, -5.25F, 5.0F, 0.5F, -4.9F, glass, light);
+            box(vc, e, -5.0F, -9.1F, 4.9F, 5.0F, 0.5F, 5.25F, glass, light);
+            box(vc, e, -5.25F, -9.1F, -5.0F, -4.9F, 0.5F, 5.0F, glass, light);
+            box(vc, e, 4.9F, -9.1F, -5.0F, 5.25F, 0.5F, 5.0F, glass, light);
+            // Metallic collar ring + glowing aqua indicator
+            box(vc, e, -5.35F, 0.15F, -5.35F, 5.35F, 0.95F, 5.35F, rim, light);
+            box(vc, e, -5.45F, 0.35F, -5.45F, 5.45F, 0.72F, 5.45F, chrome, light);
+            box(vc, e, 4.8F, -0.1F, -2.5F, 5.55F, 0.6F, -1.2F, 0xFF3BF5C8, FULL_BRIGHT);
+            // Sweeping glass specular reflection + corner catchlight
             float gx = -4.5F + (time * 3.0F % 12.0F);
             if (gx < 4.0F) {
-               box(vc, e, gx, -8.5F, -5.3F, gx + 0.8F, -1.0F, -5.21F, 0xC8FFFFFF, FULL_BRIGHT);
+               box(vc, e, gx, -8.5F, -5.34F, gx + 0.85F, -1.0F, -5.25F, 0xC8FFFFFF, FULL_BRIGHT);
             }
-            box(vc, e, -3.5F, -8.2F, -5.3F, -2.5F, -7.2F, -5.21F, 0xE0FFFFFF, FULL_BRIGHT);
+            box(vc, e, -3.9F, -8.5F, -5.34F, -2.5F, -7.2F, -5.25F, 0xE6FFFFFF, FULL_BRIGHT);
+            box(vc, e, -2.2F, -8.1F, -5.34F, -1.6F, -7.5F, -5.25F, 0xB8FFFFFF, FULL_BRIGHT);
          }
-         case 9 -> { // Dreamcore Cloud Hat
+         case 9 -> { // Detailed Dreamcore Cloud Hat (multi-puff cumulus + pastel underglow + crescent moon & twin stars)
             float y0 = -11.0F + (float)Math.sin(time * 1.5) * 0.45F;
             int lit = 0xFFFFFFFF;
-            int sh = 0xFFDCE4F6;
-            box(vc, e, -4.6F, y0 - 1.5F, -2.6F, 4.6F, y0, 2.6F, sh, light);
-            box(vc, e, -4.2F, y0 - 2.6F, -2.3F, 4.2F, y0 - 0.8F, 2.3F, lit, light);
-            box(vc, e, -2.3F, y0 - 4.3F, -1.9F, 1.9F, y0 - 2.0F, 1.9F, lit, light);
-            box(vc, e, 0.5F, y0 - 3.7F, -1.7F, 3.9F, y0 - 1.8F, 1.7F, lit, light);
-            box(vc, e, -5.4F, y0 - 2.1F, -1.7F, -3.6F, y0 - 0.5F, 1.7F, lit, light);
-            if (Math.sin(time * 3.0F) > -0.2) {
-               float sy = y0 - 5.5F;
-               box(vc, e, 3.2F, sy - 0.25F, -0.25F, 5.2F, sy + 0.25F, 0.25F, 0xFFFFF1A8, FULL_BRIGHT);
-               box(vc, e, 3.95F, sy - 1.0F, -0.25F, 4.45F, sy + 1.0F, 0.25F, 0xFFFFF1A8, FULL_BRIGHT);
-            }
+            int soft = 0xFFEEF4FF;
+            int under = 0xFFCCD9F8;
+            int moon = 0xFFFFF0A6;
+            box(vc, e, -4.8F, y0 - 1.4F, -2.8F, 4.8F, y0 + 0.1F, 2.8F, under, light);
+            box(vc, e, -4.4F, y0 - 2.7F, -2.5F, 4.4F, y0 - 0.8F, 2.5F, lit, light);
+            box(vc, e, -2.5F, y0 - 4.6F, -2.1F, 2.1F, y0 - 2.0F, 2.1F, lit, light);
+            box(vc, e, 0.5F, y0 - 3.9F, -1.9F, 4.1F, y0 - 1.7F, 1.9F, soft, light);
+            box(vc, e, -5.6F, y0 - 2.3F, -1.8F, -3.5F, y0 - 0.4F, 1.8F, soft, light);
+            box(vc, e, 3.4F, y0 - 2.1F, -1.6F, 5.4F, y0 - 0.5F, 1.6F, lit, light);
+            // Floating miniature golden crescent & twinkling star
+            float sy = y0 - 5.6F + (float)Math.sin(time * 2.8F) * 0.35F;
+            box(vc, e, 3.2F, sy - 0.25F, -0.25F, 5.2F, sy + 0.25F, 0.25F, moon, FULL_BRIGHT);
+            box(vc, e, 3.95F, sy - 1.0F, -0.25F, 4.45F, sy + 1.0F, 0.25F, moon, FULL_BRIGHT);
+            float my = y0 - 5.1F + (float)Math.cos(time * 2.4F) * 0.35F;
+            box(vc, e, -4.6F, my - 1.0F, -0.25F, -3.8F, my + 0.8F, 0.25F, moon, FULL_BRIGHT);
+            box(vc, e, -3.8F, my - 1.1F, -0.25F, -3.0F, my - 0.55F, 0.25F, moon, FULL_BRIGHT);
+            box(vc, e, -3.8F, my + 0.35F, -0.25F, -3.0F, my + 0.9F, 0.25F, moon, FULL_BRIGHT);
          }
-         case 10 -> { // Weirdcore Retro TV Head
-            box(vc, e, -5.0F, -9.0F, -4.6F, 5.0F, 0.4F, 5.0F, 0xFF6E6A62, light);
-            box(vc, e, -5.3F, -9.3F, -4.9F, 5.3F, -8.7F, 5.3F, 0xFF57534C, light);
-            box(vc, e, -1.6F, -12.5F, -0.25F, -1.1F, -9.3F, 0.25F, 0xFF2A2A2A, light);
-            box(vc, e, 1.1F, -12.0F, -0.25F, 1.6F, -9.3F, 0.25F, 0xFF2A2A2A, light);
-            box(vc, e, -2.4F, -13.0F, -0.3F, -1.4F, -12.4F, 0.3F, 0xFF9A9A9A, light);
-            box(vc, e, 4.2F, -3.0F, -4.75F, 4.8F, -2.4F, -4.6F, 0xFFB8B0A0, light);
+         case 10 -> { // Detailed Weirdcore Retro CRT TV Head (bezel, tuning dials, speaker grille, V-antenna tips & power LED)
+            box(vc, e, -5.1F, -9.0F, -4.6F, 5.1F, 0.4F, 5.1F, 0xFF6E6A62, light);
+            box(vc, e, -5.4F, -9.4F, -4.95F, 5.4F, -8.65F, 5.4F, 0xFF55514A, light);
+            // Front recessed bezel + tuning dials + glowing power LED
+            box(vc, e, -4.6F, -8.55F, -4.85F, 3.8F, -1.2F, -4.55F, 0xFF282622, light);
+            box(vc, e, 4.05F, -7.8F, -4.92F, 4.85F, -6.95F, -4.55F, 0xFF9E988A, light);
+            box(vc, e, 4.05F, -6.4F, -4.92F, 4.85F, -5.55F, -4.55F, 0xFF9E988A, light);
+            box(vc, e, 4.2F, -2.5F, -4.90F, 4.75F, -1.95F, -4.58F, 0xFFFF4858, FULL_BRIGHT);
+            // Side speaker vent slats
+            for (int v = 0; v < 4; v++) {
+               box(vc, e, 5.05F, -7.4F + v * 1.4F, -2.5F, 5.22F, -6.8F + v * 1.4F, 2.5F, 0xFF2E2C28, light);
+            }
+            // V-antennas with metallic tips
+            box(vc, e, -1.65F, -13.0F, -0.25F, -1.15F, -9.35F, 0.25F, 0xFF2A2A2A, light);
+            box(vc, e, 1.15F, -12.4F, -0.25F, 1.65F, -9.35F, 0.25F, 0xFF2A2A2A, light);
+            box(vc, e, -1.9F, -13.6F, -0.5F, -0.9F, -12.8F, 0.5F, 0xFFC2C4C8, light);
+            box(vc, e, 0.9F, -13.0F, -0.5F, 1.9F, -12.2F, 0.5F, 0xFFC2C4C8, light);
             boolean smile = time % 9.0F > 7.6F;
             int frame = (int)(time * 14.0F);
             for (int yy = 0; yy < 6; yy++) {
@@ -958,7 +994,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                      int v = 40 + (int)(noise(xx, yy, frame) * 200.0F);
                      col = 0xFF000000 | v << 16 | v << 8 | v;
                   }
-                  box(vc, e, -4.2F + xx * 1.1F, -8.2F + yy * 1.05F, -4.75F, -3.1F + xx * 1.1F, -7.15F + yy * 1.05F, -4.62F, col, FULL_BRIGHT);
+                  box(vc, e, -4.3F + xx * 1.1F, -8.25F + yy * 1.08F, -4.90F, -3.2F + xx * 1.1F, -7.17F + yy * 1.08F, -4.75F, col, FULL_BRIGHT);
                }
             }
          }
@@ -1083,36 +1119,62 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             float z = (float)Math.sin(ang) * r;
             float fade = !rising && !falling ? 0.6F + 0.4F * (float)Math.sin(time * 2.0F + i * 1.7) : (float)Math.sin(phase * Math.PI);
             switch (aura) {
-               case 1 -> shape(vc, e, HEART, x, y, z, ang, 0.45F, withAlpha(16731501, fade), light);
-               case 2, 7 -> {
+               case 1 -> { // Sculpted 3D Heart + glossy corner highlight
+                  float pulse = 0.92F + 0.14F * (float)Math.sin(time * 5.0F + i);
+                  shape(vc, e, HEART, x, y, z, ang, 0.44F * pulse, withAlpha(0xFF4D88, fade), light);
+                  box(vc, e, x - 0.5F, y - 0.6F, z - 0.3F, x - 0.1F, y - 0.2F, z + 0.1F, withAlpha(0xFFD6E8, fade * 0.9F), FULL_BRIGHT);
+               }
+               case 2, 7 -> { // Layered 4-tier Flame / Soul wisps + rising embers
                   int[] cols = aura == 2 ? AURA_WARM : AURA_COLD;
-                  for (int k = 0; k < 3; k++) {
-                     float s2x = (1.1F - k * 0.3F) * (1.0F - phase * 0.6F);
-                     float fy = y - k * 0.9F;
-                     float fx = x + (float)Math.sin(time * 9.0F + i + k) * 0.25F;
-                     box(vc, e, fx - s2x / 2.0F, fy - s2x / 2.0F, z - s2x / 2.0F, fx + s2x / 2.0F, fy + s2x / 2.0F, z + s2x / 2.0F, withAlpha(cols[k], fade), FULL_BRIGHT);
+                  for (int k = 0; k < 4; k++) {
+                     float s2x = (1.22F - k * 0.25F) * (1.0F - phase * 0.55F);
+                     float fy = y - k * 0.85F;
+                     float fx = x + (float)Math.sin(time * 8.5F + i + k * 0.8F) * 0.30F;
+                     int col = k == 0 ? (aura == 2 ? 0xFFFFF4B8 : 0xFFE6FCFF) : cols[Math.min(cols.length - 1, k - 1)];
+                     box(vc, e, fx - s2x * 0.5F, fy - s2x * 0.5F, z - s2x * 0.5F, fx + s2x * 0.5F, fy + s2x * 0.5F, z + s2x * 0.5F, withAlpha(col, fade), FULL_BRIGHT);
                   }
                }
-               case 3 -> shape(vc, e, SPARK, x, y, z, ang, 0.3F, withAlpha(i % 3 == 0 ? 14267391 : (i % 3 == 1 ? 11562239 : 8019199), fade), FULL_BRIGHT);
-               case 4 -> shape(vc, e, FLAKE, x, y, z, ang + time, 0.28F, withAlpha(15398655, fade), light);
-               case 5 -> shape(vc, e, SPARK, x, y, z, ang, 0.3F, withAlpha(16774048, fade * (0.6F + 0.4F * (float)Math.sin(time * 6.0F + i))), FULL_BRIGHT);
-               case 6 -> shape(vc, e, NOTE, x, y, z, ang, 0.35F, withAlpha(Render.hsv((h1 + time * 0.1F) % 1.0F, 0.8F, 1.0F), fade), light);
-               case 8 -> {
-                  float tilt = (float)Math.sin(time * 3.0F + i) * 0.4F;
-                  box(vc, e, x - 0.6F, y - tilt, z - 0.3F, x + 0.6F, y + 0.4F - tilt, z + 0.3F, withAlpha(i % 2 == 0 ? 16758741 : 16748479, fade), light);
+               case 3 -> { // Rotating 3D Arcane Crystal + orbiting micro-spark
+                  int mainCol = i % 3 == 0 ? 0xD9B8FF : (i % 3 == 1 ? 0x90E4FF : 0x7A68FF);
+                  shape(vc, e, SPARK, x, y, z, ang + time * 1.4F, 0.32F, withAlpha(mainCol, fade), FULL_BRIGHT);
+                  box(vc, e, x - 0.32F, y - 0.32F, z - 0.32F, x + 0.32F, y + 0.32F, z + 0.32F, withAlpha(0xFFFFFF, fade * 0.9F), FULL_BRIGHT);
                }
-               case 9 -> {
-                  float s2 = 0.8F + h2 * 0.8F;
-                  box(vc, e, x - s2, y - s2, z - s2, x + s2, y + s2, z + s2, withAlpha(12578815, fade * 0.35F), light);
-                  box(vc, e, x - s2 * 0.7F, y - s2 * 0.8F, z - s2 * 0.7F, x - s2 * 0.2F, y - s2 * 0.3F, z - s2 * 0.2F, withAlpha(16777215, fade * 0.9F), FULL_BRIGHT);
+               case 4 -> { // Crystalline 3D Snowflake with luminous diamond center
+                  shape(vc, e, FLAKE, x, y, z, ang + time * 1.2F, 0.30F, withAlpha(0xE8F6FF, fade), light);
+                  box(vc, e, x - 0.28F, y - 0.28F, z - 0.28F, x + 0.28F, y + 0.28F, z + 0.28F, withAlpha(0xFFFFFF, fade), FULL_BRIGHT);
                }
-               case 10 -> shape(vc, e, SMALL, x, y, z, ang, 0.25F, withAlpha(16777215, fade * (0.4F + 0.6F * (float)Math.abs(Math.sin(time * 5.0F + i)))), FULL_BRIGHT);
+               case 5 -> { // 3D Celestial Star + radiant twin halo
+                  float tw = fade * (0.65F + 0.35F * (float)Math.sin(time * 6.0F + i));
+                  shape(vc, e, SPARK, x, y, z, ang, 0.34F, withAlpha(0xFFEA8A, tw), FULL_BRIGHT);
+                  shape(vc, e, SMALL, x, y, z, ang + 1.57F, 0.26F, withAlpha(0xFFFFFF, tw), FULL_BRIGHT);
+               }
+               case 6 -> { // Luminous 3D Music Note with colorful shimmer
+                  int nc = Render.hsv((h1 + time * 0.12F) % 1.0F, 0.78F, 1.0F);
+                  shape(vc, e, NOTE, x, y, z, ang, 0.36F, withAlpha(nc, fade), FULL_BRIGHT);
+               }
+               case 8 -> { // Graceful 3D Sakura Blossom Petal with pale tip
+                  float tilt = (float)Math.sin(time * 3.2F + i) * 0.45F;
+                  int pCol = i % 2 == 0 ? 0xFFB8DA : 0xFF9AC8;
+                  box(vc, e, x - 0.72F, y - tilt, z - 0.32F, x + 0.52F, y + 0.42F - tilt, z + 0.32F, withAlpha(pCol, fade), light);
+                  box(vc, e, x + 0.35F, y - tilt * 0.8F, z - 0.22F, x + 0.82F, y + 0.28F - tilt * 0.8F, z + 0.22F, withAlpha(0xFFF0F8, fade), light);
+               }
+               case 9 -> { // Glassy Aero 3D Bubble with twin specular reflections
+                  float s2 = 0.85F + h2 * 0.82F;
+                  box(vc, e, x - s2, y - s2, z - s2, x + s2, y + s2, z + s2, withAlpha(0xBCEEFF, fade * 0.34F), light);
+                  box(vc, e, x - s2 * 0.72F, y - s2 * 0.82F, z - s2 * 0.72F, x - s2 * 0.18F, y - s2 * 0.28F, z - s2 * 0.18F, withAlpha(0xFFFFFF, fade * 0.92F), FULL_BRIGHT);
+                  box(vc, e, x + s2 * 0.35F, y + s2 * 0.38F, z + s2 * 0.35F, x + s2 * 0.72F, y + s2 * 0.72F, z + s2 * 0.72F, withAlpha(0xD4F8FF, fade * 0.65F), FULL_BRIGHT);
+               }
+               case 10 -> { // Dreamcore Starlight Glints + pastel floating sparkles
+                  float tw = fade * (0.45F + 0.55F * (float)Math.abs(Math.sin(time * 5.0F + i)));
+                  int dc = (i % 3 == 0) ? 0xFFFFFF : (i % 3 == 1 ? 0xFFE8FA : 0xD4EEFF);
+                  shape(vc, e, SMALL, x, y, z, ang, 0.28F, withAlpha(dc, tw), FULL_BRIGHT);
+               }
                case 11 -> {
                   int v = 120 + (int)(h2 * 100.0F);
-                  box(vc, e, x - 0.3F, y - 0.15F, z - 0.3F, x + 0.3F, y + 0.15F, z + 0.3F, withAlpha(v << 16 | v << 8 | v, fade), light);
+                  box(vc, e, x - 0.32F, y - 0.16F, z - 0.32F, x + 0.32F, y + 0.16F, z + 0.32F, withAlpha(v << 16 | v << 8 | v, fade), light);
                   if (noise(i, (int)(time * 8.0F), 5) > 0.93F) {
                      int g = 40 + (int)(noise(i, (int)(time * 14.0F), 6) * 200.0F);
-                     box(vc, e, x - 0.6F, y - 0.6F, z - 0.6F, x + 0.6F, y + 0.6F, z + 0.6F, withAlpha(g << 16 | g << 8 | g, 0.9F), FULL_BRIGHT);
+                     box(vc, e, x - 0.65F, y - 0.65F, z - 0.65F, x + 0.65F, y + 0.65F, z + 0.65F, withAlpha(g << 16 | g << 8 | g, 0.9F), FULL_BRIGHT);
                   }
                }
                case 14 -> shape(vc, e, HEXAGRAM, x, y, z, ang, 0.33F, withAlpha(i % 2 == 0 ? 4292574 : 14349567, fade), FULL_BRIGHT);

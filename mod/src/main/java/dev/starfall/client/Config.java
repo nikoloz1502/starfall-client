@@ -25,6 +25,31 @@ public final class Config {
    private Config() {
    }
 
+   public static JsonObject exportProfileJson() {
+      JsonObject root = new JsonObject();
+      JsonObject modules = new JsonObject();
+      for (Module m : ModuleManager.all()) {
+         modules.add(m.id, m.toJson());
+      }
+      root.add("modules", modules);
+      root.add("hotkeys", Hotkeys.toJson());
+      return root;
+   }
+
+   public static void importProfileJson(JsonObject root) {
+      if (root == null) return;
+      JsonObject modules = root.has("modules") && root.get("modules").isJsonObject() ? root.getAsJsonObject("modules") : root;
+      for (Module m : ModuleManager.all()) {
+         if (modules.has(m.id) && modules.get(m.id).isJsonObject()) {
+            m.fromJson(modules.getAsJsonObject(m.id));
+         }
+      }
+      if (root.has("hotkeys")) {
+         Hotkeys.fromJson(root.get("hotkeys"));
+      }
+      dev.starfall.client.util.Theme.update();
+   }
+
    public static void load() {
       Path source = Files.exists(FILE) ? FILE : (Files.exists(LEGACY) ? LEGACY : null);
       if (source != null) {

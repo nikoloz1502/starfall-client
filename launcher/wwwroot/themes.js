@@ -3,30 +3,30 @@ const STUDIO_THEMES = [
   {
     "id": "dark",
     "name": "Тёмная",
-    "bg": "#10141e",
-    "card": "#1a2130",
-    "accent": "#86a9ff"
+    "bg": "#070b14",
+    "card": "#11192b",
+    "accent": "#6ea8ff"
   },
   {
     "id": "midnight",
     "name": "Полночь",
-    "bg": "#0d1629",
-    "card": "#15243e",
-    "accent": "#87b5ff"
+    "bg": "#050c1f",
+    "card": "#0e1d3d",
+    "accent": "#5cc8ff"
   },
   {
     "id": "oled",
     "name": "OLED",
     "bg": "#000000",
-    "card": "#111215",
-    "accent": "#b8c5ff"
+    "card": "#0c0e14",
+    "accent": "#7c9cff"
   },
   {
     "id": "graphite",
     "name": "Графит",
-    "bg": "#1b1d22",
-    "card": "#262a32",
-    "accent": "#b6c3db"
+    "bg": "#12141a",
+    "card": "#1d212a",
+    "accent": "#b8c8e0"
   },
   {
     "id": "amethyst",
@@ -52,16 +52,16 @@ const STUDIO_THEMES = [
   {
     "id": "dreamcore",
     "name": "Dreamcore",
-    "bg": "#dce8ff",
-    "card": "#f7f1fb",
-    "accent": "#7fa8ff"
+    "bg": "#cfe0ff",
+    "card": "#f4f6ff",
+    "accent": "#86a8ff"
   },
   {
     "id": "weirdcore",
     "name": "Weirdcore",
-    "bg": "#222620",
-    "card": "#383c33",
-    "accent": "#d66a66"
+    "bg": "#141916",
+    "card": "#212823",
+    "accent": "#f27d76"
   },
   {
     "id": "mcweird",
@@ -73,37 +73,37 @@ const STUDIO_THEMES = [
   {
     "id": "newyear",
     "name": "Новогодняя",
-    "bg": "#102a24",
-    "card": "#1c3a32",
-    "accent": "#d3545e"
+    "bg": "#081c16",
+    "card": "#123026",
+    "accent": "#ffd97a"
   },
   {
     "id": "aurora",
     "name": "Aurora",
-    "bg": "#0c2528",
-    "card": "#16383d",
-    "accent": "#75e4c4"
+    "bg": "#05161c",
+    "card": "#0e2e37",
+    "accent": "#4cf2be"
   },
   {
     "id": "sakura",
     "name": "Sakura",
-    "bg": "#291b28",
-    "card": "#3b2939",
-    "accent": "#f5a7ce"
+    "bg": "#1a0f1c",
+    "card": "#2f1b32",
+    "accent": "#ff8fc2"
   },
   {
     "id": "dune",
     "name": "Dune",
-    "bg": "#28221b",
-    "card": "#393024",
-    "accent": "#e8bd7e"
+    "bg": "#18110b",
+    "card": "#2d2116",
+    "accent": "#ffb85c"
   },
   {
     "id": "glacier",
     "name": "Glacier",
-    "bg": "#13212e",
-    "card": "#1f3344",
-    "accent": "#96d9f0"
+    "bg": "#081522",
+    "card": "#12273a",
+    "accent": "#7ce0ff"
   }
 ];
 const LEGACY_THEME_IDS = ["dark", "glass", "midnight", "oled", "aero", "dreamcore", "weirdcore", "mcweird", "newyear"];

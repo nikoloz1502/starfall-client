@@ -73,6 +73,8 @@ public class InterfaceModule extends Module {
    public final SliderSetting saturation = this.add(new SliderSetting("saturation", "Насыщенность", 20.0, 100.0, 1.0, 70.0, "%"))
       .visibleWhen(() -> !this.israelMode.on() && (this.accentMode.is(1) || this.accentMode.is(2)));
    public final BoolSetting smoothShapes = this.add(new BoolSetting("smooth", "Плавное оформление (выкл = пиксельное)", true));
+   public final BoolSetting liquidGlass = this.add(new BoolSetting("liquid_glass", "Жидкое стекло (Liquid Glass) на всех темах", true))
+      .visibleWhen(() -> this.smoothShapes.on() && !this.legacyCollection());
    public final BoolSetting smoothFont = this.add(new BoolSetting("smooth_font", "Гладкий шрифт во всей игре", true)).visibleWhen(() -> this.smoothShapes.on());
    public final BoolSetting glow = this.add(new BoolSetting("glow", "Свечение акцента", true));
    public final ModeSetting corners = this.add(new ModeSetting("corners", "Углы", 2, "Острые", "Мягкие", "Круглые"));
@@ -152,7 +154,7 @@ public class InterfaceModule extends Module {
       .visibleWhen(() -> this.selectedWallpaper() != 6);
    public final BoolSetting sounds = this.add(new BoolSetting("sounds", "Звуки интерфейса", true));
    public final ModeSetting soundPack = this.add(
-      new ModeSetting("sound_pack", "Звуковой набор", 0, "Дерево", "Стеклянные колокольчики", "Кассета", "Свой звук")
+      new ModeSetting("sound_pack", "Звуковой набор", 0, "Бархат", "Стекло (Капля)", "Механика (Lo-Fi)", "Свой звук")
    );
    public final ActionSetting customSound = this.add(new ActionSetting("custom_sound", "Свой звук интерфейса (WAV)", "Выбрать", UiSounds::chooseCustom));
    public final SliderSetting soundVolume = this.add(new SliderSetting("sound_volume", "Громкость интерфейса", 0.0, 100.0, 5.0, 35.0, "%"));

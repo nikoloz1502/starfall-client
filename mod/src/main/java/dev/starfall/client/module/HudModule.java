@@ -118,8 +118,10 @@ public abstract class HudModule extends Module {
 
    protected void drawBackground(DrawContext ctx, int w, int h) {
       if (this.background.on() && !this.inIsland) {
-         if (themed() && Theme.glass && Theme.smooth) {
-            Smooth.liquidGlass(ctx, 0.0F, 0.0F, w, h, Math.min(5.0F, h / 2.0F), Math.min(1.0F, this.bgOpacity.getFloat() / 40.0F), Theme.accent);
+         if (themed() && Theme.liquidGlass) {
+            float r = Math.min(6.0F, h / 2.0F);
+            if (!Theme.glass) Smooth.rect(ctx, 0.0F, 0.0F, w, h, Render.withAlpha(Theme.BACKDROP, (int)Math.round(this.bgOpacity.get() * 1.45)), r);
+            Smooth.liquidGlass(ctx, 0.0F, 0.0F, w, h, r, Math.min(1.0F, this.bgOpacity.getFloat() / 42.0F), Theme.accent);
          } else {
             int r = themed() ? Math.min(Theme.radius, 4) : Math.min(Theme.radius, 3);
             Render.round(ctx, 0, 0, w, h, this.bgColor(), r);

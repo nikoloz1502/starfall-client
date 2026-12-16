@@ -71,11 +71,12 @@ public class StarfallPauseScreen extends Screen {
       } else {
          this.entries.add(new Entry("◎", L.t("Серверы"), Kind.NORMAL, () -> this.client.setScreen(new MultiplayerScreen(this))));
       }
-      // 6..8: 3x1 Starfall quick studio bar
+      // 6..9: 4x1 Starfall quick studio bar
       this.entries.add(new Entry("✧", L.t("Гардероб"), Kind.CHIP, () -> this.client.setScreen(new WardrobeScreen(this))));
       this.entries.add(new Entry("⚔", L.t("Скины"), Kind.CHIP, () -> this.client.setScreen(new SkinsScreen(this))));
+      this.entries.add(new Entry("⧉", L.t("Конфиги"), Kind.CHIP, () -> this.client.setScreen(new ConfigsScreen(this))));
       this.entries.add(new Entry("♫", L.t("Музыка"), Kind.CHIP, () -> this.client.setScreen(new MusicScreen(this))));
-      // 9: Disconnect / Save & Quit
+      // 10: Disconnect / Save & Quit
       this.entries.add(new Entry("⏻", sp ? L.t("Сохранить и выйти") : L.t("Отключиться"), Kind.DANGER, this::disconnect));
    }
 
@@ -130,7 +131,7 @@ public class StarfallPauseScreen extends Screen {
    @Override
    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
       float e = Render.easeOut(this.open);
-      if ((ModuleManager.INTERFACE.blur.on() || Theme.glass) && e > 0.05F) {
+      if ((ModuleManager.INTERFACE.blur.on() || Theme.liquidGlass) && e > 0.05F) {
          this.applyBlur(context);
       }
       // Subtle uniform dim controlled by user setting, zero harsh dark edge vignette
@@ -156,10 +157,10 @@ public class StarfallPauseScreen extends Screen {
          int hw = (w - gap) / 2;
          return new int[]{px + pad + (j % 2) * (hw + gap), py + 102 + (j / 2) * 25, hw, 20};
       }
-      if (i >= 6 && i <= 8) {
+      if (i >= 6 && i <= 9) {
          int j = i - 6;
-         int tw = (w - gap * 2) / 3;
-         return new int[]{px + pad + j * (tw + gap), py + 158, tw, 20};
+         int qw = (w - gap * 3) / 4;
+         return new int[]{px + pad + j * (qw + gap), py + 158, qw, 20};
       }
       return new int[]{px + pad, py + 194, w, 22};
    }
@@ -179,7 +180,7 @@ public class StarfallPauseScreen extends Screen {
 
       float e = Render.easeOut(this.open);
       float sc = 0.93F + 0.07F * e;
-      boolean liquidGlass = Theme.glass && Theme.smooth;
+      boolean liquidGlass = Theme.liquidGlass;
       int pw = this.panelW();
       int ph = this.panelH();
       int px = this.panelX();

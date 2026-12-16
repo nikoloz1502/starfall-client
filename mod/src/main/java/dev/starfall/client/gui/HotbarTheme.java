@@ -81,9 +81,11 @@ public final class HotbarTheme {
 		if (Theme.smooth) {
 			Smooth.rect(ctx, x - 1, y + 1.5f, w + 2, h + 1.5f, 0x38000000, r + 1f);
 		}
-		if (Theme.glass) {
-			if (Theme.smooth) Smooth.liquidGlass(ctx, x, y, w, h, r, 1f, Theme.accent);
-			else Render.round(ctx, (int) x, (int) y, (int) w, (int) h, 0x40FFFFFF, 2);
+		if (Theme.liquidGlass) {
+			if (!Theme.glass) Smooth.rect(ctx, x, y, w, h, Render.withAlpha(Theme.BACKDROP, 0x70), r);
+			Smooth.liquidGlass(ctx, x, y, w, h, r, 1f, Theme.accent);
+		} else if (Theme.glass) {
+			Render.round(ctx, (int) x, (int) y, (int) w, (int) h, 0x40FFFFFF, 2);
 		} else {
 			int bg = Render.withAlpha(Theme.BACKDROP, 0xDF);
 			if (Theme.smooth) {
@@ -126,7 +128,7 @@ public final class HotbarTheme {
 		float prevSelX = selX < 0 ? target : selX;
 		selX = selX < 0 ? target : TIMER.approach(selX, target, 19f);
 		selVel = Math.abs(selX - prevSelX) * 0.25f;
-		if (Theme.glass && Theme.smooth) {
+		if (Theme.liquidGlass) {
 			Smooth.liquidGlassPill(ctx, selX, y + 1, 20, 20, 6.5f, 1.0f, Theme.accent, selVel);
 			if (Theme.glow) Smooth.glow(ctx, selX, y + 1, 20, 20, Theme.accent, 0.45f, 6.5f);
 		} else {

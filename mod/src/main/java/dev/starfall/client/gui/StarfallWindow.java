@@ -81,7 +81,7 @@ public abstract class StarfallWindow extends Screen {
       if (this.client.world == null) {
          this.renderPanoramaBackground(context, deltaTicks);
       } else {
-         if (ModuleManager.INTERFACE.blur.on() || Theme.glass) {
+         if (ModuleManager.INTERFACE.blur.on() || Theme.liquidGlass) {
             this.applyBlur(context);
          }
 

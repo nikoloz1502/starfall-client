@@ -79,8 +79,10 @@ public final class InventoryTheme {
 		int bx = cx - bw / 2, by = cy - bh;
 		Render.shadow(ctx, bx, by, bw, bh, 5, 0.85f);
 		if (Theme.glow) Render.glow(ctx, bx, by, bw, bh, Theme.accent, 0.75f);
-		if (Theme.glass && Theme.smooth) dev.starfall.client.util.Smooth.liquidGlass(ctx, bx, by, bw, bh, bh / 2f, 1f, Theme.accent);
-		else {
+		if (Theme.liquidGlass) {
+			if (!Theme.glass) dev.starfall.client.util.Smooth.rect(ctx, bx, by, bw, bh, Render.withAlpha(Theme.BACKDROP, 0x78), bh / 2f);
+			dev.starfall.client.util.Smooth.liquidGlass(ctx, bx, by, bw, bh, bh / 2f, 1f, Theme.accent);
+		} else {
 			Render.round(ctx, bx, by, bw, bh, Render.withAlpha(Theme.BACKDROP, 0xEC), 5);
 			Render.roundOutline(ctx, bx, by, bw, bh, Render.withAlpha(Theme.accent, 0xA8), 5);
 		}

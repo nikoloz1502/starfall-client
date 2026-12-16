@@ -119,6 +119,7 @@ function applyLook() {
   root.dataset.themePack = legacyCollection() ? "legacy" : "modern";
   root.dataset.themeArtwork = legacyArtwork ? "legacy" : "modern";
   root.dataset.style = S.Style === "pixel" ? "pixel" : "smooth";
+  root.dataset.liquidGlass = (S.Style !== "pixel" && !legacyCollection() && (theme === "glass" || S.LiquidGlass !== false)) ? "on" : "off";
   root.dataset.nav = S.NavLayout === "top" ? "top" : "side";
   root.dataset.motion = S.ReduceMotion ? "reduce" : "full";
   root.dataset.lightweight = String(!!S.Lightweight);
@@ -208,6 +209,12 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.3.9.0 · лаунчер 1.5.1.0 — Глобальное Жидкое стекло, Конфиги, Новые звуки и Фикс крыльев", [
+    ["Исправлен баг крыльев при взгляде вверх: теперь крылья используют реальную анимацию шага вместо наклона головы и больше никогда не крутятся и не багаются", "Fixed wings bugging when looking up: wings now use real limb-swing animation instead of head pitch"],
+    ["Глобальный режим «Жидкое стекло (Liquid Glass)» на всех современных темах и по всему меню и лаунчеру (можно вкл/выкл в 1 клик)", "Global Apple iOS 26 Liquid Glass mode across all modern themes, full menu & launcher (with a toggle)"],
+    ["Система конфигураций (⧉ Конфиги в меню Right Shift и меню паузы): создавай свои конфиги, переключайся в 1 клик, дублируй и делись через буфер обмена + 3 готовых пресета (PvP, Красивая графика, FPS Буст)", "Configuration Profiles manager (Configs in Right Shift & Pause menu): create, 1-click switch, overwrite, duplicate, clipboard import/export + starter presets"],
+    ["Новые мягкие студийные звуки интерфейса в клиенте и лаунчере: Бархат, Стекло (Капля) и Механика (Lo-Fi)", "New velvety studio UI sound packs for both client and launcher: Velvet, Glass Droplet, and Mechanical Lo-Fi"],
+    ["Улучшены палитры и акценты 11 тем (Тёмная, Полночь, OLED, Графит, Dreamcore, Weirdcore, Новогодняя, Aurora, Sakura, Dune, Glacier) и повышена детализация всех шапок и аур", "Refined palettes & accents for 11 themes and added richer 3D details to all hats and auras"]]],
   ["Starfall 1.3.8.0 · лаунчер 1.5.0.0 — Liquid Glass, 3D Крылья, Плавное меню и Фиксы", [
     ["Новое жидкое стекло как на iPhone (Apple iOS 26 Liquid Glass) в лаунчере и в клиенте с перетекающей стеклянной капсулой при переключении вкладок, кнопок и слотов хотбара", "Authentic Apple iOS 26 Liquid Glass in both launcher and client with fluid gliding glass capsule transitions across tabs, buttons, and hotbar slots"],
     ["Убрано затемнение по краям (виньетка) в лаунчере и в клиенте — обои и интерфейс теперь кристально чистые от края до края", "Removed edge darkening/vignettes across both launcher and client for edge-to-edge clarity"],
@@ -1223,7 +1230,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.0.0";
+const DISTRIBUTION_VERSION = "1.5.1.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
@@ -1709,13 +1716,14 @@ function renderSettings() {
       ${row("Акцент", `<div class="swatches">${ACCENTS.map(c => `<button data-acc="${c}" class="${(S.Accent || "").toUpperCase() === c ? "sel" : ""}" style="background:${c}"></button>`).join("")}<label class="picker ${custom ? "sel" : ""}" title="${esc(T("Свой цвет"))}"><input type="color" id="acc-custom" value="${esc(S.Accent || "#5B8CFF")}"></label></div>`)}
       `}
       ${row("Стиль", seg("Style", [["smooth", "Гладкий"], ["pixel", "Пиксельный"]]), esc(T("Как в клиенте: плавные формы или пиксели")))}
+      ${S.Style === "pixel" || legacy ? "" : row("Жидкое стекло (Liquid Glass)", sw("LiquidGlass"), esc(T("Преломление iOS 26 и перетекающие кнопки на всех темах")))}
       ${row("Расположение кнопок", seg("NavLayout", [["side", "Сбоку"], ["top", "Сверху (как раньше)"]]), esc(T("Боковая панель или верхняя полоса навигации")))}
       ${row("Прозрачность панелей", range("PanelOpacity", 30, 100, 5, v => v + "%"))}
       ${S.Style === "pixel" ? "" : row("Скругление углов", range("Radius", 0, 22, 1, v => v + "px"))}
     </div>
     <div class="sgroup audio-settings"><h3>${esc(T("Звуки интерфейса"))}</h3>
       ${row("Звуки интерфейса", sw("UiSounds"))}
-      ${row("Звуковой набор", sel("UiSoundPack", [["soft", "Дерево"], ["crystal", "Стеклянные колокольчики"], ["retro", "Кассета"], ["custom", "Свой звук"]]))}
+      ${row("Звуковой набор", sel("UiSoundPack", [["soft", "Бархат"], ["crystal", "Стекло (Капля)"], ["retro", "Механика (Lo-Fi)"], ["custom", "Свой звук"]]))}
       ${row("Свой звук интерфейса", `<input type="file" id="custom-sound-file" accept="audio/*,.wav,.mp3,.ogg" hidden><button type="button" class="btn small" id="custom-sound-pick">${esc(T("Выбрать файл…"))}</button>`, '<span id="custom-sound-name" role="status"></span>')}
       ${row("Громкость", range("UiVolume", 0, 100, 5, v => v + "%"))}
       ${row("Звук навигации", sw("UiNavigation"))}

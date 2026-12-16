@@ -45,12 +45,18 @@ public final class Toasts {
             int x = ctx.getScaledWindowWidth() / 2 - w / 2;
             int yy = y - Math.round((1.0F - in) * 10.0F);
             int r = Math.min(Math.max(Theme.radius, 3), 5);
-            Render.shadow(ctx, x, yy, w, 28, r, a * 0.85F);
-            if (Theme.glow) {
-               Render.glow(ctx, x, yy, w, 28, Theme.accent, 0.30F * a);
+            if (Theme.liquidGlass) {
+               if (!Theme.glass) dev.starfall.client.util.Smooth.rect(ctx, x, yy, w, 28, Render.mulAlpha(Theme.BACKDROP, a * 0.72F), 8.0F);
+               dev.starfall.client.util.Smooth.liquidGlass(ctx, x, yy, w, 28, 8.0F, a, Theme.accent);
+               if (Theme.glow) dev.starfall.client.util.Smooth.glow(ctx, x, yy, w, 28, Theme.accent, 0.28F * a, 8.0F);
+            } else {
+               Render.shadow(ctx, x, yy, w, 28, r, a * 0.85F);
+               if (Theme.glow) {
+                  Render.glow(ctx, x, yy, w, 28, Theme.accent, 0.30F * a);
+               }
+               Render.round(ctx, x, yy, w, 28, Render.mulAlpha(Theme.glass ? 0x62FFFFFF : Render.withAlpha(Theme.BACKDROP, 242), a), r);
+               Render.roundOutline(ctx, x, yy, w, 28, Render.mulAlpha(Render.withAlpha(Theme.accent, 130), a), r);
             }
-            Render.round(ctx, x, yy, w, 28, Render.mulAlpha(Theme.glass ? 0x62FFFFFF : Render.withAlpha(Theme.BACKDROP, 242), a), r);
-            Render.roundOutline(ctx, x, yy, w, 28, Render.mulAlpha(Render.withAlpha(Theme.accent, 130), a), r);
             Render.round(ctx, x + 2, yy + 5, 2, 18, Render.mulAlpha(Theme.accent, a), 1);
             ctx.drawText(tr, "✦ " + t.title(), x + 9, yy + 4, Render.mulAlpha(Theme.accent, a), true);
             ctx.drawText(tr, text, x + 9, yy + 15, Render.mulAlpha(Theme.TEXT, a), true);

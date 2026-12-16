@@ -115,18 +115,18 @@ public class StarfallTitleScreen extends Screen {
       int theme = ModuleManager.INTERFACE.selectedTheme();
       boolean legacy = ModuleManager.INTERFACE.legacyThemeLook();
       boolean dream = !legacy && theme == 7;
-      boolean liquidGlass = Theme.glass && Theme.smooth && !legacy;
+      boolean liquidGlass = Theme.liquidGlass && !legacy;
       int radius = theme != 8 && theme != 9 ? Math.max(Theme.radius, 5) : 0;
 
       int face = switch (theme) {
          case 5 -> 0x220A1424;
          case 6 -> 0xEB165A8E;
-         case 7 -> 0xEBF2F6FF;
-         case 8 -> 0xEC1F231E;
+         case 7 -> liquidGlass ? 0x625E72A8 : 0xEBF2F6FF;
+         case 8 -> liquidGlass ? 0x72141916 : 0xEC141916;
          case 9 -> 0xEC1D281C;
-         case 10 -> 0xEC0E2A20;
+         case 10 -> liquidGlass ? 0x6E081C16 : 0xEC081C16;
          case 15 -> 0xF2EDF6FF;
-         default -> Render.withAlpha(Theme.BACKDROP, 224);
+         default -> liquidGlass ? Render.withAlpha(Theme.BACKDROP, 118) : Render.withAlpha(Theme.BACKDROP, 224);
       };
 
       int rim = switch (theme) {
@@ -138,8 +138,8 @@ public class StarfallTitleScreen extends Screen {
          case 15 -> 0xC8245DAC;
          default -> Render.withAlpha(Theme.LINE, 210);
       };
-      int ink = (dream || theme == 15) ? 0xFF1C2D4F : Theme.TEXT;
-      int subInk = (dream || theme == 15) ? 0xFF4A628A : Theme.SUBTEXT;
+      int ink = ((dream && !liquidGlass) || theme == 15) ? 0xFF1C2D4F : Theme.TEXT;
+      int subInk = ((dream && !liquidGlass) || theme == 15) ? 0xFF4A628A : Theme.SUBTEXT;
       int star = switch (theme) {
          case 6 -> 0xFF83E0FF;
          case 7 -> 0xFF6E94E8;

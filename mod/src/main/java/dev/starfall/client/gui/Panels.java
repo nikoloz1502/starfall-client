@@ -22,10 +22,11 @@ public final class Panels {
    }
 
    public static void window(DrawContext ctx, int x, int y, int w, int h, float alpha) {
-      if (Theme.glass && Theme.smooth) {
-         // Authentic crystal-clear Apple Liquid Glass window without muddy solid backdrop
+      if (Theme.liquidGlass) {
+         // Authentic Apple iOS 26 Liquid Glass tinted with the active theme's palette
          float r = Math.max(8.0F, Theme.radius * 1.85F);
-         Smooth.rect(ctx, x, y, w, h, Render.mulAlpha(0x260A1424, alpha), r);
+         int tintFill = Theme.glass ? 0x240A1424 : Theme.BACKDROP;
+         Smooth.rect(ctx, x, y, w, h, Render.mulAlpha(tintFill, alpha), r);
          Smooth.liquidGlass(ctx, x, y, w, h, r, alpha, Theme.accent);
          if (Theme.glow) {
             Smooth.glow(ctx, x, y, w, h, Theme.accent, 0.28F * alpha, r);
@@ -65,15 +66,19 @@ public final class Panels {
    /** Smoothly interpolated button surface (hoverT in 0..1) for fluid Liquid Glass & Cosmic hover transitions. */
    public static void buttonSmooth(DrawContext ctx, int x, int y, int w, int h, float hoverT, boolean active, float alpha) {
       float ht = active ? Math.max(0.0F, Math.min(1.0F, hoverT)) : 0.0F;
-      if (Theme.glass && Theme.smooth) {
+      if (Theme.liquidGlass) {
          float r = Math.min(h / 2.0F, Math.max(6.0F, Theme.radius * 1.7F + 1.0F));
+         if (!Theme.glass) {
+            int baseTint = Render.lerpColor(Theme.CARD, Theme.CARD_HOVER, ht);
+            Smooth.rect(ctx, x, y, w, h, Render.mulAlpha(baseTint, alpha * 0.72F), r);
+         }
          if (ht > 0.01F) {
             Smooth.rect(ctx, x, y, w, h, Render.mulAlpha(Render.withAlpha(Theme.accent, Math.round(52 * ht)), alpha), r);
             if (Theme.glow) {
                Smooth.glow(ctx, x, y, w, h, Theme.accent, 0.34F * ht * alpha, r);
             }
          }
-         Smooth.liquidGlass(ctx, x, y, w, h, r, alpha * (active ? (0.88F + ht * 0.28F) : 0.42F), Theme.accent);
+         Smooth.liquidGlass(ctx, x, y, w, h, r, alpha * (active ? (0.86F + ht * 0.28F) : 0.42F), Theme.accent);
          if (ht > 0.02F) {
             Smooth.outline(ctx, x, y, w, h, Render.mulAlpha(Render.withAlpha(Theme.accent, Math.round(210 * ht)), alpha), r, 1);
          }
@@ -109,8 +114,8 @@ public final class Panels {
    }
 
    public static void slot(DrawContext ctx, int x, int y, int size) {
-      if (Theme.glass && Theme.smooth) {
-         Smooth.rect(ctx, x, y, size, size, 0x2008101E, 4.0F);
+      if (Theme.liquidGlass) {
+         Smooth.rect(ctx, x, y, size, size, Theme.glass ? 0x2008101E : Render.withAlpha(Theme.BACKDROP, 0x45), 4.0F);
          Smooth.outline(ctx, x, y, size, size, 0x56FFFFFF, 4.0F, 1);
          Smooth.hairline(ctx, x + 3, x + size - 3, y + 1.0F / Smooth.scale(), 0x88FFFFFF);
       } else {

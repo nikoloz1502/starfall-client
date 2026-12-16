@@ -1,11 +1,11 @@
 "use strict";
 // UI-only preferences live in WebView storage: the 1.3.8 native host does not know these fields.
-const UI_DEFAULTS = Object.freeze({UiSounds: true, UiVolume: 30, UiSoundPack: "soft", UiNavigation: true, UiNotifications: true, ThemeAccent: true, ThemeWallpaperV2: false, ThemePack: "modern", LegacyTheme: "dark", LegacyWallpaper: "space", IsraelMode: false, Lightweight: false, VideoWallpaper: false, NavLayout: "side"});
+const UI_DEFAULTS = Object.freeze({UiSounds: true, UiVolume: 30, UiSoundPack: "soft", UiNavigation: true, UiNotifications: true, ThemeAccent: true, ThemeWallpaperV2: false, ThemePack: "modern", LegacyTheme: "dark", LegacyWallpaper: "space", IsraelMode: false, Lightweight: false, VideoWallpaper: false, NavLayout: "side", LiquidGlass: true});
 function readUiPreferences() {
   try {
     const raw = JSON.parse(localStorage.getItem("starfall.studio.audio.v1") || "{}");
     const p = {...UI_DEFAULTS};
-    for (const k of ["UiSounds", "UiNavigation", "UiNotifications", "ThemeAccent", "ThemeWallpaperV2", "IsraelMode", "Lightweight", "VideoWallpaper"]) if (typeof raw[k] === "boolean") p[k] = raw[k];
+    for (const k of ["UiSounds", "UiNavigation", "UiNotifications", "ThemeAccent", "ThemeWallpaperV2", "IsraelMode", "Lightweight", "VideoWallpaper", "LiquidGlass"]) if (typeof raw[k] === "boolean") p[k] = raw[k];
     if (Number.isFinite(raw.UiVolume)) p.UiVolume = Math.max(0, Math.min(100, raw.UiVolume));
     if (["soft", "crystal", "retro", "custom"].includes(raw.UiSoundPack)) p.UiSoundPack = raw.UiSoundPack;
     if (raw.ThemePack === "legacy") p.ThemePack = "legacy";

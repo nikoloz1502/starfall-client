@@ -6,7 +6,21 @@ import dev.starfall.client.module.client.InterfaceModule;
 public final class Theme {
    public static final int[] ACCENTS = new int[]{-10777345, -6587393, -2073601, -42130, -26035, -11685, -10755203, -11546171};
    private static final int[] THEME_ACCENTS = new int[]{
-      -7951873, -7883265, -4667905, -4799525, -3825409, -6562561, -14702862, -8410881, -2725274, -8145056, -2927522, -9050940, -677938, -1524354, -6891024
+      0xFF6EA8FF, // 0 Dark (sapphire ice)
+      0xFF5CC8FF, // 1 Midnight (electric sky)
+      0xFF7C9CFF, // 2 OLED (neon sapphire)
+      0xFFB8C8E0, // 3 Graphite (platinum mist)
+      -3825409,   // 4 Amethyst (untouched)
+      -6562561,   // 5 Glass (untouched)
+      -14702862,  // 6 Frutiger Aero (untouched)
+      0xFF86A8FF, // 7 Dreamcore (pastel periwinkle)
+      0xFFF27D76, // 8 Weirdcore (vintage coral)
+      -8145056,   // 9 Minecraft Weirdcore (untouched)
+      0xFFFFD97A, // 10 New Year (champagne gold)
+      0xFF4CF2BE, // 11 Aurora (polar mint)
+      0xFFFF8FC2, // 12 Sakura (rose quartz)
+      0xFFFFB85C, // 13 Dune (amber gold)
+      0xFF7CE0FF  // 14 Glacier (arctic crystal)
    };
    public static int accent = ACCENTS[0];
    public static int ON_ACCENT = -16777216;
@@ -23,6 +37,7 @@ public final class Theme {
    public static int radius = 4;
    public static boolean glow = true;
    public static boolean glass;
+   public static boolean liquidGlass;
    public static boolean smooth = true;
    private static int lastTheme = -1;
    private static boolean lastLegacyCollection;
@@ -43,41 +58,41 @@ public final class Theme {
       int backdrop;
       int sidebar;
       switch (picked) {
-         case 1:
-            backdrop = 922660;
-            sidebar = 659228;
-            CARD = -15327176;
-            CARD_HOVER = -14800312;
-            CARD_ON = -15063228;
-            LINE = -14142122;
-            TEXT = -1643270;
-            SUBTEXT = -7496774;
-            MUTED = -10852472;
-            SWITCH_OFF = -13879208;
+         case 1: // Midnight (deep velvety cobalt)
+            backdrop = 0x050C1F;
+            sidebar = 0x040917;
+            CARD = 0xFF0E1D3D;
+            CARD_HOVER = 0xFF162A54;
+            CARD_ON = 0xFF12254A;
+            LINE = 0xFF233E73;
+            TEXT = 0xFFF0F6FF;
+            SUBTEXT = 0xFF9AB6E0;
+            MUTED = 0xFF607BA8;
+            SWITCH_OFF = 0xFF1E325C;
             break;
-         case 2:
-            backdrop = 0;
-            sidebar = 0;
-            CARD = -15856112;
-            CARD_HOVER = -15198180;
-            CARD_ON = -15592936;
-            LINE = -14540250;
-            TEXT = -855310;
-            SUBTEXT = -7434602;
-            MUTED = -10987425;
-            SWITCH_OFF = -14013904;
+         case 2: // OLED (pure ink black + crisp contours)
+            backdrop = 0x000000;
+            sidebar = 0x000000;
+            CARD = 0xFF0C0E14;
+            CARD_HOVER = 0xFF171A26;
+            CARD_ON = 0xFF111524;
+            LINE = 0xFF24293B;
+            TEXT = 0xFFFAFAFF;
+            SUBTEXT = 0xFF9EA4B8;
+            MUTED = 0xFF62687C;
+            SWITCH_OFF = 0xFF202430;
             break;
-         case 3:
-            backdrop = 1842207;
-            sidebar = 1447448;
-            CARD = -14277078;
-            CARD_HOVER = -13619147;
-            CARD_ON = -13948111;
-            LINE = -13092802;
-            TEXT = -1184275;
-            SUBTEXT = -6645086;
-            MUTED = -9803150;
-            SWITCH_OFF = -12698043;
+         case 3: // Graphite (matte titanium carbon)
+            backdrop = 0x12141A;
+            sidebar = 0x0E1015;
+            CARD = 0xFF1D212A;
+            CARD_HOVER = 0xFF292E3A;
+            CARD_ON = 0xFF232834;
+            LINE = 0xFF394050;
+            TEXT = 0xFFF4F6FA;
+            SUBTEXT = 0xFFB0B8C8;
+            MUTED = 0xFF7A8394;
+            SWITCH_OFF = 0xFF323846;
             break;
          case 4:
             backdrop = 1380130;
@@ -115,29 +130,29 @@ public final class Theme {
             MUTED = -4662032;
             SWITCH_OFF = -10835746;
             break;
-         case 7:
-            backdrop = 6980292;
-            sidebar = 6124726;
-            CARD = -8547376;
-            CARD_HOVER = -7429158;
-            CARD_ON = -7692576;
-            LINE = -5653782;
-            TEXT = -1;
-            SUBTEXT = -1380097;
-            MUTED = -3549966;
-            SWITCH_OFF = -7100966;
+         case 7: // Dreamcore (airier harmonious lavender-sky pastel)
+            backdrop = 0x5E72A8;
+            sidebar = 0x51659B;
+            CARD = 0xFF7488BF;
+            CARD_HOVER = 0xFF889CD4;
+            CARD_ON = 0xFF7F95CE;
+            LINE = 0xFFB8CAFA;
+            TEXT = 0xFFFFFFFF;
+            SUBTEXT = 0xFFEBF2FF;
+            MUTED = 0xFFC5D4F8;
+            SWITCH_OFF = 0xFF8FA2D6;
             break;
-         case 8:
-            backdrop = 1974820;
-            sidebar = 1579805;
-            CARD = -13881036;
-            CARD_HOVER = -13222848;
-            CARD_ON = -13420486;
-            LINE = -12498868;
-            TEXT = -855318;
-            SUBTEXT = -4932944;
-            MUTED = -8617350;
-            SWITCH_OFF = -12235696;
+         case 8: // Weirdcore (rich vintage charcoal-olive + warm cream)
+            backdrop = 0x141916;
+            sidebar = 0x101412;
+            CARD = 0xFF212823;
+            CARD_HOVER = 0xFF2E3730;
+            CARD_ON = 0xFF2A322A;
+            LINE = 0xFF475248;
+            TEXT = 0xFFF7F4EA;
+            SUBTEXT = 0xFFC2C6B8;
+            MUTED = 0xFF888E80;
+            SWITCH_OFF = 0xFF3E463F;
             break;
          case 9:
             backdrop = 1975830;
@@ -151,65 +166,65 @@ public final class Theme {
             MUTED = -8746396;
             SWITCH_OFF = -11904454;
             break;
-         case 10:
-            backdrop = 992282;
-            sidebar = 662034;
-            CARD = -14993880;
-            CARD_HOVER = -14399948;
-            CARD_ON = -12837854;
-            LINE = -13676996;
-            TEXT = -2070;
-            SUBTEXT = -1651570;
-            MUTED = -7364472;
-            SWITCH_OFF = -13546436;
+         case 10: // New Year (deep spruce evening + champagne gold)
+            backdrop = 0x081C16;
+            sidebar = 0x061611;
+            CARD = 0xFF123026;
+            CARD_HOVER = 0xFF1A4235;
+            CARD_ON = 0xFF282820;
+            LINE = 0xFF335948;
+            TEXT = 0xFFFFF8EC;
+            SUBTEXT = 0xFFE2CEA4;
+            MUTED = 0xFF8FA897;
+            SWITCH_OFF = 0xFF23473A;
             break;
-         case 11:
-            backdrop = 795944;
-            sidebar = 596768;
-            CARD = -15321027;
-            CARD_HOVER = -14660528;
-            CARD_ON = -14660528;
-            LINE = -12817558;
-            TEXT = -1507336;
-            SUBTEXT = -5252657;
-            MUTED = -5252657;
-            SWITCH_OFF = -12817558;
+         case 11: // Aurora (arctic fjord + luminous polar mint)
+            backdrop = 0x05161C;
+            sidebar = 0x041116;
+            CARD = 0xFF0E2E37;
+            CARD_HOVER = 0xFF153F4B;
+            CARD_ON = 0xFF123A43;
+            LINE = 0xFF245F6C;
+            TEXT = 0xFFE9FFF8;
+            SUBTEXT = 0xFF9EDBD0;
+            MUTED = 0xFF629E96;
+            SWITCH_OFF = 0xFF1C4A54;
             break;
-         case 12:
-            backdrop = 2693928;
-            sidebar = 1971231;
-            CARD = -12900039;
-            CARD_HOVER = -11782840;
-            CARD_ON = -11782840;
-            LINE = -9416598;
-            TEXT = -3334;
-            SUBTEXT = -1916970;
-            MUTED = -1916970;
-            SWITCH_OFF = -9416598;
+         case 12: // Sakura (velvet plum dusk + rose quartz)
+            backdrop = 0x1A0F1C;
+            sidebar = 0x140B16;
+            CARD = 0xFF2F1B32;
+            CARD_HOVER = 0xFF422647;
+            CARD_ON = 0xFF3B2140;
+            LINE = 0xFF683E6B;
+            TEXT = 0xFFFFF2FA;
+            SUBTEXT = 0xFFE6BED8;
+            MUTED = 0xFFA87E9B;
+            SWITCH_OFF = 0xFF4E2E52;
             break;
-         case 13:
-            backdrop = 2630171;
-            sidebar = 1841171;
-            CARD = -13029340;
-            CARD_HOVER = -11846097;
-            CARD_ON = -11846097;
-            LINE = -9544893;
-            TEXT = -2587;
-            SUBTEXT = -2242390;
-            MUTED = -2242390;
-            SWITCH_OFF = -9544893;
+         case 13: // Dune (cinematic desert espresso + radiant amber)
+            backdrop = 0x18110B;
+            sidebar = 0x120D08;
+            CARD = 0xFF2D2116;
+            CARD_HOVER = 0xFF3E2E1F;
+            CARD_ON = 0xFF38291B;
+            LINE = 0xFF664C34;
+            TEXT = 0xFFFFF5E8;
+            SUBTEXT = 0xFFE0C6A4;
+            MUTED = 0xFF9F8466;
+            SWITCH_OFF = 0xFF4A3725;
             break;
-         case 14:
-            backdrop = 1253678;
-            sidebar = 858146;
-            CARD = -14732476;
-            CARD_HOVER = -13941414;
-            CARD_ON = -13941414;
-            LINE = -11966338;
-            TEXT = -984321;
-            SUBTEXT = -4335642;
-            MUTED = -4335642;
-            SWITCH_OFF = -11966338;
+         case 14: // Glacier (arctic deep ice + crystal aqua)
+            backdrop = 0x081522;
+            sidebar = 0x06101B;
+            CARD = 0xFF12273A;
+            CARD_HOVER = 0xFF1B3852;
+            CARD_ON = 0xFF17314A;
+            LINE = 0xFF2E597C;
+            TEXT = 0xFFF0FAFF;
+            SUBTEXT = 0xFFB0D6EC;
+            MUTED = 0xFF6D98B4;
+            SWITCH_OFF = 0xFF22425E;
             break;
          case 15:
             backdrop = 1456996;
@@ -223,17 +238,17 @@ public final class Theme {
             MUTED = -5190423;
             SWITCH_OFF = -11832933;
             break;
-         default:
-            backdrop = 0x0B0F1A;
-            sidebar = 0x080B14;
-            CARD = 0xFF141B2B;
-            CARD_HOVER = 0xFF1E2840;
-            CARD_ON = 0xFF18243C;
-            LINE = 0xFF28344E;
-            TEXT = 0xFFF2F5FC;
-            SUBTEXT = 0xFF9AA6C2;
-            MUTED = 0xFF66728E;
-            SWITCH_OFF = 0xFF2B354C;
+         default: // 0 Dark (rich sapphire obsidian)
+            backdrop = 0x070B14;
+            sidebar = 0x050810;
+            CARD = 0xFF11192B;
+            CARD_HOVER = 0xFF1A2540;
+            CARD_ON = 0xFF152038;
+            LINE = 0xFF283654;
+            TEXT = 0xFFF4F7FF;
+            SUBTEXT = 0xFF9BA8C8;
+            MUTED = 0xFF647190;
+            SWITCH_OFF = 0xFF28334C;
       }
 
       glass = picked == 5;
@@ -285,9 +300,18 @@ public final class Theme {
       }
 
       smooth = ui.smoothShapes.on();
+      liquidGlass = (glass || ui.liquidGlass.on()) && smooth && !legacyCollection;
       if (glass) {
          BACKDROP = backdrop | Math.round(opacity * 0.14F) << 24;
          SIDEBAR = sidebar | Math.round(opacity * 0.10F) << 24;
+      } else if (liquidGlass) {
+         // Translucent tinted glass in the chosen theme's colors so the blurred world shines cleanly through
+         BACKDROP = backdrop | Math.round(opacity * 0.44F) << 24;
+         SIDEBAR = sidebar | Math.round(opacity * 0.34F) << 24;
+         CARD = (CARD & 0x00FFFFFF) | 0x58000000;
+         CARD_HOVER = (CARD_HOVER & 0x00FFFFFF) | 0x7A000000;
+         CARD_ON = (CARD_ON & 0x00FFFFFF) | 0x6C000000;
+         LINE = (LINE & 0x00FFFFFF) | 0x90000000;
       } else {
          BACKDROP = backdrop | opacity << 24;
          SIDEBAR = sidebar | Math.min(255, opacity + 10) << 24;
