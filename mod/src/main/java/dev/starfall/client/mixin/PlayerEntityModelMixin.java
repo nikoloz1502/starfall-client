@@ -2,20 +2,28 @@ package dev.starfall.client.mixin;
 
 import dev.starfall.client.emotes.Emotes;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Applies live procedural Starfall Emotes to both local and remote Starfall players. */
+/**
+ * Applies true hierarchical pelvis-pivot 3D skeletal kinematics for Starfall Emotes.
+ * Every limb's pivot is transformed around the pelvis (0, 12, 0) using the body rotation quaternion,
+ * so arms, legs, head & torso stay 100% locked together during flips, spins, leans & dances!
+ */
 @Mixin(PlayerEntityModel.class)
 public abstract class PlayerEntityModelMixin extends BipedEntityModel<PlayerEntityRenderState> {
-	protected PlayerEntityModelMixin(net.minecraft.client.model.ModelPart root) {
+	protected PlayerEntityModelMixin(ModelPart root) {
 		super(root);
 	}
 
@@ -29,38 +37,41 @@ public abstract class PlayerEntityModelMixin extends BipedEntityModel<PlayerEnti
 		Emotes.Pose p = Emotes.poseFor(player.getUuid(), state.age / 20f);
 		if (p == null) return;
 
-		// Vertical body bounce (ModelPart originY is in model pixels, +Y is down, 16px = 1 block)
-		float dyPx = -p.bodyY * 16f;
-		this.head.originY += dyPx;
-		this.body.originY += dyPx;
-		this.rightArm.originY += dyPx;
-		this.leftArm.originY += dyPx;
-		this.rightLeg.originY += dyPx;
-		this.leftLeg.originY += dyPx;
+		// Pelvis center in Minecraft model-pixel space (+Y is down, 16px = 1 block)
+		float pelvisX = p.bodyX * 16f;
+		float pelvisY = 12.0f - p.bodyY * 16f;
+		float pelvisZ = p.bodyZ * 16f;
 
-		// Whole-body tilt / rotation (backflip, breakdance spin, swagger lean)
-		this.body.pitch = p.bodyPitch;
-		this.body.yaw = p.bodyYaw;
-		this.body.roll = p.bodyRoll;
+		// Root body quaternion (ZYX Euler matching Minecraft ModelPart.applyTransform)
+		Quaternionf rootQ = new Quaternionf().rotationZYX(p.bodyRoll, p.bodyYaw, p.bodyPitch);
 
-		this.head.pitch = p.headX + p.bodyPitch * 0.7f;
-		this.head.yaw = p.headY + p.bodyYaw;
-		this.head.roll = p.headZ + p.bodyRoll;
+		// Transform each part's origin relative to pelvis (0, 12, 0) and compose its local quaternion!
+		applyPart(this.body,     0.0f, -12.0f, 0.0f, pelvisX, pelvisY, pelvisZ, rootQ, 0f, 0f, 0f);
+		applyPart(this.head,     0.0f, -12.0f, 0.0f, pelvisX, pelvisY, pelvisZ, rootQ, p.headX, p.headY, p.headZ);
+		applyPart(this.rightArm, -5.0f, -10.0f, 0.0f, pelvisX, pelvisY, pelvisZ, rootQ, p.rArmX, p.rArmY, p.rArmZ);
+		applyPart(this.leftArm,   5.0f, -10.0f, 0.0f, pelvisX, pelvisY, pelvisZ, rootQ, p.lArmX, p.lArmY, p.lArmZ);
+		applyPart(this.rightLeg, -1.9f,   0.0f, 0.0f, pelvisX, pelvisY, pelvisZ, rootQ, p.rLegX, p.rLegY, p.rLegZ);
+		applyPart(this.leftLeg,   1.9f,   0.0f, 0.0f, pelvisX, pelvisY, pelvisZ, rootQ, p.lLegX, p.lLegY, p.lLegZ);
+	}
 
-		this.rightArm.pitch = p.rArmX + p.bodyPitch * 0.5f;
-		this.rightArm.yaw = p.rArmY + p.bodyYaw;
-		this.rightArm.roll = p.rArmZ + p.bodyRoll;
+	@Unique
+	private static void applyPart(
+		ModelPart part,
+		float relX, float relY, float relZ,
+		float pelvisX, float pelvisY, float pelvisZ,
+		Quaternionf rootQ,
+		float localPitch, float localYaw, float localRoll
+	) {
+		Vector3f off = new Vector3f(relX, relY, relZ);
+		rootQ.transform(off);
+		part.originX = pelvisX + off.x;
+		part.originY = pelvisY + off.y;
+		part.originZ = pelvisZ + off.z;
 
-		this.leftArm.pitch = p.lArmX + p.bodyPitch * 0.5f;
-		this.leftArm.yaw = p.lArmY + p.bodyYaw;
-		this.leftArm.roll = p.lArmZ + p.bodyRoll;
-
-		this.rightLeg.pitch = p.rLegX + p.bodyPitch * 0.65f;
-		this.rightLeg.yaw = p.rLegY + p.bodyYaw;
-		this.rightLeg.roll = p.rLegZ + p.bodyRoll;
-
-		this.leftLeg.pitch = p.lLegX + p.bodyPitch * 0.65f;
-		this.leftLeg.yaw = p.lLegY + p.bodyYaw;
-		this.leftLeg.roll = p.lLegZ + p.bodyRoll;
+		Quaternionf combined = new Quaternionf(rootQ).mul(new Quaternionf().rotationZYX(localRoll, localYaw, localPitch));
+		Vector3f euler = combined.getEulerAnglesZYX(new Vector3f());
+		part.pitch = euler.x;
+		part.yaw = euler.y;
+		part.roll = euler.z;
 	}
 }

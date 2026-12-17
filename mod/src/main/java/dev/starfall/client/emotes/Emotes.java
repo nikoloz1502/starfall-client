@@ -13,32 +13,90 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Starfall Emotes engine:
- *  - 8 expressive procedural 3D body animations (Griddy, На шарнирах, Jumpstyle, Breakdance, Backflip, Dab, Wave, Levitate)
- *  - Synced in real time to ALL Starfall Client players on the same multiplayer server via {@link Presence}
+ * Starfall Skeletal Keyframe Emotes Engine v2:
+ *  - True hierarchical pelvis-pivot kinematics (applied in PlayerEntityModelMixin so limbs NEVER detach!)
+ *  - Smooth cubic-eased multi-keyframe choreographies (original copyright-free motion tracks)
+ *  - Live 3D studio preview support (previewEmoteId) without broadcasting until clicked
+ *  - Real-time multiplayer sync to ALL Starfall Client users via Presence
  */
 public final class Emotes {
-	public record Def(String id, String name, String desc, String icon, float durationSec, boolean loop, boolean allowWalk) {
+	public record Def(String id, String name, String desc, int color, float durationSec, boolean loop, boolean allowWalk) {
 	}
 
 	public static final class Pose {
 		public float headX, headY, headZ;
-		public float bodyPitch, bodyYaw, bodyRoll, bodyY;
+		public float bodyPitch, bodyYaw, bodyRoll;
+		public float bodyX, bodyY, bodyZ;
 		public float rArmX, rArmY, rArmZ;
 		public float lArmX, lArmY, lArmZ;
 		public float rLegX, rLegY, rLegZ;
 		public float lLegX, lLegY, lLegZ;
 	}
 
+	/** Compact keyframe row: [t, bodyY, bodyPitch, bodyYaw, bodyRoll, headX, headY, headZ, rArmX, rArmY, rArmZ, lArmX, lArmY, lArmZ, rLegX, rLegZ, lLegX, lLegZ] */
+	private static final float[][] KF_GRIDDY = {
+		// Beat 0: crouch forward, right heel out, arms swing back
+		{0.00f, -0.09f, 0.24f,  0.14f,  0.08f, -0.14f, -0.12f,  0.10f,  0.95f, -0.18f,  0.28f,  0.65f,  0.15f, -0.22f, -0.68f,  0.12f,  0.58f, -0.06f},
+		// Beat 1: bounce up, switch step, arms pump back-out
+		{0.25f,  0.05f, 0.16f, -0.14f, -0.08f, -0.04f,  0.12f, -0.10f,  0.65f, -0.15f,  0.22f,  0.95f,  0.18f, -0.28f,  0.58f,  0.06f, -0.68f, -0.12f},
+		// Beat 2: dip down, right step forward, bring hands up to "bino glasses" pose!
+		{0.50f, -0.10f, 0.28f,  0.18f,  0.12f, -0.18f, -0.15f,  0.14f, -1.85f,  0.52f,  0.62f, -1.85f, -0.52f, -0.62f, -0.75f,  0.14f,  0.62f, -0.08f},
+		// Beat 3: bounce up holding "bino" with swagger shoulder bob
+		{0.75f,  0.06f, 0.18f, -0.18f, -0.12f, -0.06f,  0.15f, -0.14f, -1.96f,  0.58f,  0.74f, -1.96f, -0.58f, -0.74f,  0.62f,  0.08f, -0.75f, -0.14f},
+		// Wrap smoothly back to beat 0
+		{1.00f, -0.09f, 0.24f,  0.14f,  0.08f, -0.14f, -0.12f,  0.10f,  0.95f, -0.18f,  0.28f,  0.65f,  0.15f, -0.22f, -0.68f,  0.12f,  0.58f, -0.06f}
+	};
+
+	private static final float[][] KF_HINGES = {
+		// Robotic pop-and-lock marionette wave across joints
+		{0.00f, -0.04f,  0.06f,  0.28f,  0.26f,  0.18f, -0.32f,  0.42f, -1.55f,  0.30f,  1.15f,  0.55f, -0.25f, -0.45f, -0.42f,  0.26f,  0.32f, -0.14f},
+		{0.20f,  0.04f, -0.14f,  0.12f, -0.24f, -0.22f,  0.36f, -0.44f,  0.65f, -0.25f,  0.40f, -1.65f, -0.35f, -1.20f,  0.38f,  0.16f, -0.52f, -0.28f},
+		{0.42f, -0.11f,  0.22f, -0.32f,  0.30f,  0.32f,  0.42f,  0.38f, -0.85f,  0.75f,  1.45f, -0.85f, -0.75f, -1.45f, -0.55f,  0.36f, -0.55f, -0.36f},
+		{0.62f,  0.05f, -0.10f, -0.18f, -0.30f, -0.28f, -0.38f, -0.42f, -2.15f, -0.20f,  0.55f,  0.85f,  0.30f, -0.95f,  0.52f,  0.12f, -0.62f, -0.22f},
+		{0.82f, -0.08f,  0.16f,  0.24f,  0.18f,  0.24f,  0.20f,  0.35f,  0.75f,  0.35f,  0.95f, -2.05f,  0.20f, -0.60f, -0.48f,  0.24f,  0.48f, -0.24f},
+		{1.00f, -0.04f,  0.06f,  0.28f,  0.26f,  0.18f, -0.32f,  0.42f, -1.55f,  0.30f,  1.15f,  0.55f, -0.25f, -0.45f, -0.42f,  0.26f,  0.32f, -0.14f}
+	};
+
+	private static final float[][] KF_JUMPSTYLE = {
+		// Authentic 4-beat Jumpstyle footwork (front kick -> back tap -> switch -> high double hop)
+		{0.00f,  0.00f,  0.10f,  0.16f,  0.08f, -0.05f, -0.12f,  0.06f, -0.75f,  0.15f,  0.38f, -1.15f, -0.15f, -0.46f, -0.98f,  0.12f,  0.25f, -0.08f},
+		{0.125f, 0.24f,  0.02f,  0.22f, -0.06f,  0.06f, -0.16f, -0.04f, -1.25f,  0.22f,  0.55f, -0.55f, -0.10f, -0.35f,  0.88f,  0.14f, -0.35f, -0.12f},
+		{0.25f,  0.00f,  0.12f, -0.16f, -0.08f, -0.05f,  0.12f, -0.06f, -1.15f,  0.15f,  0.46f, -0.75f, -0.15f, -0.38f,  0.25f,  0.08f, -0.98f, -0.12f},
+		{0.375f, 0.26f,  0.02f, -0.22f,  0.06f,  0.06f,  0.16f,  0.04f, -0.55f,  0.10f,  0.35f, -1.25f, -0.22f, -0.55f, -0.35f,  0.12f,  0.88f, -0.14f},
+		{0.50f,  0.02f,  0.14f,  0.30f,  0.12f, -0.08f, -0.22f,  0.08f, -1.45f,  0.30f,  0.65f,  0.45f, -0.15f, -0.40f, -1.18f,  0.22f,  0.72f, -0.10f},
+		{0.625f, 0.30f, -0.04f,  0.00f,  0.00f,  0.10f,  0.00f,  0.00f, -0.40f,  0.00f,  0.75f, -0.40f,  0.00f, -0.75f, -0.65f,  0.28f, -0.65f, -0.28f},
+		{0.75f,  0.02f,  0.14f, -0.30f, -0.12f, -0.08f,  0.22f, -0.08f,  0.45f,  0.15f,  0.40f, -1.45f, -0.30f, -0.65f,  0.72f,  0.10f, -1.18f, -0.22f},
+		{0.875f, 0.24f,  0.04f, -0.12f,  0.04f,  0.04f,  0.08f,  0.00f, -1.05f,  0.10f,  0.48f, -1.05f, -0.10f, -0.48f,  0.65f,  0.15f, -0.45f, -0.15f},
+		{1.00f,  0.00f,  0.10f,  0.16f,  0.08f, -0.05f, -0.12f,  0.06f, -0.75f,  0.15f,  0.38f, -1.15f, -0.15f, -0.46f, -0.98f,  0.12f,  0.25f, -0.08f}
+	};
+
+	private static final float[][] KF_VICTORY = {
+		{0.00f,  0.00f, -0.06f,  0.00f,  0.00f, -0.14f,  0.00f,  0.00f, -2.55f,  0.12f,  0.38f, -2.55f, -0.12f, -0.38f, -0.12f,  0.12f, -0.12f, -0.12f},
+		{0.25f,  0.26f, -0.12f,  0.24f,  0.10f, -0.22f, -0.15f,  0.12f, -2.95f,  0.20f,  0.55f, -2.25f, -0.18f, -0.30f, -0.58f,  0.20f,  0.35f, -0.14f},
+		{0.50f, -0.06f,  0.12f,  0.00f,  0.00f,  0.06f,  0.00f,  0.00f, -1.45f,  0.32f,  0.65f, -1.45f, -0.32f, -0.65f, -0.22f,  0.16f, -0.22f, -0.16f},
+		{0.75f,  0.26f, -0.12f, -0.24f, -0.10f, -0.22f,  0.15f, -0.12f, -2.25f,  0.18f,  0.30f, -2.95f, -0.20f, -0.55f,  0.35f,  0.14f, -0.58f, -0.20f},
+		{1.00f,  0.00f, -0.06f,  0.00f,  0.00f, -0.14f,  0.00f,  0.00f, -2.55f,  0.12f,  0.38f, -2.55f, -0.12f, -0.38f, -0.12f,  0.12f, -0.12f, -0.12f}
+	};
+
+	private static final float[][] KF_CLAP = {
+		{0.00f,  0.00f,  0.06f,  0.04f,  0.03f,  0.06f,  0.00f,  0.04f, -1.18f,  0.58f, -0.12f, -1.18f, -0.58f,  0.12f,  0.00f,  0.06f,  0.00f, -0.06f},
+		{0.25f,  0.03f,  0.02f, -0.04f, -0.03f, -0.06f,  0.00f, -0.04f, -1.28f,  0.15f,  0.38f, -1.28f, -0.15f, -0.38f,  0.00f,  0.06f,  0.00f, -0.06f},
+		{0.50f,  0.00f,  0.06f,  0.04f,  0.03f,  0.08f,  0.00f,  0.04f, -1.18f,  0.58f, -0.12f, -1.18f, -0.58f,  0.12f,  0.00f,  0.06f,  0.00f, -0.06f},
+		{0.75f,  0.03f,  0.02f, -0.04f, -0.03f, -0.05f,  0.00f, -0.04f, -1.28f,  0.15f,  0.38f, -1.28f, -0.15f, -0.38f,  0.00f,  0.06f,  0.00f, -0.06f},
+		{1.00f,  0.00f,  0.06f,  0.04f,  0.03f,  0.06f,  0.00f,  0.04f, -1.18f,  0.58f, -0.12f, -1.18f, -0.58f,  0.12f,  0.00f,  0.06f,  0.00f, -0.06f}
+	};
+
 	public static final List<Def> ALL = List.of(
-		new Def("griddy", "Griddy", "Культовый танец с шагами и очками руками", "✦", 0f, true, true),
-		new Def("hinges", "На шарнирах", "Болтающиеся шарнирные руки, ноги и голова", "◈", 0f, true, false),
-		new Def("jumpstyle", "Jumpstyle", "Энергичные прыжки и быстрые махи ногами", "⚡", 0f, true, false),
-		new Def("breakdance", "Брейкданс", "Вращение на спине и мельница ногами", "◎", 0f, true, false),
-		new Def("backflip", "Сальто назад", "Прыжок и чёткое сальто на 360°", "↻", 1.15f, false, false),
-		new Def("dab", "Даб", "Резкий классический даб в такт", "↗", 2.4f, false, true),
-		new Def("wave", "Приветствие", "Дружелюбный взмах рукой и наклон головы", "✋", 2.6f, false, true),
-		new Def("levitate", "Левитация", "Парение в невесомости с космическим покачиванием", "✧", 0f, true, false)
+		new Def("griddy", "Griddy", "Фирменный танец с переступами и жестом «очки»", 0xFF5CE882, 0f, true, true),
+		new Def("hinges", "На шарнирах", "Шарнирный pop-and-lock танец-марионетка", 0xFF5FA8FF, 0f, true, false),
+		new Def("jumpstyle", "Jumpstyle", "Чёткие 148 BPM прыжки и выбросы ног", 0xFFFF7A59, 0f, true, false),
+		new Def("breakdance", "Брейкданс", "Переворот на руки и вращение-мельница 360°", 0xFFA86BFF, 0f, true, false),
+		new Def("backflip", "Сальто назад", "Прыжок с группировкой и чистое сальто 360°", 0xFF4FE3D6, 1.12f, false, false),
+		new Def("victory", "Победа", "Энергичные победные прыжки с кулаками вверх", 0xFFFFDF59, 0f, true, false),
+		new Def("clap", "Аплодисменты", "Живые ритмичные хлопки в ладоши", 0xFFFFB259, 0f, true, true),
+		new Def("dab", "Даб", "Резкий стильный даб с пружинящим битом", 0xFFFF5E97, 2.3f, false, true),
+		new Def("wave", "Приветствие", "Дружелюбный взмах рукой и наклон головы", 0xFF7BE8FF, 2.5f, false, true),
+		new Def("levitate", "Левитация", "Парение в невесомости в позе медитации", 0xFFC084FC, 0f, true, false)
 	);
 
 	private record Active(Def def, long startMs) {
@@ -49,7 +107,18 @@ public final class Emotes {
 	private static Perspective savedPerspective;
 	private static boolean switchedPerspective;
 
+	/** Used exclusively by EmoteScreen's live 3D player preview without syncing over network. */
+	private static volatile String previewEmoteId;
+	private static volatile long previewStartMs;
+
 	private Emotes() {
+	}
+
+	public static void setPreview(@Nullable String id) {
+		if (id == null && previewEmoteId == null) return;
+		if (id != null && id.equals(previewEmoteId)) return;
+		previewEmoteId = id;
+		previewStartMs = System.currentTimeMillis();
 	}
 
 	@Nullable
@@ -124,14 +193,13 @@ public final class Emotes {
 		if (p.length == 2) {
 			try {
 				long parsed = Long.parseLong(p[1]);
-				// Clamp against remote clock skew so one-shots still play cleanly
 				if (Math.abs(now - parsed) < 60_000L) start = parsed;
 			} catch (NumberFormatException ignored) {
 			}
 		}
 		Active prev = REMOTE.get(id);
 		if (prev != null && prev.def() == def && Math.abs(prev.startMs() - start) < 2500L) {
-			return; // Keep smooth continuous animation phase
+			return;
 		}
 		REMOTE.put(id, new Active(def, start));
 	}
@@ -141,6 +209,9 @@ public final class Emotes {
 	}
 
 	public static void tick(MinecraftClient mc) {
+		if (!(mc.currentScreen instanceof EmoteScreen)) {
+			previewEmoteId = null;
+		}
 		if (mc.player == null || mc.world == null) {
 			if (local != null) {
 				local = null;
@@ -167,14 +238,28 @@ public final class Emotes {
 		}
 	}
 
-	/** Computes the animated humanoid pose for any player (local or remote Starfall user), or null if idle. */
+	/** Computes the live skeletal emote pose for any player (or preview in EmoteScreen). */
 	@Nullable
 	public static Pose poseFor(UUID uuid, float fallbackTime) {
 		if (uuid == null) return null;
 		MinecraftClient mc = MinecraftClient.getInstance();
+		boolean isLocal = mc.player != null && uuid.equals(mc.player.getUuid());
+
+		// If EmoteScreen is open and previewing an emote, render that preview on the local player model!
+		if (isLocal && previewEmoteId != null && mc.currentScreen instanceof EmoteScreen) {
+			Def pDef = byId(previewEmoteId);
+			if (pDef != null) {
+				float pt = Math.max(0f, (System.currentTimeMillis() - previewStartMs) / 1000f);
+				if (!pDef.loop() && pDef.durationSec() > 0f) {
+					pt = pt % (pDef.durationSec() + 0.35f);
+					if (pt > pDef.durationSec()) pt = pDef.durationSec();
+				}
+				return computePose(pDef, pt, true);
+			}
+		}
+
 		if (ModuleManager.EMOTES == null || !ModuleManager.EMOTES.isEnabled()) return null;
 
-		boolean isLocal = mc.player != null && uuid.equals(mc.player.getUuid());
 		Active active;
 		if (isLocal) {
 			active = local;
@@ -189,251 +274,187 @@ public final class Emotes {
 			if (!isLocal) REMOTE.remove(uuid);
 			return null;
 		}
+		return computePose(active.def(), t, false);
+	}
 
-		// Smooth 0.15s blend-in so limbs glide cleanly into the dance
-		float blend = Math.min(1f, t / 0.16f);
-		if (!active.def().loop()) {
-			float left = active.def().durationSec() - t;
-			if (left < 0.18f) blend *= Math.max(0f, left / 0.18f);
+	@Nullable
+	private static Pose computePose(Def def, float t, boolean isPreview) {
+		float blend = Math.min(1f, t / 0.14f);
+		if (!def.loop() && def.durationSec() > 0f) {
+			float left = def.durationSec() - t;
+			if (left < 0.16f) blend *= Math.max(0f, left / 0.16f);
 		}
 
 		Pose p = new Pose();
-		switch (active.def().id()) {
-			case "griddy" -> animGriddy(p, t);
-			case "hinges" -> animHinges(p, t);
-			case "jumpstyle" -> animJumpstyle(p, t);
+		switch (def.id()) {
+			case "griddy" -> sampleTrack(p, KF_GRIDDY, (t * 0.92f) % 1f);
+			case "hinges" -> sampleTrack(p, KF_HINGES, (t * 0.76f) % 1f);
+			case "jumpstyle" -> sampleTrack(p, KF_JUMPSTYLE, (t * 0.62f) % 1f);
+			case "victory" -> sampleTrack(p, KF_VICTORY, (t * 1.15f) % 1f);
+			case "clap" -> sampleTrack(p, KF_CLAP, (t * 1.45f) % 1f);
 			case "breakdance" -> animBreakdance(p, t);
-			case "backflip" -> animBackflip(p, t / active.def().durationSec());
+			case "backflip" -> animBackflip(p, def.durationSec() > 0f ? t / def.durationSec() : 0f);
 			case "dab" -> animDab(p, t);
 			case "wave" -> animWave(p, t);
 			case "levitate" -> animLevitate(p, t);
 			default -> { return null; }
 		}
-		if (blend < 0.999f) {
-			p.headX *= blend; p.headY *= blend; p.headZ *= blend;
-			p.bodyPitch *= blend; p.bodyYaw *= blend; p.bodyRoll *= blend; p.bodyY *= blend;
-			p.rArmX *= blend; p.rArmY *= blend; p.rArmZ *= blend;
-			p.lArmX *= blend; p.lArmY *= blend; p.lArmZ *= blend;
-			p.rLegX *= blend; p.rLegY *= blend; p.rLegZ *= blend;
-			p.lLegX *= blend; p.lLegY *= blend; p.lLegZ *= blend;
+
+		if (!isPreview && blend < 0.999f) {
+			float b = smooth01(blend);
+			p.headX *= b; p.headY *= b; p.headZ *= b;
+			p.bodyPitch *= b; p.bodyYaw *= b; p.bodyRoll *= b;
+			p.bodyX *= b; p.bodyY *= b; p.bodyZ *= b;
+			p.rArmX *= b; p.rArmY *= b; p.rArmZ *= b;
+			p.lArmX *= b; p.lArmY *= b; p.lArmZ *= b;
+			p.rLegX *= b; p.rLegY *= b; p.rLegZ *= b;
+			p.lLegX *= b; p.lLegY *= b; p.lLegZ *= b;
 		}
 		return p;
 	}
 
-	// =========================================================================
-	// 8 EXPRESSIVE PROCEDURAL EMOTE CHOREOGRAPHIES
-	// =========================================================================
-
-	/** 1. GRIDDY — Iconic bouncy crouch-steps + arms swinging back then "bino glasses" at eyes! */
-	private static void animGriddy(Pose p, float t) {
-		float beat = t * 7.8f;
-		float step = (float) Math.sin(beat);
-		float bounce = (float) Math.abs(Math.sin(beat));
-		// Alternates between back-swing phase and iconic hands-to-eyes "bino" phase every 4 beats
-		float binoPhase = 0.5f + 0.5f * (float) Math.sin(beat * 0.5f - 0.8f);
-		float bino = smooth(binoPhase, 0.35f, 0.72f);
-
-		p.bodyY = -0.06f + bounce * 0.14f;
-		p.bodyPitch = 0.22f + bounce * 0.08f;
-		p.bodyRoll = step * 0.14f;
-		p.bodyYaw = step * 0.16f;
-
-		p.headX = -0.10f + bounce * 0.18f;
-		p.headY = -step * 0.18f;
-		p.headZ = step * 0.16f;
-
-		// Iconic alternating heel-kick stride
-		p.rLegX = step * 0.82f;
-		p.lLegX = -step * 0.82f;
-		p.rLegZ = 0.08f + Math.max(0f, step) * 0.12f;
-		p.lLegZ = -0.08f - Math.max(0f, -step) * 0.12f;
-
-		// Swing arms back vs bring hands up in front of face with elbows flared out!
-		float swingR = 0.85f + (float) Math.sin(beat * 2f) * 0.35f;
-		float swingL = 0.85f - (float) Math.sin(beat * 2f) * 0.35f;
-		p.rArmX = lerp(swingR, -1.95f + bounce * 0.18f, bino);
-		p.lArmX = lerp(swingL, -1.95f + bounce * 0.18f, bino);
-		p.rArmY = lerp(-0.18f, 0.55f, bino);
-		p.lArmY = lerp(0.18f, -0.55f, bino);
-		p.rArmZ = lerp(0.32f, 0.62f + bounce * 0.14f, bino);
-		p.lArmZ = lerp(-0.32f, -0.62f - bounce * 0.14f, bino);
-	}
-
-	/** 2. НА ШАРНИРАХ — Loose rubber-jointed ragdoll puppet dance with springy phase-lag! */
-	private static void animHinges(Pose p, float t) {
-		float w = t * 5.6f;
-		float sway = (float) Math.sin(w);
-		float snap = (float) Math.sin(w * 2.0f);
-
-		p.bodyY = -0.05f + Math.abs((float) Math.cos(w)) * 0.10f;
-		p.bodyRoll = sway * 0.34f;
-		p.bodyPitch = (float) Math.sin(w * 1.5f) * 0.24f;
-		p.bodyYaw = (float) Math.cos(w * 0.75f) * 0.30f;
-
-		// Delayed floppy puppet head
-		p.headZ = (float) Math.sin(w - 0.85f) * 0.55f;
-		p.headX = (float) Math.cos(w * 2.0f - 0.6f) * 0.38f;
-		p.headY = (float) Math.sin(w * 0.9f - 0.4f) * 0.42f;
-
-		// Arms flailing loosely on hinges out of phase
-		p.rArmX = (float) Math.sin(w * 1.4f - 0.5f) * 1.45f - 0.45f;
-		p.lArmX = (float) Math.cos(w * 1.4f + 0.3f) * 1.45f - 0.45f;
-		p.rArmZ = 0.65f + (float) Math.sin(w * 2.1f) * 0.75f;
-		p.lArmZ = -0.65f + (float) Math.cos(w * 2.1f) * 0.75f;
-		p.rArmY = snap * 0.45f;
-		p.lArmY = -snap * 0.45f;
-
-		// Springy loose rubber legs kicking outward & forward
-		p.rLegX = (float) Math.sin(w + 0.4f) * 0.72f;
-		p.lLegX = (float) Math.sin(w + 0.4f + (float) Math.PI) * 0.72f;
-		p.rLegZ = 0.20f + Math.max(0f, (float) Math.cos(w)) * 0.35f;
-		p.lLegZ = -0.20f - Math.max(0f, -(float) Math.cos(w)) * 0.35f;
-	}
-
-	/** 3. JUMPSTYLE — Fast rhythmic vertical hops with sharp alternating front/back leg kicks! */
-	private static void animJumpstyle(Pose p, float t) {
-		float bpm = t * 9.2f; // crisp ~145 BPM hardstyle jump rhythm
-		float hop = (float) Math.abs(Math.sin(bpm));
-		float phase = (float) Math.sin(bpm * 0.5f);
-		float kick = (float) Math.sin(bpm);
-
-		p.bodyY = (float) Math.pow(hop, 0.75) * 0.34f;
-		p.bodyPitch = 0.14f - hop * 0.10f;
-		p.bodyYaw = phase * 0.28f;
-		p.bodyRoll = kick * 0.12f;
-
-		p.headX = -0.08f + hop * 0.14f;
-		p.headY = -phase * 0.20f;
-
-		// Signature Jumpstyle: sharp alternating forward high-kick + backward heel-kick!
-		if (phase >= 0f) {
-			p.rLegX = -1.15f * hop;
-			p.lLegX = 0.85f * hop;
-			p.rLegZ = 0.18f * hop;
-			p.lLegZ = -0.10f;
-		} else {
-			p.lLegX = -1.15f * hop;
-			p.rLegX = 0.85f * hop;
-			p.lLegZ = -0.18f * hop;
-			p.rLegZ = 0.10f;
+	/** Samples a smoothstep-interpolated multi-keyframe animation track. */
+	private static void sampleTrack(Pose p, float[][] track, float u) {
+		int idx = 0;
+		for (int i = 0; i < track.length - 1; i++) {
+			if (u >= track[i][0] && u <= track[i + 1][0]) {
+				idx = i;
+				break;
+			}
 		}
+		float[] a = track[idx];
+		float[] b = track[Math.min(track.length - 1, idx + 1)];
+		float span = Math.max(0.0001f, b[0] - a[0]);
+		float k = smooth01((u - a[0]) / span);
 
-		// Energetic pumping arms counter-swinging with every jump
-		p.rArmX = -0.95f + kick * 0.72f;
-		p.lArmX = -0.95f - kick * 0.72f;
-		p.rArmZ = 0.42f + hop * 0.28f;
-		p.lArmZ = -0.42f - hop * 0.28f;
+		p.bodyY = lerp(a[1], b[1], k);
+		p.bodyPitch = lerp(a[2], b[2], k);
+		p.bodyYaw = lerp(a[3], b[3], k);
+		p.bodyRoll = lerp(a[4], b[4], k);
+		p.headX = lerp(a[5], b[5], k);
+		p.headY = lerp(a[6], b[6], k);
+		p.headZ = lerp(a[7], b[7], k);
+		p.rArmX = lerp(a[8], b[8], k);
+		p.rArmY = lerp(a[9], b[9], k);
+		p.rArmZ = lerp(a[10], b[10], k);
+		p.lArmX = lerp(a[11], b[11], k);
+		p.lArmY = lerp(a[12], b[12], k);
+		p.lArmZ = lerp(a[13], b[13], k);
+		p.rLegX = lerp(a[14], b[14], k);
+		p.rLegZ = lerp(a[15], b[15], k);
+		p.lLegX = lerp(a[16], b[16], k);
+		p.lLegZ = lerp(a[17], b[17], k);
 	}
 
-	/** 4. BREAKDANCE — Spinning inverted windmill with wide scissoring legs! */
+	/** True inverted headspin / windmill breakdance using full pelvis hierarchy! */
 	private static void animBreakdance(Pose p, float t) {
-		float spin = t * 6.8f;
-		p.bodyY = -0.24f + (float) Math.abs(Math.sin(spin * 2f)) * 0.08f;
-		p.bodyPitch = (float) Math.PI * 0.82f; // tilted inverted near the ground
+		float spin = t * 6.4f;
+		p.bodyY = 0.08f + (float) Math.abs(Math.sin(spin * 2f)) * 0.06f;
+		p.bodyPitch = (float) Math.PI * 0.92f;
 		p.bodyYaw = spin;
-		p.bodyRoll = (float) Math.sin(spin) * 0.22f;
+		p.bodyRoll = (float) Math.sin(spin) * 0.14f;
 
-		// Arms bracing and sweeping with the spin
-		p.rArmX = -2.35f + (float) Math.sin(spin * 2f) * 0.35f;
-		p.lArmX = -2.35f - (float) Math.sin(spin * 2f) * 0.35f;
-		p.rArmZ = 0.55f + (float) Math.cos(spin * 2f) * 0.25f;
-		p.lArmZ = -0.55f - (float) Math.cos(spin * 2f) * 0.25f;
+		p.rArmX = -2.75f + (float) Math.sin(spin * 2f) * 0.22f;
+		p.lArmX = -2.75f - (float) Math.sin(spin * 2f) * 0.22f;
+		p.rArmZ = 0.42f + (float) Math.cos(spin * 2f) * 0.16f;
+		p.lArmZ = -0.42f - (float) Math.cos(spin * 2f) * 0.16f;
 
-		// Wide scissoring windmill legs
-		p.rLegZ = 0.65f + (float) Math.sin(spin * 2f) * 0.28f;
-		p.lLegZ = -0.65f + (float) Math.sin(spin * 2f) * 0.28f;
-		p.rLegX = (float) Math.cos(spin * 2f) * 0.65f;
-		p.lLegX = -(float) Math.cos(spin * 2f) * 0.65f;
+		// Scissoring windmill legs
+		p.rLegZ = 0.68f + (float) Math.sin(spin * 2f) * 0.28f;
+		p.lLegZ = -0.68f + (float) Math.sin(spin * 2f) * 0.28f;
+		p.rLegX = (float) Math.cos(spin * 2f) * 0.62f;
+		p.lLegX = -(float) Math.cos(spin * 2f) * 0.62f;
 	}
 
-	/** 5. BACKFLIP — Crisp crouch -> launch -> full 360-degree backward flip -> landing! */
+	/** Full 360-degree tucked backflip with clean crouch launch & cushioned landing. */
 	private static void animBackflip(Pose p, float u) {
 		u = Math.max(0f, Math.min(1f, u));
 		if (u < 0.18f) {
-			float k = u / 0.18f;
-			p.bodyY = -0.18f * k;
-			p.bodyPitch = 0.32f * k;
-			p.rArmX = 0.95f * k;
-			p.lArmX = 0.95f * k;
-			p.rLegX = -0.45f * k;
-			p.lLegX = -0.45f * k;
-		} else if (u < 0.86f) {
-			float f = (u - 0.18f) / 0.68f;
+			float k = smooth01(u / 0.18f);
+			p.bodyY = -0.22f * k;
+			p.bodyPitch = 0.36f * k;
+			p.headX = -0.18f * k;
+			p.rArmX = 1.05f * k;
+			p.lArmX = 1.05f * k;
+			p.rLegX = -0.52f * k;
+			p.lLegX = -0.52f * k;
+		} else if (u < 0.85f) {
+			float f = (u - 0.18f) / 0.67f;
 			float air = (float) Math.sin(f * Math.PI);
-			p.bodyY = air * 0.92f;
-			p.bodyPitch = (float) (-f * Math.PI * 2.0);
+			p.bodyY = air * 1.05f;
+			p.bodyPitch = (float) (-smooth01(f) * Math.PI * 2.0);
 			float tuck = (float) Math.sin(f * Math.PI);
-			p.rLegX = -1.25f * tuck;
-			p.lLegX = -1.25f * tuck;
-			p.rArmX = -2.1f * tuck;
-			p.lArmX = -2.1f * tuck;
-			p.rArmZ = 0.25f;
-			p.lArmZ = -0.25f;
+			p.rLegX = -1.35f * tuck;
+			p.lLegX = -1.35f * tuck;
+			p.rArmX = -2.15f * tuck;
+			p.lArmX = -2.15f * tuck;
+			p.rArmZ = 0.24f;
+			p.lArmZ = -0.24f;
 		} else {
-			float k = 1f - (u - 0.86f) / 0.14f;
-			p.bodyY = -0.14f * k;
-			p.bodyPitch = 0.24f * k;
-			p.rArmX = -0.65f * k;
-			p.lArmX = -0.65f * k;
+			float k = 1f - smooth01((u - 0.85f) / 0.15f);
+			p.bodyY = -0.18f * k;
+			p.bodyPitch = 0.26f * k;
+			p.rArmX = -0.70f * k;
+			p.lArmX = -0.70f * k;
+			p.rLegX = -0.30f * k;
+			p.lLegX = -0.30f * k;
 		}
 	}
 
-	/** 6. DAB — Sharp classic dab snap with subtle rhythm bounce! */
 	private static void animDab(Pose p, float t) {
-		float hold = Math.min(1f, t / 0.18f);
-		float pulse = (float) Math.sin(t * 7f) * 0.04f;
-		p.bodyY = -0.05f * hold + pulse;
+		float hold = smooth01(Math.min(1f, t / 0.14f));
+		float beat = (float) Math.sin(t * 7.5f) * 0.035f;
+		p.bodyY = -0.08f * hold + beat;
 		p.bodyYaw = -0.28f * hold;
-		p.bodyPitch = 0.14f * hold;
-		p.headX = 0.58f * hold;
-		p.headY = 0.48f * hold;
-		p.headZ = -0.22f * hold;
-		// Right arm tucked across face
-		p.rArmX = -1.78f * hold;
-		p.rArmY = 0.88f * hold;
-		p.rArmZ = 0.25f * hold;
-		// Left arm extended straight up-outward
-		p.lArmX = -2.35f * hold;
-		p.lArmY = -0.22f * hold;
-		p.lArmZ = -0.92f * hold;
-		p.rLegZ = 0.14f * hold;
-		p.lLegZ = -0.14f * hold;
+		p.bodyPitch = 0.16f * hold;
+		p.bodyRoll = 0.10f * hold;
+		p.headX = 0.56f * hold;
+		p.headY = 0.45f * hold;
+		p.headZ = -0.20f * hold;
+		p.rArmX = -1.72f * hold;
+		p.rArmY = 0.92f * hold;
+		p.rArmZ = 0.22f * hold;
+		p.lArmX = -2.42f * hold;
+		p.lArmY = -0.18f * hold;
+		p.lArmZ = -0.96f * hold;
+		p.rLegZ = 0.16f * hold;
+		p.lLegZ = -0.16f * hold;
 	}
 
-	/** 7. WAVE — Friendly expressive overhead wave! */
 	private static void animWave(Pose p, float t) {
-		float wave = (float) Math.sin(t * 10.5f);
-		p.headZ = -0.18f + wave * 0.06f;
-		p.headX = -0.08f;
-		p.bodyRoll = -0.08f;
-		p.rArmX = -2.65f;
-		p.rArmZ = 0.42f + wave * 0.45f;
+		float wave = (float) Math.sin(t * 10.2f);
+		p.bodyRoll = -0.09f + wave * 0.025f;
+		p.headZ = -0.16f + wave * 0.06f;
+		p.headX = -0.06f;
+		p.rArmX = -2.68f;
+		p.rArmZ = 0.44f + wave * 0.48f;
 		p.lArmZ = -0.18f;
-		p.lArmX = 0.12f;
+		p.lArmX = 0.10f;
 	}
 
-	/** 8. LEVITATE — Mystical floating zero-gravity meditation hover! */
 	private static void animLevitate(Pose p, float t) {
-		float hover = (float) Math.sin(t * 2.3f);
-		p.bodyY = 0.42f + hover * 0.14f;
-		p.bodyPitch = -0.10f + hover * 0.05f;
-		p.headX = -0.16f + (float) Math.cos(t * 1.7f) * 0.06f;
-		p.rArmX = -0.45f + hover * 0.12f;
-		p.lArmX = -0.45f + hover * 0.12f;
-		p.rArmZ = 0.68f + (float) Math.sin(t * 2.0f) * 0.12f;
-		p.lArmZ = -0.68f - (float) Math.sin(t * 2.0f) * 0.12f;
-		p.rLegX = -0.35f + hover * 0.08f;
-		p.lLegX = -0.58f - hover * 0.08f;
-		p.rLegZ = 0.16f;
-		p.lLegZ = -0.16f;
+		float hover = (float) Math.sin(t * 2.2f);
+		p.bodyY = 0.46f + hover * 0.13f;
+		p.bodyPitch = -0.08f + hover * 0.04f;
+		p.headX = -0.14f + (float) Math.cos(t * 1.6f) * 0.05f;
+		p.rArmX = -0.52f + hover * 0.10f;
+		p.lArmX = -0.52f + hover * 0.10f;
+		p.rArmZ = 0.62f + (float) Math.sin(t * 2.0f) * 0.10f;
+		p.lArmZ = -0.62f - (float) Math.sin(t * 2.0f) * 0.10f;
+		p.rLegX = -0.92f + hover * 0.06f;
+		p.lLegX = -1.05f - hover * 0.06f;
+		p.rLegZ = 0.42f;
+		p.lLegZ = -0.42f;
+		p.rLegY = -0.45f;
+		p.lLegY = 0.45f;
 	}
 
 	private static float lerp(float a, float b, float t) {
 		return a + (b - a) * t;
 	}
 
-	private static float smooth(float v, float lo, float hi) {
-		float x = Math.max(0f, Math.min(1f, (v - lo) / (hi - lo)));
+	private static float smooth01(float x) {
+		x = Math.max(0f, Math.min(1f, x));
 		return x * x * (3f - 2f * x);
 	}
 

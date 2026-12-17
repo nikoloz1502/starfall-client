@@ -121,6 +121,7 @@ public class StarfallScreen extends Screen {
                || this.page == ModuleManager.COMPANION
                || this.page == ModuleManager.MOTION_BLUR
                || this.page == ModuleManager.EMOTES
+               || this.page == ModuleManager.ITEM_PHYSICS
          );
    }
 

@@ -22,13 +22,20 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
 import org.joml.Matrix3x2fStack;
 
+/**
+ * Custom Starfall Title Screen with 6 selectable button layouts:
+ *  0 = Сбоку слева, 1 = По центру (Вертикально), 2 = Сбоку справа,
+ *  3 = Нижний Dock (В ряд), 4 = Левая панель (Во всю высоту), 5 = Сетка по центру (2×3)
+ */
 public class StarfallTitleScreen extends Screen {
    public static boolean showVanillaOnce;
+   private static final String[] LAYOUT_PILLS = {
+      "◧ Слева", "☰ Центр", "◨ Справа", "▬ Нижний Dock", "▌ Левый бар", "⊞ Сетка"
+   };
    private List<StarfallTitleScreen.Entry> entries;
    private final FrameTimer timer = new FrameTimer();
    private float open;
    private final float[] hover = new float[8];
-   // Fluid gliding Liquid Glass highlight pill across hovered buttons
    private float pillX = -1, pillY = -1, pillW = 0, pillH = 0, pillAlpha = 0;
 
    public StarfallTitleScreen() {
@@ -55,43 +62,83 @@ public class StarfallTitleScreen extends Screen {
 
    @Override
    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-      // Clean full-bleed animated wallpaper with zero dark edge vignetting
       this.renderPanoramaBackground(context, deltaTicks);
    }
 
-   private boolean verticalLayout() {
-      return ModuleManager.INTERFACE.titleLayout.is(1);
+   private int layoutMode() {
+      return Math.max(0, Math.min(5, ModuleManager.INTERFACE.titleLayout.get()));
    }
 
    private int panelWidth() {
-      return this.verticalLayout() ? Math.min(238, this.width - 28) : Math.min(290, this.width - 28);
+      return switch (this.layoutMode()) {
+         case 1 -> Math.min(238, this.width - 28);
+         case 3 -> Math.min(590, this.width - 24);
+         case 4 -> Math.min(212, this.width / 2);
+         case 5 -> Math.min(340, this.width - 28);
+         default -> Math.min(290, this.width - 28);
+      };
    }
 
    private int panelHeight() {
-      return this.verticalLayout() ? 236 : 158;
+      return switch (this.layoutMode()) {
+         case 1 -> 236;
+         case 3 -> 72;
+         case 4 -> Math.max(230, this.height - 28);
+         case 5 -> 164;
+         default -> 158;
+      };
    }
 
    private int panelX() {
-      return this.verticalLayout() ? (this.width - this.panelWidth()) / 2 : Math.max(18, this.width / 22);
+      int pw = this.panelWidth();
+      return switch (this.layoutMode()) {
+         case 1, 3, 5 -> (this.width - pw) / 2;
+         case 2 -> Math.max(18, this.width - pw - Math.max(18, this.width / 22));
+         case 4 -> 14;
+         default -> Math.max(18, this.width / 22);
+      };
    }
 
    private int panelY() {
-      return this.verticalLayout()
-         ? Math.max(20, (this.height - this.panelHeight()) / 2)
-         : Math.max(20, this.height - this.panelHeight() - 28);
+      int ph = this.panelHeight();
+      return switch (this.layoutMode()) {
+         case 1, 5 -> Math.max(20, (this.height - ph) / 2);
+         case 3 -> Math.max(24, this.height - ph - 28);
+         case 4 -> 14;
+         default -> Math.max(20, this.height - ph - 28);
+      };
    }
 
    private int[] buttonRect(int i) {
+      int mode = this.layoutMode();
       int px = this.panelX();
       int py = this.panelY();
       int pw = this.panelWidth();
+      int ph = this.panelHeight();
       int pad = 13;
       int innerW = pw - pad * 2;
-      if (this.verticalLayout()) {
+
+      if (mode == 1) { // Center vertical stack
          int bh = i == 0 ? 24 : 21;
          int y = py + 45 + (i == 0 ? 0 : 28 + (i - 1) * 25);
          return new int[]{px + pad, y, innerW, bh};
       }
+      if (mode == 4) { // Full-height left sidebar
+         int bh = i < 2 ? 25 : 22;
+         int startY = py + 54;
+         if (i == this.entries.size() - 1) {
+            return new int[]{px + pad, py + ph - pad - 22, innerW, 22};
+         }
+         int y = startY + (i < 2 ? i * 29 : 64 + (i - 2) * 26);
+         return new int[]{px + pad, y, innerW, bh};
+      }
+      if (mode == 3) { // Bottom Horizontal Dock
+         int n = this.entries.size();
+         int gap = 5;
+         int bw = (innerW - gap * (n - 1)) / n;
+         return new int[]{px + pad + i * (bw + gap), py + 36, bw, 24};
+      }
+      // Modes 0 (Left), 2 (Right), 5 (Center 2x3 Grid)
       int gap = 7;
       int halfW = (innerW - gap) / 2;
       if (i < 2) {
@@ -111,6 +158,7 @@ public class StarfallTitleScreen extends Screen {
       float sp = ModuleManager.INTERFACE.animations.on() ? ModuleManager.INTERFACE.animSpeed.getFloat() : 100.0F;
       this.open = Math.min(1.0F, this.open + dt * 3.8F * sp);
       float e = Render.easeOut(this.open);
+      int mode = this.layoutMode();
 
       int theme = ModuleManager.INTERFACE.selectedTheme();
       boolean legacy = ModuleManager.INTERFACE.legacyThemeLook();
@@ -149,6 +197,19 @@ public class StarfallTitleScreen extends Screen {
          default -> Theme.accent;
       };
 
+      // In Dock mode (3), also draw a bold floating STARFALL centerpiece logo in the upper sky!
+      if (mode == 3) {
+         Matrix3x2fStack lm = context.getMatrices();
+         lm.pushMatrix();
+         float titleScale = 3.0f;
+         int tw = this.textRenderer.getWidth("✦ STARFALL");
+         lm.translate(this.width / 2f - tw * titleScale / 2f, this.height * 0.28f - (1f - e) * 12f);
+         lm.scale(titleScale, titleScale);
+         context.drawTextWithShadow(this.textRenderer, "✦", 0, 0, Render.mulAlpha(star, e));
+         context.drawTextWithShadow(this.textRenderer, " STARFALL", 7, 0, Render.mulAlpha(0xFFFFFFFF, e));
+         lm.popMatrix();
+      }
+
       int px = this.panelX();
       int py = this.panelY() + Math.round((1.0F - e) * 14.0F);
       int pw = this.panelWidth();
@@ -157,14 +218,10 @@ public class StarfallTitleScreen extends Screen {
       if (liquidGlass) {
          Smooth.rect(context, px, py, pw, ph, Render.mulAlpha(face, e), 13.0F);
          Smooth.liquidGlass(context, px, py, pw, ph, 13.0F, e, star);
-         if (Theme.glow) {
-            Smooth.glow(context, px, py, pw, ph, star, 0.28F * e, 13.0F);
-         }
+         if (Theme.glow) Smooth.glow(context, px, py, pw, ph, star, 0.28F * e, 13.0F);
       } else {
          Render.shadow(context, px, py, pw, ph, radius, e);
-         if (Theme.glow) {
-            Render.glow(context, px, py, pw, ph, star, 0.38F * e);
-         }
+         if (Theme.glow) Render.glow(context, px, py, pw, ph, star, 0.38F * e);
          if (legacy) {
             Render.round(context, px, py, pw, ph, Render.mulAlpha(Theme.BACKDROP, 0.88F * e), Theme.radius);
             Render.roundOutline(context, px, py, pw, ph, Render.mulAlpha(Theme.LINE, e), Theme.radius);
@@ -177,11 +234,12 @@ public class StarfallTitleScreen extends Screen {
          context.fill(px + (pw - beamW) / 2, py, px + (pw + beamW) / 2, py + 1, Render.mulAlpha(star, 0.85F * e));
       }
 
-      // Header: ✦ STARFALL + version badge
+      // Header inside panel
       Matrix3x2fStack m = context.getMatrices();
       m.pushMatrix();
-      m.translate(px + 13, py + 13);
-      m.scale(1.6F, 1.6F);
+      m.translate(px + 13, py + (mode == 3 ? 10 : 13));
+      float logoSc = mode == 3 ? 1.25F : 1.6F;
+      m.scale(logoSc, logoSc);
       context.drawText(this.textRenderer, "✦", 0, 0, Render.mulAlpha(legacy ? Theme.accent : star, e), false);
       context.drawText(this.textRenderer, "STARFALL", 10, 0, Render.mulAlpha(ink, e), false);
       m.popMatrix();
@@ -189,7 +247,7 @@ public class StarfallTitleScreen extends Screen {
       String ver = "v" + StarfallClient.VERSION;
       int vwBadge = this.textRenderer.getWidth(ver) + 10;
       int vbx = px + pw - 13 - vwBadge;
-      int vby = py + 13;
+      int vby = py + (mode == 3 ? 9 : 13);
       if (liquidGlass) {
          Smooth.liquidGlass(context, vbx, vby, vwBadge, 13, 6.5F, e * 0.92F, star);
       } else {
@@ -197,10 +255,10 @@ public class StarfallTitleScreen extends Screen {
          Render.roundOutline(context, vbx, vby, vwBadge, 13, Render.mulAlpha(Render.withAlpha(star, 120), e), 4);
       }
       context.drawText(this.textRenderer, ver, vbx + 5, vby + 3, Render.mulAlpha(liquidGlass ? 0xFFFFFFFF : star, e), false);
+      context.fill(px + 13, py + (mode == 3 ? 28 : 36), px + pw - 13, py + (mode == 3 ? 29 : 37),
+         Render.mulAlpha(liquidGlass ? 0x45FFFFFF : rim, 0.55F * e));
 
-      context.fill(px + 13, py + 36, px + pw - 13, py + 37, Render.mulAlpha(liquidGlass ? 0x45FFFFFF : rim, 0.55F * e));
-
-      // Detect hovered entry for fluid sliding Liquid Glass capsule
+      // Detect hovered entry
       int hoveredIdx = -1;
       for (int i = 0; i < this.entries.size(); i++) {
          int[] r = this.buttonRect(i);
@@ -222,14 +280,14 @@ public class StarfallTitleScreen extends Screen {
             this.pillY = this.timer.approach(this.pillY, ty, 18.0F * sp);
             this.pillW = this.timer.approach(this.pillW, tw, 18.0F * sp);
             this.pillH = this.timer.approach(this.pillH, th, 18.0F * sp);
-            pillMotion = Math.min(1.0F, (float)Math.hypot(this.pillX - prevX, this.pillY - prevY) * 0.14F);
+            pillMotion = Math.min(1.0F, (float) Math.hypot(this.pillX - prevX, this.pillY - prevY) * 0.14F);
          }
          this.pillAlpha = this.timer.approach(this.pillAlpha, 1.0F, 16.0F * sp);
       } else {
          this.pillAlpha = this.timer.approach(this.pillAlpha, 0.0F, 14.0F * sp);
       }
 
-      boolean vert = this.verticalLayout();
+      boolean centerText = (mode == 1 || mode == 3);
       for (int i = 0; i < this.entries.size(); i++) {
          Entry entry = this.entries.get(i);
          int[] r = this.buttonRect(i);
@@ -241,10 +299,9 @@ public class StarfallTitleScreen extends Screen {
          this.hover[i] = this.timer.approach(this.hover[i], h ? 1.0F : 0.0F, 15.0F * sp);
          float ht = this.hover[i];
 
-         if (i == 0 || (!vert && entry.primary())) {
-            if (Theme.glow && ht > 0.02F) {
-               Render.glow(context, bx, by, bw, bh, star, 0.50F * ht * e);
-            }
+         boolean primaryVisual = (i == 0) || (mode != 1 && mode != 4 && entry.primary());
+         if (primaryVisual) {
+            if (Theme.glow && ht > 0.02F) Render.glow(context, bx, by, bw, bh, star, 0.50F * ht * e);
             if (liquidGlass) {
                if (i == 0) {
                   Smooth.rect(context, bx, by, bw, bh, Render.mulAlpha(Render.withAlpha(star, Math.round(130 + 55 * ht)), e), bh / 2.0F);
@@ -255,15 +312,11 @@ public class StarfallTitleScreen extends Screen {
                   ? Render.lerpColor(Render.withAlpha(star, 215), Render.lerpColor(star, 0xFFFFFFFF, 0.16F), ht)
                   : Render.lerpColor(dream ? 0xE0FFFFFF : Theme.CARD, dream ? 0xFFFFFFFF : Theme.CARD_HOVER, ht);
                Render.round(context, bx, by, bw, bh, Render.mulAlpha(pBg, e), Math.min(radius, 5));
-               Render.roundOutline(
-                  context, bx, by, bw, bh,
-                  Render.mulAlpha(i == 0 ? 0x55FFFFFF : Render.lerpColor(rim, star, ht), e),
-                  Math.min(radius, 5)
-               );
+               Render.roundOutline(context, bx, by, bw, bh, Render.mulAlpha(i == 0 ? 0x55FFFFFF : Render.lerpColor(rim, star, ht), e), Math.min(radius, 5));
             }
             int labelColor = (i == 0 && !liquidGlass) ? Theme.ON_ACCENT : ink;
-            String text = this.textRenderer.trimToWidth(entry.label(), Math.max(10, bw - 24));
-            if (vert) {
+            String text = this.textRenderer.trimToWidth(entry.label(), Math.max(10, bw - 22));
+            if (centerText) {
                int totalW = this.textRenderer.getWidth(entry.icon() + " " + text);
                int sx = bx + (bw - totalW) / 2;
                context.drawText(this.textRenderer, entry.icon(), sx, by + (bh - 8) / 2, Render.mulAlpha(i == 0 && !liquidGlass ? Theme.ON_ACCENT : star, e), false);
@@ -283,8 +336,8 @@ public class StarfallTitleScreen extends Screen {
                ? Render.lerpColor(subInk, 0xFFFF6B7A, ht)
                : Render.lerpColor(subInk, star, ht);
             int textCol = Render.lerpColor(subInk, ink, Math.max(0.62F, ht));
-            String text = this.textRenderer.trimToWidth(entry.label(), Math.max(10, bw - 22));
-            if (vert || i == this.entries.size() - 1) {
+            String text = this.textRenderer.trimToWidth(entry.label(), Math.max(10, bw - 20));
+            if (centerText || i == this.entries.size() - 1) {
                int totalW = this.textRenderer.getWidth(entry.icon() + " " + text);
                int sx = bx + (bw - totalW) / 2;
                context.drawText(this.textRenderer, entry.icon(), sx, by + (bh - 8) / 2, Render.mulAlpha(iconCol, e), false);
@@ -296,49 +349,48 @@ public class StarfallTitleScreen extends Screen {
          }
       }
 
-      // Fluid gliding Liquid Glass highlight ring gliding seamlessly across buttons
       if (liquidGlass && this.pillAlpha > 0.02F && this.pillW > 4) {
          Smooth.liquidGlassPill(context, this.pillX, this.pillY, this.pillW, this.pillH, Math.min(this.pillH / 2.0F, 9.0F), this.pillAlpha * e * 0.72F, star, pillMotion);
       }
 
-      // Bottom-left pill badge
-      String foot = "✦ Starfall " + StarfallClient.VERSION + L.t(" · Right Shift — меню в игре");
-      int fw = this.textRenderer.getWidth(foot) + 14;
-      if (liquidGlass) {
-         Smooth.liquidGlass(context, 10, this.height - 20, fw, 14, 7.0F, e * 0.92F, star);
-      } else {
-         Render.round(context, 10, this.height - 20, fw, 14, Render.mulAlpha(0x990A0E18, e), 5);
-         Render.roundOutline(context, 10, this.height - 20, fw, 14, Render.mulAlpha(0x35FFFFFF, e), 5);
+      // Bottom-left info pill (shifted right in full-height sidebar mode)
+      if (mode != 4) {
+         String foot = "✦ Starfall " + StarfallClient.VERSION + L.t(" · Right Shift — меню в игре");
+         int fw = this.textRenderer.getWidth(foot) + 14;
+         if (liquidGlass) {
+            Smooth.liquidGlass(context, 10, this.height - 20, fw, 14, 7.0F, e * 0.92F, star);
+         } else {
+            Render.round(context, 10, this.height - 20, fw, 14, Render.mulAlpha(0x990A0E18, e), 5);
+            Render.roundOutline(context, 10, this.height - 20, fw, 14, Render.mulAlpha(0x35FFFFFF, e), 5);
+         }
+         context.drawText(this.textRenderer, foot, 17, this.height - 17, Render.mulAlpha(liquidGlass ? 0xFFFFFFFF : Theme.SUBTEXT, e), false);
       }
-      context.drawText(this.textRenderer, foot, 17, this.height - 17, Render.mulAlpha(liquidGlass ? 0xFFFFFFFF : Theme.SUBTEXT, e), false);
 
-      // Top-right vanilla switch pill + quick layout toggle pill
+      // Top-right vanilla switch + quick layout cycler pill (6 layouts!)
       String vanillaText = L.t("Классическое меню");
       int vw = this.textRenderer.getWidth(vanillaText) + 14;
       int vx = this.width - 10 - vw;
       int vy = 8;
       boolean vh = Render.inside(mouseX, mouseY, vx, vy, vw, 16);
-      if (liquidGlass) {
-         Smooth.liquidGlass(context, vx, vy, vw, 16, 8.0F, e * (vh ? 1.15F : 0.90F), star);
-      } else {
-         Render.round(context, vx, vy, vw, 16, Render.mulAlpha(vh ? 0xCC182236 : 0x990A0E18, e), 5);
-         Render.roundOutline(context, vx, vy, vw, 16, Render.mulAlpha(vh ? star : 0x35FFFFFF, e), 5);
-      }
-      context.drawText(this.textRenderer, vanillaText, vx + 7, vy + 4, Render.mulAlpha(vh ? Theme.TEXT : (liquidGlass ? 0xFFF0F7FF : Theme.SUBTEXT), e), false);
+      drawTopPill(context, vx, vy, vw, 16, vanillaText, vh, liquidGlass, star, e);
 
-      String layText = vert ? L.t("◧ Сбоку") : L.t("☰ Вертикально");
+      String layText = L.t(LAYOUT_PILLS[mode]);
       int lw = this.textRenderer.getWidth(layText) + 14;
       int lx = vx - 6 - lw;
       boolean lh = Render.inside(mouseX, mouseY, lx, vy, lw, 16);
-      if (liquidGlass) {
-         Smooth.liquidGlass(context, lx, vy, lw, 16, 8.0F, e * (lh ? 1.15F : 0.90F), star);
-      } else {
-         Render.round(context, lx, vy, lw, 16, Render.mulAlpha(lh ? 0xCC182236 : 0x990A0E18, e), 5);
-         Render.roundOutline(context, lx, vy, lw, 16, Render.mulAlpha(lh ? star : 0x35FFFFFF, e), 5);
-      }
-      context.drawText(this.textRenderer, layText, lx + 7, vy + 4, Render.mulAlpha(lh ? Theme.TEXT : (liquidGlass ? 0xFFF0F7FF : Theme.SUBTEXT), e), false);
+      drawTopPill(context, lx, vy, lw, 16, layText, lh, liquidGlass, star, e);
 
       super.render(context, mouseX, mouseY, deltaTicks);
+   }
+
+   private void drawTopPill(DrawContext ctx, int x, int y, int w, int h, String label, boolean hovered, boolean liquidGlass, int star, float e) {
+      if (liquidGlass) {
+         Smooth.liquidGlass(ctx, x, y, w, h, 8.0F, e * (hovered ? 1.15F : 0.90F), star);
+      } else {
+         Render.round(ctx, x, y, w, h, Render.mulAlpha(hovered ? 0xCC182236 : 0x990A0E18, e), 5);
+         Render.roundOutline(ctx, x, y, w, h, Render.mulAlpha(hovered ? star : 0x35FFFFFF, e), 5);
+      }
+      ctx.drawText(this.textRenderer, label, x + 7, y + 4, Render.mulAlpha(hovered ? Theme.TEXT : (liquidGlass ? 0xFFF0F7FF : Theme.SUBTEXT), e), false);
    }
 
    @Override
@@ -361,12 +413,13 @@ public class StarfallTitleScreen extends Screen {
          return true;
       }
 
-      String layText = this.verticalLayout() ? L.t("◧ Сбоку") : L.t("☰ Вертикально");
+      String layText = L.t(LAYOUT_PILLS[this.layoutMode()]);
       int lw = this.textRenderer.getWidth(layText) + 14;
       int lx = vx - 6 - lw;
       if (Render.inside(click.x(), click.y(), lx, 8, lw, 16)) {
          UiSounds.click(true);
-         ModuleManager.INTERFACE.titleLayout.set(this.verticalLayout() ? 0 : 1);
+         ModuleManager.INTERFACE.titleLayout.set((this.layoutMode() + 1) % LAYOUT_PILLS.length);
+         this.pillAlpha = 0f;
          Config.save();
          return true;
       }

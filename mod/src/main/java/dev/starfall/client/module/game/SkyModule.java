@@ -15,6 +15,13 @@ public class SkyModule extends Module {
 	public final SliderSetting hue = add(new SliderSetting("hue", "Сдвиг цвета", 0, 360, 1, 0, "°"));
 	public final BoolSetting nightOnly = add(new BoolSetting("night_only", "Только ночью", true));
 	public final BoolSetting rainFade = add(new BoolSetting("rain_fade", "Скрывать в дождь", true));
+	public final ModeSetting shaderCompat = add(new ModeSetting("shader_compat", "Совместимость с шейдерами (Photon / Iris)", 0,
+		"Авто (Iris / Photon)", "Поверх шейдера всегда", "Только без шейдеров"));
+	public final ModeSetting shaderBlend = add(new ModeSetting("shader_blend", "Смешивание поверх шейдера", 0,
+		"Перекрытие (Чёткое небо)", "Свечение (Поверх облаков)"))
+		.visibleWhen(() -> !shaderCompat.is(2));
+	public final SliderSetting shaderOpacity = add(new SliderSetting("shader_opacity", "Видимость поверх шейдера", 15, 100, 5, 92, "%"))
+		.visibleWhen(() -> !shaderCompat.is(2));
 
 	/** Daytime skies replace the day sky too, so "only at night" does not apply to them. */
 	public boolean daySky() {

@@ -94,7 +94,7 @@ public class ToolsScreen extends StarfallWindow {
             case 2 -> Friends.all().size() + L.t(" в списке");
             case 3 -> Hotkeys.all().size() + L.t(" назначено");
             default -> this.clips.size() + L.t(" сохранено");
-            case 5 -> "Spotify";
+            case 5 -> "SP · SC · YT";
          };
          ctx.drawCenteredTextWithShadow(this.textRenderer, sub, tx + this.tileW() / 2, y + 46, Render.mulAlpha(Theme.MUTED, a));
       }

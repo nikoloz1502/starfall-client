@@ -48,6 +48,10 @@ public final class LocalMusic {
       return current != null && current.failed;
    }
 
+   public static boolean playing() {
+      return current != null && !current.finished && !current.paused && !current.stopped && !current.failed;
+   }
+
    public static float progress() {
       if (current != null && current.frames > 0L) {
          SourceDataLine line = current.line;

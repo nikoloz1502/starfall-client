@@ -46,6 +46,8 @@
     "BipedEntityRenderStateMixin",
     "PersistentProjectileAccessor",
     "PlayerEntityModelMixin",
+    "ItemEntityRenderStateMixin",
+    "ItemEntityRendererMixin",
     "TextureManagerMixin"
   ],
   "injectors": {

@@ -6,6 +6,7 @@ import dev.starfall.client.cosmetics.CosmeticsFeature;
 import dev.starfall.client.gui.HotbarTheme;
 import dev.starfall.client.gui.HudEditorScreen;
 import dev.starfall.client.gui.MusicScreen;
+import dev.starfall.client.gui.ResourcePackCatalogScreen;
 import dev.starfall.client.gui.StarfallScreen;
 import dev.starfall.client.hotkeys.Hotkeys;
 import dev.starfall.client.markers.Markers;
@@ -38,6 +39,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.pack.PackScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.option.KeyBinding.Category;
@@ -144,6 +146,17 @@ public class StarfallClient implements ClientModInitializer {
                if ((screen instanceof TitleScreen || screen instanceof GameMenuScreen) && ModuleManager.INTERFACE.titleButton.on()) {
                   Screens.getButtons(screen)
                      .add(ButtonWidget.builder(Text.literal("✦ Starfall"), b -> client.setScreen(new StarfallScreen(screen))).dimensions(4, 4, 74, 20).build());
+               }
+               if (screen instanceof PackScreen) {
+                  Screens.getButtons(screen)
+                     .add(
+                        ButtonWidget.builder(
+                              Text.literal("✦ " + dev.starfall.client.util.L.t("Каталог (MR / CF)")),
+                              b -> client.setScreen(new ResourcePackCatalogScreen(screen))
+                           )
+                           .dimensions(width - 148, 6, 142, 20)
+                           .build()
+                     );
                }
             }
          );

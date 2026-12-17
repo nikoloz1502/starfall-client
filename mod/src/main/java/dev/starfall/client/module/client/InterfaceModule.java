@@ -91,12 +91,56 @@ public class InterfaceModule extends Module {
       .visibleWhen(() -> this.animations.on());
    public final BoolSetting hudTheme = this.add(new BoolSetting("hud_theme", "HUD в стиле темы", true));
    public final BoolSetting customHotbar = this.add(new BoolSetting("custom_hotbar", "Своя нижняя панель: ячейки, здоровье, голод", true));
+   public final ModeSetting hotbarStyle = this.add(
+         new ModeSetting(
+            "hotbar_style",
+            "Стиль хотбара",
+            0,
+            "Starfall (Стекло)",
+            "Liquid Glass Капсула",
+            "Неон Кибер",
+            "Минимал (Полоса)",
+            "Minecraft Classic+",
+            "Плавающий Dock",
+            "Прозрачный"
+         )
+      )
+      .visibleWhen(() -> this.customHotbar.on());
+   public final ModeSetting hotbarOrientation = this.add(
+         new ModeSetting("hotbar_orient", "Ориентация хотбара", 0, "Горизонтальный", "Вертикальный")
+      )
+      .visibleWhen(() -> this.customHotbar.on());
+   public final SliderSetting hotbarScale = this.add(new SliderSetting("hotbar_scale", "Масштаб хотбара", 0.65, 1.45, 0.05, 1.0, "x"))
+      .visibleWhen(() -> this.customHotbar.on());
+   public final SliderSetting hotbarPosX = this.add(new SliderSetting("hotbar_x", "Позиция хотбара X (или в редакторе HUD)", 0.0, 100.0, 0.5, 50.0, "%"))
+      .visibleWhen(() -> this.customHotbar.on());
+   public final SliderSetting hotbarPosY = this.add(new SliderSetting("hotbar_y", "Позиция хотбара Y (или в редакторе HUD)", 0.0, 100.0, 0.5, 100.0, "%"))
+      .visibleWhen(() -> this.customHotbar.on());
+   public final ActionSetting resetHotbar = this.add(new ActionSetting("hotbar_reset", "Сбросить позицию хотбара", "В центр снизу", () -> {
+      this.hotbarPosX.set(50.0);
+      this.hotbarPosY.set(100.0);
+      this.hotbarScale.set(1.0);
+      this.hotbarOrientation.set(0);
+      dev.starfall.client.Config.save();
+   })).visibleWhen(() -> this.customHotbar.on());
    public final BoolSetting barNumbers = this.add(new BoolSetting("bar_numbers", "Числа на полосах здоровья и голода", true))
       .visibleWhen(() -> this.customHotbar.on());
    public final BoolSetting customXp = this.add(new BoolSetting("custom_xp", "Своя полоса опыта", true)).visibleWhen(() -> this.customHotbar.on());
    public final BoolSetting inventoryLogo = this.add(new BoolSetting("inventory_logo", "Логотип Starfall над инвентарём", true));
    public final BoolSetting customTitle = this.add(new BoolSetting("custom_title", "Своё главное меню Starfall", true));
-   public final ModeSetting titleLayout = this.add(new ModeSetting("title_layout", "Кнопки в главном меню", 0, "Сбоку", "Вертикально"))
+   public final ModeSetting titleLayout = this.add(
+         new ModeSetting(
+            "title_layout",
+            "Кнопки в главном меню",
+            0,
+            "Сбоку слева",
+            "По центру (Вертикально)",
+            "Сбоку справа",
+            "Нижний Dock (В ряд)",
+            "Левая панель (Во всю высоту)",
+            "Сетка по центру (2×3)"
+         )
+      )
       .visibleWhen(() -> this.customTitle.on());
    public final BoolSetting customPause = this.add(new BoolSetting("custom_pause", "Своё плавное меню паузы (Esc)", true));
    public final BoolSetting themeWidgets = this.add(new BoolSetting("theme_widgets", "Оформлять кнопки и окна игры", true));

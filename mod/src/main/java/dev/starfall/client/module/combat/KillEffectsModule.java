@@ -5,6 +5,8 @@ import dev.starfall.client.module.Category;
 import dev.starfall.client.module.Module;
 import dev.starfall.client.render.CustomEffectsRenderer;
 import dev.starfall.client.render.DroneKillFlight;
+import dev.starfall.client.render.KillFxAudio;
+import dev.starfall.client.render.ShahedKillFlight;
 import dev.starfall.client.setting.BoolSetting;
 import dev.starfall.client.setting.ModeSetting;
 import dev.starfall.client.setting.SliderSetting;
@@ -97,7 +99,8 @@ public class KillEffectsModule extends Module {
       "Молния Зевса 3D",
       "Раскол кристалла 3D",
       "Вихрь сакуры 3D",
-      "Клинок с небес 3D"
+      "Клинок с небес 3D",
+      "Удар Шахеда 3D"
    };
    private static final String[] HIT_SOUNDS = new String[]{"Нет", "Опыт", "Колокол", "Аметист", "Колокольчик", "Пинг", "Крит", "Стекло"};
    private final ModeSetting hitEffect3D = this.add(new ModeSetting("hit_3d", "3D-эффект удара (свой)", 1, HIT_3D_TYPES));
@@ -117,6 +120,7 @@ public class KillEffectsModule extends Module {
    private static int particlesThisTick;
    private static int maxParticles = 200;
    private final ArrayDeque<DroneKillFlight> flights = new ArrayDeque<>();
+   private final ArrayDeque<ShahedKillFlight> shahedFlights = new ArrayDeque<>();
    private ClientWorld effectWorld;
    private long bannerTime;
    private String bannerText = "";
@@ -398,6 +402,16 @@ public class KillEffectsModule extends Module {
                CustomEffectsRenderer.spawnCustomKill(5, pos, k);
                this.sound(pos, SoundEvents.ITEM_MACE_SMASH_GROUND_HEAVY, 0.75F, 0.95F);
                break;
+            case 30:
+               if (this.shahedFlights.size() == 8) {
+                  this.shahedFlights.removeFirst();
+               }
+
+               this.shahedFlights.addLast(new ShahedKillFlight(target, mc.player, k, rnd().nextBoolean()));
+               if (this.killSound.on()) {
+                  KillFxAudio.play("shahed_dive", this.effectVolume.getFloat() / 100.0F, 1.45F);
+               }
+               break;
          }
       }
    }
@@ -508,6 +522,7 @@ public class KillEffectsModule extends Module {
       maxParticles = this.particleBudget.getInt();
       if (mc.world != this.effectWorld || mc.world == null) {
          this.flights.clear();
+         this.shahedFlights.clear();
          CustomEffectsRenderer.clear();
          this.bannerTime = 0L;
       }
@@ -527,21 +542,40 @@ public class KillEffectsModule extends Module {
             iter.remove();
          }
       }
+
+      Iterator<ShahedKillFlight> sIter = this.shahedFlights.iterator();
+      while (sIter.hasNext()) {
+         ShahedKillFlight sf = sIter.next();
+         if (sf.tick()) {
+            CustomEffectsRenderer.spawnDroneExplosion(sf.impact(), sf.strength() * 1.45F);
+            if (this.killSound.on()) {
+               KillFxAudio.play("shahed_boom", this.effectVolume.getFloat() / 100.0F, 1.65F);
+            }
+            this.sound(sf.impact(), (SoundEvent)SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 1.6F, 0.78F);
+         }
+         if (sf.isDone()) {
+            sIter.remove();
+         }
+      }
    }
 
    @Override
    protected void onDisable() {
       this.flights.clear();
+      this.shahedFlights.clear();
       CustomEffectsRenderer.clear();
    }
 
    public void renderFlights(WorldRenderContext context) {
       MinecraftClient mc = MinecraftClient.getInstance();
-      if (!this.flights.isEmpty() && mc.world == this.effectWorld) {
+      if ((!this.flights.isEmpty() || !this.shahedFlights.isEmpty()) && mc.world == this.effectWorld) {
          float partial = mc.getRenderTickCounter().getTickProgress(false);
 
          for (DroneKillFlight flight : this.flights) {
             flight.render(context, partial);
+         }
+         for (ShahedKillFlight sf : this.shahedFlights) {
+            sf.render(context, partial);
          }
       }
    }

@@ -209,6 +209,14 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.5.0 · лаунчер 1.5.7.0 — Item Physics, Небо с Photon, 3D-Эмоции, Хотбар, Портативный плеер и Каталог ресурспаков", [
+    ["Добавлен модуль «Физика предметов (Item Physics)» — выброшенные предметы реалистично кувыркаются в воздухе и ложатся плашмя на поверхность блоков (настраиваемые размер, скорость вращения и покачивание в воде)", "Added Item Physics — dropped items tumble in mid-air and lie flat on block surfaces with configurable scale, spin speed & water bobbing"],
+    ["Добавлена поддержка шейдера Photon / Iris для «Шейдера неба» — кастомное небо Starfall (Пульсар, Космос, Сияние и др.) теперь видно поверх шейдера с точным depth-тестом (режимы Перекрытие и Свечение)", "Added Photon / Iris shader compatibility for Starfall Sky Shader via far-plane depth-tested post-shader compositing"],
+    ["Полностью переделаны Эмоции: настоящая иерархическая 3D-кинематика от таза (суставы больше не отрываются), 10 плавных keyframe-анимаций, новая Студия с живым 3D-превью игрока и режим Радиального Колеса", "Overhauled Emotes with true pelvis-pivot 3D kinematics, 10 keyframe choreographies, a live 3D player preview Studio & Radial Wheel mode"],
+    ["Добавлены 7 стилей хотбара, вертикальная ориентация и свободное перетаскивание хотбара куда угодно в Редакторе HUD + 6 вариаций расположения кнопок в главном меню Minecraft", "Added 7 Hotbar styles, vertical orientation, free drag-anywhere in HUD Editor + 6 Title Screen button layouts"],
+    ["Добавлен 3D-эффект убийства «Удар Шахеда 3D» с пикированием прямо в цель, мощным 3D-взрывом и громкими студийными HD-звуками", "Added 3D Delta-Wing Strike kill effect with terminal dive, massive 3D explosion & loud HD impact audio"],
+    ["Встроенный плеер переделан в портативный перетаскиваемый виджет (без затемнения мира!) с авто-захватом треков и поддержкой Spotify, SoundCloud, YouTube Music и WAV", "Redesigned music player into a draggable portable widget with live Now Playing detection for Spotify, SoundCloud, YouTube Music & WAV"],
+    ["Улучшен «Прицел» (9 форм, 5 пресетов, динамический разлёт, смена цвета на врагах/мобах, вспышка попадания и индикатор перезарядки) + добавлен встроенный каталог ресурспаков Modrinth & CurseForge прямо в окне «Пакеты ресурсов» с установкой и включением в 1 клик!", "Upgraded Crosshair (9 shapes, presets, dynamic spread, target colors, hit flash, cooldown arc) + added an in-game Modrinth & CurseForge Resource Pack Catalog right inside Resource Packs with 1-click install & apply"]]],
   ["Starfall 1.4.4.0 · лаунчер 1.5.6.0 — Mini Me, Пульсар, Motion Blur, Сетевые Эмоции и Новые Мини-игры", [
     ["Улучшены все 6 питомцев (более детализированные 3D-модели, моргание, крылья, блики) и добавлены 2 новых компаньона: «Mini Me (мой скин)» — миниатюрная копия твоего реального скина (повторяет эмоции!), и «Мини-Пульсар» с нейтронным ядром, джетами и аккреционным диском", "Upgraded all 6 companions with richer 3D detail and added 2 new companions: Mini Me (your own miniature Minecraft skin that mirrors your emotes!) and Mini Pulsar with neutron core, polar jets & accretion disk"],
     ["Добавлено настраиваемое GPU-размытие движения (Motion Blur): режимы «Поворот камеры», «Накопление (Шлейф)» и «Комбинированный», сила, сглаживание, число сэмплов и радиальное размытие при спринте", "Added configurable GPU Motion Blur (Camera Turn, Frame Trail, Combined modes) with strength, smoothness, samples, and sprint radial blur sliders"],
@@ -1248,7 +1256,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.6.0";
+const DISTRIBUTION_VERSION = "1.5.7.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

@@ -12,10 +12,12 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.starfall.client.StarfallClient;
 import dev.starfall.client.module.ModuleManager;
 import dev.starfall.client.module.game.SkyModule;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.util.Identifier;
@@ -23,13 +25,15 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
+import java.lang.reflect.Method;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 /**
  * Draws a cube around the camera with a custom GLSL shader (assets/starfall/shaders/core/sky_shader.*).
- * The shader computes the sky from the view direction; parameters are passed through the
- * DynamicTransforms block (ColorModulator = time, style, alpha, night; ModelOffset = hue, speed).
+ * Also supports Iris / Photon shaderpacks by rendering on the far depth plane (z = 0.999999)
+ * with LEQUAL depth test right after Iris finishes its final composite pass, so Starfall skies
+ * (Pulsar, Space, Aurora, etc.) remain visible even when Photon Shaders are active!
  */
 public final class SkyShaderRenderer {
 	private static final float SIZE = 50f;
@@ -46,6 +50,28 @@ public final class SkyShaderRenderer {
 		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.QUADS)
 		.build();
 
+	private static final RenderPipeline PIPELINE_SHADER_OVER = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+		.withLocation(Identifier.of(StarfallClient.MOD_ID, "pipeline/sky_shader_over"))
+		.withVertexShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader_depth"))
+		.withFragmentShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader"))
+		.withBlend(BlendFunction.TRANSLUCENT)
+		.withDepthWrite(false)
+		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+		.withCull(false)
+		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.QUADS)
+		.build();
+
+	private static final RenderPipeline PIPELINE_SHADER_ADD = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+		.withLocation(Identifier.of(StarfallClient.MOD_ID, "pipeline/sky_shader_add"))
+		.withVertexShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader_depth"))
+		.withFragmentShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader"))
+		.withBlend(BlendFunction.ADDITIVE)
+		.withDepthWrite(false)
+		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+		.withCull(false)
+		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.QUADS)
+		.build();
+
 	/** Horizon colour of each full-sky style (aurora is an overlay and keeps vanilla fog). */
 	private static final float[][] HORIZON = {
 		null,
@@ -56,7 +82,6 @@ public final class SkyShaderRenderer {
 		null, null, null, null, null,
 		{0.02f, 0.05f, 0.14f}
 	};
-	/** Blend factor and colour the fog should take on, updated each frame the sky is drawn. */
 	private static volatile float fogBlend;
 	private static volatile float fogR, fogG, fogB;
 
@@ -64,7 +89,56 @@ public final class SkyShaderRenderer {
 	private static int indexCount;
 	private static boolean failed;
 
+	// Cached Iris API reflection handle (zero overhead if Iris is absent)
+	private static boolean irisChecked;
+	private static Object irisApi;
+	private static Method irisInUse;
+	private static long lastIrisPollMs;
+	private static boolean cachedShaderActive;
+
+	private static volatile int lastSkyColor = -1;
+	private static volatile long lastSkyColorMs;
+
 	private SkyShaderRenderer() {
+	}
+
+	/** Detects whether Iris (with Photon or any other shaderpack) is currently active. */
+	public static boolean isExternalShaderActive() {
+		long now = System.currentTimeMillis();
+		if (now - lastIrisPollMs < 400L) return cachedShaderActive;
+		lastIrisPollMs = now;
+		if (!irisChecked) {
+			irisChecked = true;
+			if (FabricLoader.getInstance().isModLoaded("iris")) {
+				try {
+					Class<?> cls = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+					irisApi = cls.getMethod("getInstance").invoke(null);
+					irisInUse = cls.getMethod("isShaderPackInUse");
+				} catch (Throwable ignored) {
+					irisApi = null;
+					irisInUse = null;
+				}
+			}
+		}
+		if (irisApi != null && irisInUse != null) {
+			try {
+				cachedShaderActive = Boolean.TRUE.equals(irisInUse.invoke(irisApi));
+				return cachedShaderActive;
+			} catch (Throwable ignored) {
+			}
+		}
+		cachedShaderActive = false;
+		return false;
+	}
+
+	/** True when the post-world depth-tested pass should draw the Starfall sky over Photon/Iris. */
+	public static boolean usePostShaderPass() {
+		SkyModule sky = ModuleManager.SKY;
+		if (sky == null || !sky.isEnabled() || failed) return false;
+		int mode = sky.shaderCompat.get();
+		if (mode == 2) return false; // only without shaders
+		if (mode == 1) return true;  // always post-shader overlay
+		return isExternalShaderActive(); // auto detect Iris / Photon
 	}
 
 	private static void ensureCube() {
@@ -72,7 +146,6 @@ public final class SkyShaderRenderer {
 		try (BufferAllocator allocator = BufferAllocator.fixedSized(24 * VertexFormats.POSITION.getVertexSize())) {
 			BufferBuilder b = new BufferBuilder(allocator, VertexFormat.DrawMode.QUADS, VertexFormats.POSITION);
 			float s = SIZE;
-			// six faces of a cube centred on the camera
 			quad(b, -s, -s, -s, s, -s, -s, s, s, -s, -s, s, -s);
 			quad(b, -s, -s, s, -s, s, s, s, s, s, s, -s, s);
 			quad(b, -s, -s, -s, -s, s, -s, -s, s, s, -s, -s, s);
@@ -104,8 +177,7 @@ public final class SkyShaderRenderer {
 		fogBlend = Math.min(1f, alpha);
 	}
 
-	/** Pull vanilla's fog colour towards the custom sky's horizon so terrain and sky meet without a white band. */
-	public static void tintFog(org.joml.Vector4f fog) {
+	public static void tintFog(Vector4f fog) {
 		if (!ModuleManager.SKY.isEnabled()) {
 			fogBlend = 0f;
 			return;
@@ -117,25 +189,65 @@ public final class SkyShaderRenderer {
 		fog.z += (fogB - fog.z) * k;
 	}
 
-	/** Opacity the sky layer was drawn with last frame. */
-	private static float lastAlpha;
-
-	/** With the Starfall sky on, the vanilla dark "void" below the horizon is simply not drawn (never painted black). */
 	public static boolean coversWholeSky() {
 		return ModuleManager.SKY.isEnabled() && !failed;
 	}
 
-	/** Sun rotation (radians) of the frame, from SkyRendering.renderCelestialBodies. */
 	public static volatile float sunAngle;
 
-	/** Weirdcore has no sun or moon; Minecraft weirdcore replaces them with missing-texture squares (drawn by the shader). */
 	public static boolean hidesSunAndMoon() {
 		SkyModule sky = ModuleManager.SKY;
 		int st = sky.style.get();
 		return sky.isEnabled() && !failed && (st == 7 || st == 8 || st == 10);
 	}
 
+	/** Standard pre-world sky pass (used when no Iris/Photon shaderpack is overriding the sky). */
 	public static void render(int skyColor) {
+		lastSkyColor = skyColor;
+		lastSkyColorMs = System.currentTimeMillis();
+		if (usePostShaderPass()) return;
+		renderInternal(skyColor, RenderSystem.getModelViewMatrix(), PIPELINE, 1.0f);
+	}
+
+	/**
+	 * Post-shader sky pass for Photon / Iris shaderpacks:
+	 * Runs right after Iris finishes its final composite pass into the main framebuffer,
+	 * using LEQUAL depth test at far plane z = 0.999999 so terrain, hands, water & entities
+	 * stay crisp in front while Starfall's sky shines seamlessly across the sky!
+	 */
+	public static void renderPostShader() {
+		if (!usePostShaderPass()) return;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.world == null || mc.player == null) return;
+
+		Camera cam = mc.gameRenderer.getCamera();
+		Matrix4f view = new Matrix4f()
+			.rotateX((float) Math.toRadians(cam.getPitch()))
+			.rotateY((float) Math.toRadians(cam.getYaw() + 180f));
+
+		int skyColor = (System.currentTimeMillis() - lastSkyColorMs < 500L && lastSkyColor != -1)
+			? lastSkyColor
+			: estimateSkyColor(mc);
+
+		SkyModule sky = ModuleManager.SKY;
+		RenderPipeline pipe = sky.shaderBlend.is(1) ? PIPELINE_SHADER_ADD : PIPELINE_SHADER_OVER;
+		float opacityMul = sky.shaderOpacity.getFloat() / 100f;
+		renderInternal(skyColor, view, pipe, opacityMul);
+	}
+
+	private static int estimateSkyColor(MinecraftClient mc) {
+		long time = mc.world.getTimeOfDay() % 24000L;
+		// Day is ~0..12000, night is ~13000..23000
+		float dayFactor;
+		if (time < 12000L) dayFactor = 1f;
+		else if (time < 13500L) dayFactor = 1f - (time - 12000L) / 1500f;
+		else if (time < 22500L) dayFactor = 0f;
+		else dayFactor = (time - 22500L) / 1500f;
+		int v = Math.round(12 + dayFactor * 180);
+		return (v << 16) | (v << 8) | Math.min(255, v + 30);
+	}
+
+	private static void renderInternal(int skyColor, Matrix4f modelView, RenderPipeline pipeline, float alphaScale) {
 		SkyModule sky = ModuleManager.SKY;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (!sky.isEnabled() || failed || mc.world == null) return;
@@ -143,18 +255,17 @@ public final class SkyShaderRenderer {
 		float r = (skyColor >> 16 & 255) / 255f, g = (skyColor >> 8 & 255) / 255f, bl = (skyColor & 255) / 255f;
 		float luminance = 0.2126f * r + 0.7152f * g + 0.0722f * bl;
 		float night = 1f - Math.min(1f, Math.max(0f, (luminance - 0.04f) / 0.5f));
-		float alpha = sky.intensity.getFloat() / 100f;
+		float alpha = (sky.intensity.getFloat() / 100f) * alphaScale;
 		if (sky.nightOnly.on() && !sky.daySky()) alpha *= night;
 		if (sky.rainFade.on()) alpha *= 1f - mc.world.getRainGradient(1f);
 		updateFog(sky, alpha);
-		lastAlpha = alpha;
 		if (alpha < 0.01f) return;
 
 		float time = ((System.nanoTime() - START) / 1_000_000_000f) % 7200f;
 		try {
 			ensureCube();
 			GpuBufferSlice uniforms = RenderSystem.getDynamicUniforms().write(
-				RenderSystem.getModelViewMatrix(),
+				modelView,
 				new Vector4f(time, sky.style.get(), alpha, night),
 				new Vector3f(sky.hue.getFloat() / 360f, sky.speed.getFloat(), sunAngle),
 				new Matrix4f());
@@ -163,7 +274,7 @@ public final class SkyShaderRenderer {
 			RenderSystem.ShapeIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
 			try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "Starfall animated sky", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
-				pass.setPipeline(PIPELINE);
+				pass.setPipeline(pipeline);
 				RenderSystem.bindDefaultUniforms(pass);
 				pass.setUniform("DynamicTransforms", uniforms);
 				pass.setVertexBuffer(0, cube);
