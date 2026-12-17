@@ -9,7 +9,8 @@ import dev.starfall.client.setting.SliderSetting;
 /** Animated 3D voxel companion that walks or floats beside the player. */
 public class CompanionModule extends Module {
 	public final ModeSetting companion = add(new ModeSetting("companion", "Компаньон", 0,
-		"Звёздный дух", "Мини-дракон", "Котёнок", "Дрон-спутник", "Фея-огонёк", "Астральный лис"));
+		"Звёздный дух", "Мини-дракон", "Котёнок", "Дрон-спутник", "Фея-огонёк", "Астральный лис",
+		"Mini Me (мой скин)", "Мини-Пульсар"));
 	public final ModeSetting side = add(new ModeSetting("side", "Позиция", 0, "Справа", "Слева", "Позади"));
 	public final SliderSetting size = add(new SliderSetting("size", "Размер", 0.5, 1.8, 0.05, 1.0, "x"));
 	public final SliderSetting distance = add(new SliderSetting("distance", "Дистанция", 0.7, 2.4, 0.1, 1.2, " бл"));
@@ -22,9 +23,9 @@ public class CompanionModule extends Module {
 		super("companion", "Компаньон", "Анимированный 3D-спутник, который всегда ходит и летает рядом с тобой", Category.VISUAL, false);
 	}
 
-	/** Walking ground companions (Cat, Astral Fox) vs flying companions. */
+	/** Walking ground companions (Cat, Astral Fox, Mini Me) vs flying companions. */
 	public boolean walksOnGround() {
 		int t = companion.get();
-		return t == 2 || t == 5;
+		return t == 2 || t == 5 || t == 6;
 	}
 }

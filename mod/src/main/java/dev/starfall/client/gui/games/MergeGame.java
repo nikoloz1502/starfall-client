@@ -11,9 +11,15 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
-/** Slide and merge equal ores on a 4×4 grid: cobblestone → coal → … → nether star → beacon. */
+/**
+ * Smooth 60-FPS Minecraft Ore 2048:
+ * True sliding tile interpolation between cells, elastic merge pop, glowing high-tier ores,
+ * sparkle bursts & floating score popups.
+ */
 public class MergeGame extends GameScreen {
 	private static final ItemStack[] TIERS = {
 		new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COAL), new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.IRON_INGOT),
@@ -21,11 +27,22 @@ public class MergeGame extends GameScreen {
 		new ItemStack(Items.DIAMOND), new ItemStack(Items.NETHERITE_INGOT), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.BEACON),
 		new ItemStack(Items.DRAGON_EGG)
 	};
+	private static final int[] TIER_COLORS = {
+		0xFF6B7078, 0xFF3E424A, 0xFFC7734B, 0xFFAEB5C0,
+		0xFFE8BE43, 0xFFD9444B, 0xFF3F6BE0, 0xFF39C96E,
+		0xFF3FD8E8, 0xFF5D4C59, 0xFFE6DCFF, 0xFF7CF2FF,
+		0xFFA855F7
+	};
 	private static final int N = 4;
+	private static final float SLIDE_DUR = 0.13f;
 
-	private int[][] grid = new int[N][N]; // 0 empty, otherwise tier+1
+	private record Slide(int fromX, int fromY, int toX, int toY, int tier) {}
+
+	private int[][] grid = new int[N][N];
 	private float[][] pop = new float[N][N];
-	private int score;
+	private final List<Slide> slides = new ArrayList<>();
+	private float slideT = 1f;
+	private int score, maxTier = 1;
 	private boolean over;
 	private final Random random = new Random();
 	private long last = System.nanoTime();
@@ -38,8 +55,12 @@ public class MergeGame extends GameScreen {
 	private void reset() {
 		grid = new int[N][N];
 		pop = new float[N][N];
+		slides.clear();
+		slideT = 1f;
 		score = 0;
+		maxTier = 1;
 		over = false;
+		clearEffects();
 		spawn();
 		spawn();
 	}
@@ -49,24 +70,45 @@ public class MergeGame extends GameScreen {
 		for (int[] r : grid) for (int v : r) if (v == 0) free++;
 		if (free == 0) return;
 		int k = random.nextInt(free);
-		for (int x = 0; x < N; x++)
-			for (int y = 0; y < N; y++)
+		for (int x = 0; x < N; x++) {
+			for (int y = 0; y < N; y++) {
 				if (grid[x][y] == 0 && k-- == 0) {
 					grid[x][y] = random.nextInt(10) == 0 ? 2 : 1;
-					pop[x][y] = 0.4f;
+					pop[x][y] = -0.6f; // negative = smooth scale-in from 0.4 -> 1.0
 				}
+			}
+		}
 	}
 
-	/** Slides toward (dx, dy); returns true if anything moved. */
+	private int boardCell() {
+		return Math.min(54, (Math.min(contentH() - 12, 224)) / N);
+	}
+
+	private int boardX() {
+		return contentX() + 8;
+	}
+
+	private int boardY() {
+		return contentY() + (contentH() - boardCell() * N) / 2;
+	}
+
 	private boolean move(int dx, int dy) {
 		boolean moved = false;
 		boolean[][] merged = new boolean[N][N];
-		int start = dx > 0 || dy > 0 ? N - 1 : 0, step = dx > 0 || dy > 0 ? -1 : 1;
+		slides.clear();
+		int c = boardCell(), bx = boardX(), by = boardY();
+		int highestMerge = 0;
+
+		int start = dx > 0 || dy > 0 ? N - 1 : 0;
+		int step = dx > 0 || dy > 0 ? -1 : 1;
 		for (int i = 0; i < N; i++) {
 			for (int j = start; j >= 0 && j < N; j += step) {
-				int x = dx != 0 ? j : i, y = dy != 0 ? j : i;
-				if (grid[x][y] == 0) continue;
+				int x = dx != 0 ? j : i;
+				int y = dy != 0 ? j : i;
+				int origTier = grid[x][y];
+				if (origTier == 0) continue;
 				int cx = x, cy = y;
+				boolean didMerge = false;
 				while (true) {
 					int nx = cx + dx, ny = cy + dy;
 					if (nx < 0 || ny < 0 || nx >= N || ny >= N) break;
@@ -81,23 +123,48 @@ public class MergeGame extends GameScreen {
 						grid[cx][cy] = 0;
 						merged[nx][ny] = true;
 						pop[nx][ny] = 1f;
-						score += 1 << grid[nx][ny];
+						int newTier = grid[nx][ny];
+						maxTier = Math.max(maxTier, newTier);
+						highestMerge = Math.max(highestMerge, newTier);
+						int pts = 1 << newTier;
+						score += pts;
+						float px = bx + (nx + 0.5f) * c;
+						float py = by + (ny + 0.5f) * c;
+						int col = TIER_COLORS[Math.min(TIER_COLORS.length - 1, newTier - 1)];
+						spawnParticles(px, py, col, 8 + Math.min(12, newTier * 2), 62f, 80f);
+						spawnPopup(px, py - 6, "+" + pts, newTier >= 8 ? 0xFF7CF2FF : 0xFFFFEB85);
+						cx = nx;
+						cy = ny;
 						moved = true;
+						didMerge = true;
 						break;
 					} else break;
 				}
+				if (cx != x || cy != y) {
+					slides.add(new Slide(x, y, cx, cy, didMerge ? origTier : grid[cx][cy]));
+				}
+			}
+		}
+		if (moved) {
+			slideT = 0f;
+			if (highestMerge > 0) {
+				sfxChime(0.85f + Math.min(0.8f, highestMerge * 0.08f));
+				if (highestMerge >= 7) shake(1.8f + (highestMerge - 6) * 0.4f);
+			} else {
+				sfxPlace(1.35f);
 			}
 		}
 		return moved;
 	}
 
 	private boolean canMove() {
-		for (int x = 0; x < N; x++)
+		for (int x = 0; x < N; x++) {
 			for (int y = 0; y < N; y++) {
 				if (grid[x][y] == 0) return true;
 				if (x + 1 < N && grid[x + 1][y] == grid[x][y]) return true;
 				if (y + 1 < N && grid[x][y + 1] == grid[x][y]) return true;
 			}
+		}
 		return false;
 	}
 
@@ -107,9 +174,32 @@ public class MergeGame extends GameScreen {
 			spawn();
 			if (!canMove()) {
 				over = true;
+				shake(3.5f);
 				submit(score, false);
 			}
 		}
+	}
+
+	private void drawOreTile(DrawContext ctx, float px, float py, int cell, int tier, float scale, float a) {
+		int idx = Math.max(0, Math.min(TIERS.length - 1, tier - 1));
+		int col = TIER_COLORS[idx];
+		float inner = (cell - 4) * scale;
+		int ix = Math.round(px + (cell - inner) * 0.5f);
+		int iy = Math.round(py + (cell - inner) * 0.5f);
+		int is = Math.max(8, Math.round(inner));
+
+		if (Theme.glow && tier >= 8) {
+			Render.glow(ctx, ix, iy, is, is, col, 0.55f * a);
+		}
+		mcTile(ctx, ix, iy, is, is, Render.withAlpha(col, 210), a);
+		ctx.fillGradient(ix + 1, iy + 1, ix + is - 1, iy + is - 1,
+			Render.mulAlpha(0x30FFFFFF, a), Render.mulAlpha(0x38000000, a));
+
+		if (a > 0.45f) {
+			iconCentered(ctx, TIERS[idx], px + cell * 0.5f, py + cell * 0.42f, is * 0.54f, 0f);
+		}
+		String num = String.valueOf(1 << tier);
+		ctx.drawCenteredTextWithShadow(textRenderer, num, Math.round(px + cell * 0.5f), iy + is - 11, Render.mulAlpha(0xFFFFFFFF, a));
 	}
 
 	@Override
@@ -117,45 +207,106 @@ public class MergeGame extends GameScreen {
 		long now = System.nanoTime();
 		float dt = Math.min(0.05f, (now - last) / 1e9f);
 		last = now;
-		int size = Math.min(contentH() - 6, 200), cell = (size - 10) / N;
-		int bx = contentX() + 6, by = contentY() + 2;
-		Render.round(ctx, bx - 4, by - 4, cell * N + 10, cell * N + 10, Render.mulAlpha(0x50000000, a), 4);
-		for (int x = 0; x < N; x++)
+		tickEffects(dt);
+
+		if (slideT < 1f) {
+			slideT = Math.min(1f, slideT + dt / SLIDE_DUR);
+			if (slideT >= 1f) slides.clear();
+		}
+
+		int c = boardCell();
+		int bw = c * N;
+		int bx = boardX() + shakeX(), by = boardY() + shakeY();
+
+		mcFrame(ctx, bx - 2, by - 2, bw + 4, bw + 4, a);
+		for (int x = 0; x < N; x++) {
 			for (int y = 0; y < N; y++) {
-				int px = bx + x * cell + 1, py = by + y * cell + 1;
-				Render.round(ctx, px, py, cell - 2, cell - 2, Render.mulAlpha(Theme.CARD, a), 3);
-				int v = grid[x][y];
-				if (v == 0) continue;
-				pop[x][y] = Math.max(0, pop[x][y] - dt * 4);
-				float s = 2f + pop[x][y] * 0.5f;
-				int tint = Render.hsv((v * 0.083f) % 1f, 0.45f, 0.5f);
-				Render.round(ctx, px, py, cell - 2, cell - 2, Render.mulAlpha(Render.withAlpha(tint, 150), a), 3);
-				var m = ctx.getMatrices();
-				m.pushMatrix();
-				m.translate(px + (cell - 2) / 2f - 8 * s, py + (cell - 2) / 2f - 8 * s - 3);
-				m.scale(s, s);
-				if (a > 0.5f) ctx.drawItem(TIERS[v - 1], 0, 0);
-				m.popMatrix();
-				ctx.drawCenteredTextWithShadow(textRenderer, String.valueOf(1 << v), px + (cell - 2) / 2, py + cell - 13, Render.mulAlpha(0xFFFFFFFF, a));
+				mcSlot(ctx, bx + x * c + 2, by + y * c + 2, c - 4, c - 4, a);
 			}
-		int sx = bx + cell * N + 20;
-		stat(ctx, L.t("Очки"), String.valueOf(score), sx, by + 4, a);
-		stat(ctx, L.t("Рекорд"), String.valueOf(Math.max(best(), score)), sx, by + 30, a);
-		ctx.drawText(textRenderer, L.t("Стрелки / WASD — сдвиг"), sx, by + 60, Render.mulAlpha(Theme.SUBTEXT, a), false);
-		ctx.drawText(textRenderer, L.t("Две одинаковые руды"), sx, by + 76, Render.mulAlpha(Theme.SUBTEXT, a), false);
-		ctx.drawText(textRenderer, L.t("сливаются в следующую."), sx, by + 86, Render.mulAlpha(Theme.SUBTEXT, a), false);
-		ctx.drawText(textRenderer, L.t("Цель — звезда Незера!"), sx, by + 96, Render.mulAlpha(Theme.accent, a), false);
-		for (int i = 0; i < 11; i++) icon(ctx, TIERS[i], sx + i * 14, by + 112, 12);
-		button(ctx, L.t("Заново"), sx, by + 134, 80, mx, my, a);
-		if (over) overlay(ctx, bx, by + cell * N / 2 - 20, cell * N, 40, L.t("Ходов нет"), L.t("Очки: ") + score, a);
+		}
+
+		// While sliding, draw moving tiles smoothly interpolated; otherwise draw stationary grid with elastic pop
+		if (slideT < 1f && !slides.isEmpty()) {
+			float ease = Render.easeOut(slideT);
+			boolean[][] movingDst = new boolean[N][N];
+			for (Slide s : slides) movingDst[s.toX()][s.toY()] = true;
+			for (int x = 0; x < N; x++) {
+				for (int y = 0; y < N; y++) {
+					int v = grid[x][y];
+					if (v != 0 && !movingDst[x][y] && pop[x][y] >= 0f) {
+						drawOreTile(ctx, bx + x * c, by + y * c, c, v, 1f, a);
+					}
+				}
+			}
+			for (Slide s : slides) {
+				float fx = bx + (s.fromX() + (s.toX() - s.fromX()) * ease) * c;
+				float fy = by + (s.fromY() + (s.toY() - s.fromY()) * ease) * c;
+				drawOreTile(ctx, fx, fy, c, s.tier(), 1f, a);
+			}
+		} else {
+			for (int x = 0; x < N; x++) {
+				for (int y = 0; y < N; y++) {
+					int v = grid[x][y];
+					if (v == 0) continue;
+					float p = pop[x][y];
+					float scale = 1f;
+					if (p > 0f) {
+						pop[x][y] = Math.max(0f, p - dt * 5.2f);
+						scale = 1f + (float) Math.sin(p * Math.PI) * 0.16f;
+					} else if (p < 0f) {
+						pop[x][y] = Math.min(0f, p + dt * 5.2f);
+						scale = 1f + pop[x][y];
+					}
+					drawOreTile(ctx, bx + x * c, by + y * c, c, v, Math.max(0.35f, scale), a);
+				}
+			}
+		}
+
+		// Right info panel
+		int sx = bx + bw + 16;
+		int panelW = Math.max(120, contentX() + contentW() - sx - 2);
+		statCard(ctx, L.t("Очки"), String.valueOf(score), sx, by, panelW, 0xFFFFEB85, a);
+		statCard(ctx, L.t("Рекорд"), String.valueOf(Math.max(best(), score)), sx, by + 30, panelW, Theme.accent, a);
+
+		ctx.drawText(textRenderer, L.t("Стрелки / WASD — сдвиг"), sx, by + 64, Render.mulAlpha(Theme.SUBTEXT, a), false);
+		ctx.drawText(textRenderer, L.t("Соединяй одинаковые руды"), sx, by + 76, Render.mulAlpha(Theme.SUBTEXT, a), false);
+		ctx.drawText(textRenderer, L.t("Цель — Звезда Незера!"), sx, by + 88, Render.mulAlpha(Theme.accent, a), false);
+
+		// Ore progression bar in Minecraft slots
+		ctx.drawText(textRenderer, L.t("Цепочка руд:"), sx, by + 106, Render.mulAlpha(Theme.MUTED, a), false);
+		int colsProg = 6;
+		int slotS = 20;
+		for (int i = 0; i < 12; i++) {
+			int colI = i % colsProg;
+			int rowI = i / colsProg;
+			int ix = sx + colI * (slotS + 3);
+			int iy = by + 118 + rowI * (slotS + 3);
+			mcSlot(ctx, ix, iy, slotS, slotS, a);
+			boolean unlocked = (i + 1) <= maxTier;
+			if (unlocked) {
+				ctx.fill(ix + 1, iy + 1, ix + slotS - 1, iy + slotS - 1, Render.mulAlpha(Render.withAlpha(TIER_COLORS[i], 64), a));
+			}
+			if (a > 0.45f) {
+				iconCentered(ctx, TIERS[i], ix + slotS * 0.5f, iy + slotS * 0.5f, unlocked ? 14f : 11f, 0f);
+				if (!unlocked) ctx.fill(ix + 1, iy + 1, ix + slotS - 1, iy + slotS - 1, Render.mulAlpha(0x880D1118, a));
+			}
+		}
+
+		button(ctx, L.t("Заново"), sx, by + 170, Math.min(96, panelW), mx, my, a);
+
+		renderEffects(ctx, a);
+
+		if (over) overlay(ctx, bx + 8, by + bw / 2 - 22, bw - 16, 44, L.t("Ходов нет"), L.t("Очки: ") + score, a);
 	}
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
-		int size = Math.min(contentH() - 6, 200), cell = (size - 10) / N;
-		int sx = contentX() + 6 + cell * N + 20, by = contentY() + 2;
-		if (Render.inside(click.x(), click.y(), sx, by + 134, 80, 16)) {
+		int c = boardCell();
+		int sx = boardX() + c * N + 16;
+		int by = boardY();
+		int panelW = Math.max(120, contentX() + contentW() - sx - 2);
+		if (Render.inside(click.x(), click.y(), sx, by + 170, Math.min(96, panelW), 16)) {
 			click();
 			reset();
 			return true;

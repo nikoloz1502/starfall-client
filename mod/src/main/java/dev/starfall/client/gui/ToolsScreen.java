@@ -1,5 +1,7 @@
 package dev.starfall.client.gui;
 
+import dev.starfall.client.emotes.EmoteScreen;
+import dev.starfall.client.emotes.Emotes;
 import dev.starfall.client.gui.games.GamesScreen;
 import dev.starfall.client.hotkeys.Hotkeys;
 import dev.starfall.client.hotkeys.HotkeysScreen;
@@ -26,12 +28,13 @@ import org.joml.Matrix3x2fStack;
 public class ToolsScreen extends StarfallWindow {
    private static final ItemStack[] ICONS = new ItemStack[]{
       new ItemStack(Items.TNT),
+      new ItemStack(Items.ARMOR_STAND),
       new ItemStack(Items.PLAYER_HEAD),
       new ItemStack(Items.TRIPWIRE_HOOK),
       new ItemStack(Items.ENDER_EYE),
       new ItemStack(Items.NOTE_BLOCK)
    };
-   private static final String[] NAMES = new String[]{"Мини-игры", "Друзья", "Горячие клавиши", "Повторы", "Музыка"};
+   private static final String[] NAMES = new String[]{"Мини-игры", "Эмоции", "Друзья", "Горячие клавиши", "Повторы", "Музыка"};
    private String message = "";
    private List<Path> clips = List.of();
    private int scroll;
@@ -87,10 +90,11 @@ public class ToolsScreen extends StarfallWindow {
 
          String sub = switch (i) {
             case 0 -> L.t("6 игр");
-            case 1 -> Friends.all().size() + L.t(" в списке");
-            case 2 -> Hotkeys.all().size() + L.t(" назначено");
+            case 1 -> Emotes.ALL.size() + L.t(" танцев");
+            case 2 -> Friends.all().size() + L.t(" в списке");
+            case 3 -> Hotkeys.all().size() + L.t(" назначено");
             default -> this.clips.size() + L.t(" сохранено");
-            case 4 -> "Spotify";
+            case 5 -> "Spotify";
          };
          ctx.drawCenteredTextWithShadow(this.textRenderer, sub, tx + this.tileW() / 2, y + 46, Render.mulAlpha(Theme.MUTED, a));
       }
@@ -164,10 +168,11 @@ public class ToolsScreen extends StarfallWindow {
 
                this.client.setScreen((Screen)(switch (i) {
                   case 0 -> new GamesScreen(this);
-                  case 1 -> new FriendsScreen(this);
-                  case 2 -> new HotkeysScreen(this);
+                  case 1 -> new EmoteScreen(this);
+                  case 2 -> new FriendsScreen(this);
+                  case 3 -> new HotkeysScreen(this);
                   default -> this;
-                  case 4 -> new MusicScreen(this);
+                  case 5 -> new MusicScreen(this);
                }));
                return true;
             }

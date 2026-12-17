@@ -79,8 +79,10 @@ public final class ModuleManager {
    public static final SkyModule SKY = add(new SkyModule());
    public static final BlockOutlineModule BLOCK_OUTLINE = add(new BlockOutlineModule());
    public static final ColorGradeModule COLOR_GRADE = add(new ColorGradeModule());
+   public static final dev.starfall.client.module.visual.MotionBlurModule MOTION_BLUR = add(new dev.starfall.client.module.visual.MotionBlurModule());
    public static final CameraShakeModule CAMERA_SHAKE = add(new CameraShakeModule());
    public static final CosmeticsModule COSMETICS = add(new CosmeticsModule());
+   public static final dev.starfall.client.module.visual.EmotesModule EMOTES = add(new dev.starfall.client.module.visual.EmotesModule());
    public static final dev.starfall.client.module.visual.SkinsModule SKINS = add(new dev.starfall.client.module.visual.SkinsModule());
    public static final dev.starfall.client.module.visual.GlintModule GLINT = add(new dev.starfall.client.module.visual.GlintModule());
    public static final dev.starfall.client.module.visual.CompanionModule COMPANION = add(new dev.starfall.client.module.visual.CompanionModule());

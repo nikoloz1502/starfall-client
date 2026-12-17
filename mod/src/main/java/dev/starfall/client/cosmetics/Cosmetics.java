@@ -29,6 +29,7 @@ public final class Cosmetics {
       "Телевизор (Weirdcore)",
       "Лагающая голова (MC Weirdcore)",
       "Оленьи рога",
+      "Пульсар (Корона)",
       "Панама «Израиль»"
    };
    public static final String[] WINGS = new String[]{
@@ -44,6 +45,7 @@ public final class Cosmetics {
       "Помехи (Weirdcore)",
       "Пропавшая текстура",
       "Ёлочные с гирляндой",
+      "Пульсарные",
       "Крылья «Средиземноморье»"
    };
    public static final String[] AURAS = new String[]{
@@ -61,6 +63,7 @@ public final class Cosmetics {
       "Пепел и помехи (Weirdcore)",
       "Лаг тела (MC Weirdcore)",
       "Фейерверк",
+      "Пульсар",
       "Аура «Маген Давид»"
    };
    private static final Map<String, Cosmetics.Set> REMOTE = new HashMap<>();

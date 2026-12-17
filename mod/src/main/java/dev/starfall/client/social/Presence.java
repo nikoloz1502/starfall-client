@@ -86,9 +86,17 @@ public final class Presence {
 
 	// ------------------------------------------------------------------ client tick
 
+	public static void notifyEmoteChanged() {
+		lastPayload = null;
+		publishNow = true;
+	}
+
 	public static void tick(MinecraftClient mc) {
 		var cos = ModuleManager.COSMETICS;
-		boolean on = cos.isEnabled() && (cos.shareAll.on() || cos.showAll.on());
+		var emo = ModuleManager.EMOTES;
+		boolean cosOn = cos.isEnabled() && (cos.shareAll.on() || cos.showAll.on());
+		boolean emoOn = emo != null && emo.isEnabled() && (emo.shareEmotes.on() || emo.showOthers.on());
+		boolean on = cosOn || emoOn;
 		ServerInfo server = mc.getCurrentServerEntry();
 		String base = null;
 		if (on && server != null && mc.getNetworkHandler() != null && mc.player != null && !mc.isInSingleplayer()) {
@@ -97,12 +105,20 @@ public final class Presence {
 		if (base == null ? wantBase != null : !base.equals(wantBase)) {
 			wantBase = base;
 			USERS.clear();
+			dev.starfall.client.emotes.Emotes.clearRemote();
 			lastPayload = null;
 			closeSocket(); // the worker reconnects to the new topic (or stays idle)
 		}
 		if (base == null) return;
 		me = mc.player.getUuid();
-		String now = cos.shareAll.on() ? Cosmetics.encode(Cosmetics.mine()) : null;
+		boolean shareCos = cos.isEnabled() && cos.shareAll.on();
+		boolean shareEmo = emo != null && emo.isEnabled() && emo.shareEmotes.on();
+		String now = null;
+		if (shareCos || shareEmo) {
+			String cosStr = shareCos ? Cosmetics.encode(Cosmetics.mine()) : "0,0,0";
+			String emoStr = shareEmo ? dev.starfall.client.emotes.Emotes.encodeLocal() : "";
+			now = emoStr.isEmpty() ? cosStr : (cosStr + "|" + emoStr);
+		}
 		long t = System.currentTimeMillis();
 		if (!java.util.Objects.equals(now, lastPayload) || t - lastPublishRequest > REFRESH_MS) {
 			lastPayload = now;
@@ -232,6 +248,7 @@ public final class Presence {
 		int len = data.length - pos;
 		if (len <= 0) {
 			USERS.remove(id);
+			dev.starfall.client.emotes.Emotes.setRemote(id, null);
 			return;
 		}
 		if (len > 256) return;
@@ -242,6 +259,7 @@ public final class Presence {
 			if (System.currentTimeMillis() / 1000 - seen > STALE_SECONDS) return;
 			if (USERS.size() >= MAX_USERS && !USERS.containsKey(id)) return;
 			USERS.put(id, new Entry(Cosmetics.decode(parts[2]), seen));
+			dev.starfall.client.emotes.Emotes.setRemote(id, parts.length >= 4 ? parts[3] : null);
 		} catch (NumberFormatException ignored) {
 		}
 	}

@@ -54,6 +54,7 @@ public class StarfallClient implements ClientModInitializer {
    public static final Logger LOG = LoggerFactory.getLogger("Starfall");
    public static KeyBinding menuKey;
    public static KeyBinding musicKey;
+   public static KeyBinding emoteKey;
    public static final String VERSION = FabricLoader.getInstance()
       .getModContainer("starfall")
       .map(c -> c.getMetadata().getVersion().getFriendlyString())
@@ -63,6 +64,7 @@ public class StarfallClient implements ClientModInitializer {
       Category category = Category.create(Identifier.of("starfall", "main"));
       menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.starfall.menu", Type.KEYSYM, 344, category));
       musicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.starfall.music", Type.KEYSYM, 296, category));
+      emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.starfall.emotes", Type.KEYSYM, 66, category));
       ModuleManager.ZOOM.keyBinding = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.starfall.zoom", Type.KEYSYM, 67, category));
       Markers.key = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.starfall.marker", Type.MOUSE, 2, category));
       ModuleManager.MARKERS.keyBinding = Markers.key;
@@ -97,6 +99,12 @@ public class StarfallClient implements ClientModInitializer {
          while (musicKey.wasPressed()) {
             if (mc.currentScreen == null) {
                mc.setScreen(new MusicScreen(null));
+            }
+         }
+
+         while (emoteKey.wasPressed()) {
+            if (mc.currentScreen == null) {
+               mc.setScreen(new dev.starfall.client.emotes.EmoteScreen(null));
             }
          }
 

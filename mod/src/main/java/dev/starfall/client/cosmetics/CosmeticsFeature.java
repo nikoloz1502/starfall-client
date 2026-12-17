@@ -81,9 +81,9 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          model.getRootPart().applyTransform(matrices);
          model.head.applyTransform(matrices);
          int hat = set.hat();
-         int lt = (hat == 3 || hat == 11) ? FULL_BRIGHT : light;
+         int lt = (hat == 3 || hat == 11 || hat == 13) ? FULL_BRIGHT : light;
          float hatTime = hat == 11 ? time + (e.getId() % 97) * 1.37F : time;
-         RenderLayer hatLayer = (hat == 8 || hat == 11) ? transLayer : solidLayer;
+         RenderLayer hatLayer = (hat == 8 || hat == 11 || hat == 13) ? transLayer : solidLayer;
          queue.submitCustom(matrices, hatLayer, (entry, vc) -> hat(vc, entry, hat, lt, hatTime));
          matrices.pop();
       }
@@ -727,7 +727,16 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                default -> 0xFFF4FAFF; // snow-frosted upper arch
             };
          }
-         case 12 -> { // Mediterranean (white & azure blue)
+         case 12 -> { // Pulsar Cosmic Wings: deep indigo -> electric cyan -> radiant violet with pulsing starlight wave
+            float wave = (float)(0.5 + 0.5 * Math.sin(time * 6.5F - idx * 0.65F));
+            return switch (tier) {
+               case 0 -> Render.lerpColor(0xFF1A1446, 0xFF3E268A, wave);
+               case 1 -> Render.lerpColor(0xFF2878E8, 0xFF5CEEFF, wave);
+               case 2 -> Render.lerpColor(0xFF9C54FF, 0xFFE6FAFF, wave);
+               default -> wave > 0.72F ? 0xFFFFFFFF : 0xFF66F0FF;
+            };
+         }
+         case 13 -> { // Mediterranean (white & azure blue)
             return switch (tier) {
                case 0 -> 0xFFF8FBFF;
                case 1 -> (idx & 1) == 0 ? 0xFF2B7CE6 : 0xFFEDF4FF;
@@ -741,7 +750,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 
    private static int featherLight(int style, int tier, int idx, float time, int worldLight) {
       return switch (style) {
-         case 6 -> FULL_BRIGHT;
+         case 6, 12 -> FULL_BRIGHT;
          case 5 -> (((idx * 7 + (int)(time * 3.2F)) % 11) == 0) ? FULL_BRIGHT : worldLight;
          case 7 -> (Math.abs((idx % 14) - ((time * 8.0F) % 24.0F - 4.0F)) < 1.3F) ? FULL_BRIGHT : worldLight;
          default -> (tier == 3 && style == 1) ? FULL_BRIGHT : worldLight;
@@ -1019,7 +1028,41 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             box(vc, e, -0.75F + sw, -9.4F, -5.55F, 0.75F + sw, -7.9F, -4.85F, 0xFFF2C848, light);
             box(vc, e, -0.28F + sw, -8.1F, -5.65F, 0.28F + sw, -7.55F, -5.2F, 0xFF7A5A10, light);
          }
-         case 13 -> { // Israel Bucket Hat
+         case 13 -> { // Pulsar Crown (orbiting miniature neutron star, tilted precessing jets & accretion halo)
+            float cy = -13.6F + (float)Math.sin(time * 2.6F) * 0.55F;
+            // Subtle dark-indigo brow circlet with cyan pulsar gem
+            ring(vc, e, 5, -9.3F, 1.1F, 0xFF1A1C3C, 0xFF2F3872, FULL_BRIGHT);
+            box(vc, e, -0.85F, -9.8F, -5.25F, 0.85F, -8.0F, -4.75F, 0xFF5EE8FF, FULL_BRIGHT);
+            // Glowing incandescent neutron star core hovering above crown
+            float pulse = 1.0F + 0.14F * (float)Math.sin(time * 7.5F);
+            float r = 1.25F * pulse;
+            box(vc, e, -r, cy - r, -r, r, cy + r, r, 0xFFFFFFFF, FULL_BRIGHT);
+            box(vc, e, -r * 1.45F, cy - r * 1.45F, -r * 1.45F, r * 1.45F, cy + r * 1.45F, r * 1.45F, 0x904CE6FF, FULL_BRIGHT);
+            // Precessing twin polar jets sweeping in a tilted cone!
+            float jAng = time * 3.8F;
+            float jx = (float)Math.cos(jAng) * 0.55F;
+            float jz = (float)Math.sin(jAng) * 0.55F;
+            for (int dir = -1; dir <= 1; dir += 2) {
+               for (int k = 1; k <= 5; k++) {
+                  float d = k * 1.05F * dir;
+                  float px = jx * d, py = cy + d * 0.82F, pz = jz * d;
+                  float w = 0.28F + k * 0.11F;
+                  int col = k <= 2 ? 0xE6E8FFFF : (k <= 4 ? 0xAA4CE6FF : 0x669C5CFF);
+                  box(vc, e, px - w, py - w, pz - w, px + w, py + w, pz + w, col, FULL_BRIGHT);
+               }
+            }
+            // Fast-spinning tilted accretion ring around the neutron star
+            int segs = 16;
+            for (int i = 0; i < segs; i++) {
+               float a = (float)(i * Math.PI * 2.0 / segs) + time * 2.8F;
+               float rx = (float)Math.cos(a) * 4.8F;
+               float rz = (float)Math.sin(a) * 4.8F;
+               float ry = cy + rx * 0.24F + rz * 0.14F;
+               int col = (i & 1) == 0 ? 0xD85CEEFF : 0xC0A464FF;
+               box(vc, e, rx - 0.45F, ry - 0.30F, rz - 0.45F, rx + 0.45F, ry + 0.30F, rz + 0.45F, col, FULL_BRIGHT);
+            }
+         }
+         case 14 -> { // Israel Bucket Hat
             box(vc, e, -5.65F, -9.0F, -5.65F, 5.65F, -8.0F, 5.65F, 0xFFCEE4FA, light);
             box(vc, e, -4.35F, -12.5F, -4.35F, 4.35F, -8.9F, 4.35F, 0xFFF3FBFF, light);
             box(vc, e, -4.42F, -10.0F, -4.42F, 4.42F, -9.05F, 4.42F, 0xFF255CEE, light);
@@ -1100,6 +1143,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          lagBody(vc, e, time, light, seed);
       } else if (aura == 13) {
          fireworks(vc, e, time, seed);
+      } else if (aura == 14) {
+         pulsarAura(vc, e, time, density);
       } else {
          int n = density == 0 ? 7 : (density == 2 ? 18 : 12);
          boolean rising = aura == 1 || aura == 2 || aura == 5 || aura == 6 || aura == 7 || aura == 9;
@@ -1177,9 +1222,44 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                      box(vc, e, x - 0.65F, y - 0.65F, z - 0.65F, x + 0.65F, y + 0.65F, z + 0.65F, withAlpha(g << 16 | g << 8 | g, 0.9F), FULL_BRIGHT);
                   }
                }
-               case 14 -> shape(vc, e, HEXAGRAM, x, y, z, ang, 0.33F, withAlpha(i % 2 == 0 ? 4292574 : 14349567, fade), FULL_BRIGHT);
+               case 15 -> shape(vc, e, HEXAGRAM, x, y, z, ang, 0.33F, withAlpha(i % 2 == 0 ? 4292574 : 14349567, fade), FULL_BRIGHT);
             }
          }
+      }
+   }
+
+   private static void pulsarAura(VertexConsumer vc, Entry e, float time, int density) {
+      int segs = density == 0 ? 16 : (density == 2 ? 28 : 22);
+      // 2 tilted counter-rotating luminous magnetic accretion rings around the player
+      for (int ring = 0; ring < 2; ring++) {
+         float rad = ring == 0 ? 11.2F : 13.8F;
+         float tiltX = ring == 0 ? 0.38F : -0.34F;
+         float tiltZ = ring == 0 ? -0.22F : 0.28F;
+         float spin = time * (ring == 0 ? 2.2F : -1.7F);
+         for (int i = 0; i < segs; i++) {
+            float a = (float)(i * Math.PI * 2.0 / segs) + spin;
+            float cx = (float)Math.cos(a) * rad;
+            float cz = (float)Math.sin(a) * rad;
+            float cy = 11.5F + cx * tiltX + cz * tiltZ;
+            float pulse = 0.55F + 0.45F * (float)Math.sin(a * 3.0F - time * 4.5F);
+            int col = ring == 0
+               ? withAlpha(Render.lerpColor(0x38B8FF, 0xE6FFFF, pulse), 0.72F)
+               : withAlpha(Render.lerpColor(0x7C48FF, 0xFF88F4, pulse), 0.62F);
+            float sz = 0.45F + 0.25F * pulse;
+            box(vc, e, cx - sz, cy - sz * 0.55F, cz - sz, cx + sz, cy + sz * 0.55F, cz + sz, col, FULL_BRIGHT);
+         }
+      }
+      // Twin precessing pulsar energy beam sparks sweeping vertically
+      float jAng = time * 2.6F;
+      float jx = (float)Math.cos(jAng) * 4.2F;
+      float jz = (float)Math.sin(jAng) * 4.2F;
+      for (int k = 0; k < 8; k++) {
+         float frac = ((k / 8.0F) + time * 0.85F) % 1.0F;
+         float py = 23.0F - frac * 34.0F;
+         float spread = 0.6F + Math.abs(frac - 0.5F) * 2.4F;
+         float fade = (float)Math.sin(frac * Math.PI);
+         box(vc, e, jx * spread - 0.45F, py - 0.45F, jz * spread - 0.45F, jx * spread + 0.45F, py + 0.45F, jz * spread + 0.45F, withAlpha(0x70F0FF, fade * 0.85F), FULL_BRIGHT);
+         box(vc, e, -jx * spread - 0.45F, py - 0.45F, -jz * spread - 0.45F, -jx * spread + 0.45F, py + 0.45F, -jz * spread + 0.45F, withAlpha(0xD28CFF, fade * 0.85F), FULL_BRIGHT);
       }
    }
 

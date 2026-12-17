@@ -209,6 +209,12 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.4.0 · лаунчер 1.5.6.0 — Mini Me, Пульсар, Motion Blur, Сетевые Эмоции и Новые Мини-игры", [
+    ["Улучшены все 6 питомцев (более детализированные 3D-модели, моргание, крылья, блики) и добавлены 2 новых компаньона: «Mini Me (мой скин)» — миниатюрная копия твоего реального скина (повторяет эмоции!), и «Мини-Пульсар» с нейтронным ядром, джетами и аккреционным диском", "Upgraded all 6 companions with richer 3D detail and added 2 new companions: Mini Me (your own miniature Minecraft skin that mirrors your emotes!) and Mini Pulsar with neutron core, polar jets & accretion disk"],
+    ["Добавлено настраиваемое GPU-размытие движения (Motion Blur): режимы «Поворот камеры», «Накопление (Шлейф)» и «Комбинированный», сила, сглаживание, число сэмплов и радиальное размытие при спринте", "Added configurable GPU Motion Blur (Camera Turn, Frame Trail, Combined modes) with strength, smoothness, samples, and sprint radial blur sliders"],
+    ["Добавлен полный набор косметики Пульсара: «Пульсар (Корона)» на голову, светящиеся космические крылья «Пульсарные» и 3D-аура «Пульсар» с двумя вращающимися магнитными кольцами и прецессирующими лучами", "Added a full Pulsar Cosmetics set: Pulsar Crown hat, glowing Pulsar Wings, and 3D Pulsar Aura with dual counter-rotating magnetic rings & precessing jets"],
+    ["Добавлена система эмоций (клавиша B / Инструменты → Эмоции) с синхронизацией в реальном времени — эмоции видят ВСЕ игроки со Starfall Client! Доступны 8 танцев и поз: Griddy, На шарнирах, Jumpstyle, Брейкданс, Сальто назад, Дэб, Приветствие и Левитация", "Added 8 procedural 3D Emotes (key B / Tools -> Emotes) synced live to ALL Starfall Client players: Griddy, Hinges, Jumpstyle, Breakdance, Backflip, Dab, Wave & Levitate"],
+    ["Полностью переработаны все 6 мини-игр (Змейка, Блокопад, Слияние руд, Полёт пера, Сапёр, Морской бой): плавная 60-FPS интерполяция, частицы, всплывающие очки, мягкая тряска, звуки и аккуратная стилистика Minecraft", "Completely overhauled all 6 mini-games with silky 60-FPS interpolation, pixel particles, floating popups, smooth shake, sounds & crisp Minecraft-styled boards"]]],
   ["Starfall 1.4.3.0 · лаунчер 1.5.5.0 — Огромные Булавы, Трезубец Зевса и 6 Легендарных Мечей", [
     ["Добавлены 4 огромных детализированных 3D-скина булавы: «Мьёльнир Титана», «Молот Инферно», «Сокрушитель Бездны» и «Молот Серафима» (22–26 объёмных элементов на каждый)", "Added 4 colossal high-detail 3D mace skins: Titan Mjölnir, Infernal Maul, Void Crusher, and Seraphim Greatmace"],
     ["Добавлен огромный 3D-скин «Трезубец Зевса» на трезубец — 36 скульптурных элементов из мрамора, золота и зубцов-молний с отдельной позой замаха для броска и штормовым следом", "Added a colossal 36-element 3D Zeus Trident skin with eagle-wing guard, storm core, jagged lightning prongs, and dedicated throwing pose"],
@@ -1242,7 +1248,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.5.0";
+const DISTRIBUTION_VERSION = "1.5.6.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

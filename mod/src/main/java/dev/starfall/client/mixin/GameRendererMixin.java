@@ -32,9 +32,10 @@ public abstract class GameRendererMixin {
 		if (changingFov) cir.setReturnValue(ModuleManager.ZOOM.modifyFov(cir.getReturnValueF()));
 	}
 
-	/** Colour grading runs on the finished world image, before the HUD and menus are drawn. */
+	/** Motion blur & colour grading run on the finished world image, before the HUD and menus are drawn. */
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlinesFramebuffer()V", shift = At.Shift.AFTER), require = 0)
 	private void starfall$colorGrade(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+		dev.starfall.client.render.MotionBlurRenderer.render();
 		ColorGradeRenderer.render();
 	}
 

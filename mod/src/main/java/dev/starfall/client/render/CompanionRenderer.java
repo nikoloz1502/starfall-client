@@ -16,20 +16,19 @@ import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.util.math.MatrixStack.Entry;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
 
 /**
- * Depth-tested animated 3D voxel renderer for player companions:
- *   0 = Star Wisp, 1 = Mini Dragon, 2 = Cosmic Cat, 3 = Orbital Drone, 4 = Luminous Fairy, 5 = Astral Fox
- *
- * Uses entityCutoutNoCull (hardware depth-write enabled) for all solid voxel geometry so faces never disappear
- * or sort incorrectly from any camera angle, and entityTranslucent only for genuinely translucent details.
- * Ground companions use critically damped steering, smooth terrain height tracking, and frame-interpolated quadruped gait.
+ * High-detail depth-tested animated 3D companion renderer:
+ *   0 = Star Wisp, 1 = Mini Dragon, 2 = Cosmic Cat, 3 = Orbital Drone,
+ *   4 = Luminous Fairy, 5 = Astral Fox, 6 = Mini Me (own player skin!), 7 = Mini Pulsar
  */
 public final class CompanionRenderer {
 	private static final int FULL_BRIGHT = 15728880;
@@ -72,7 +71,6 @@ public final class CompanionRenderer {
 		ticks++;
 		animTick += 1f;
 
-		// Target anchor beside / behind the player
 		double rad = Math.toRadians(p.getYaw());
 		double fwdX = -Math.sin(rad);
 		double fwdZ = Math.cos(rad);
@@ -81,11 +79,11 @@ public final class CompanionRenderer {
 
 		double dist = m.distance.get();
 		double tx, tz;
-		if (m.side.is(2)) { // behind
+		if (m.side.is(2)) {
 			tx = p.getX() - fwdX * dist;
 			tz = p.getZ() - fwdZ * dist;
 		} else {
-			double s = m.side.is(0) ? 1.0 : -1.0; // right or left
+			double s = m.side.is(0) ? 1.0 : -1.0;
 			tx = p.getX() + rightX * (dist * 0.85) * s - fwdX * (dist * 0.45);
 			tz = p.getZ() + rightZ * (dist * 0.85) * s - fwdZ * (dist * 0.45);
 		}
@@ -106,7 +104,6 @@ public final class CompanionRenderer {
 			return;
 		}
 
-		// Jump & combat reactions
 		if (m.reactions.on()) {
 			boolean onGround = p.isOnGround();
 			if (wasOnGround && !onGround && p.getVelocity().y > 0.12 && jumpHop <= 0.01f) {
@@ -121,7 +118,6 @@ public final class CompanionRenderer {
 			jumpVel = 0f;
 		}
 
-		// Parabolic soft hop instead of linear triangle jump
 		if (jumpHop > 0f || jumpVel > 0f) {
 			jumpHop += jumpVel;
 			jumpVel -= 0.036f;
@@ -143,21 +139,17 @@ public final class CompanionRenderer {
 		prevStepArc = stepArc;
 
 		if (groundPet) {
-			// Critically-damped smooth horizontal pursuit with gentle deadzone so ground pets glide naturally
 			double dx = tx - pos.x;
 			double dz = tz - pos.z;
 			double horizDist = Math.hypot(dx, dz);
 
-			double targetVx = 0.0;
-			double targetVz = 0.0;
+			double targetVx = 0.0, targetVz = 0.0;
 			if (horizDist > 0.18) {
-				// Smooth speed ramp: slow stroll nearby, brisk trot when catching up
 				double desiredSpeed = Math.min(0.42, (horizDist - 0.14) * 0.24);
 				targetVx = (dx / horizDist) * desiredSpeed;
 				targetVz = (dz / horizDist) * desiredSpeed;
 			}
 
-			// Smooth velocity blend (no bouncy spring oscillation)
 			double accel = horizDist > 0.18 ? 0.24 : 0.30;
 			double vx = vel.x + (targetVx - vel.x) * accel;
 			double vz = vel.z + (targetVz - vel.z) * accel;
@@ -169,13 +161,11 @@ public final class CompanionRenderer {
 			double nextX = pos.x + vx;
 			double nextZ = pos.z + vz;
 
-			// Smooth terrain height tracking with a soft step-up arc over 1-block ledges
 			double sampleGround = findGroundY(w, nextX, pos.y + 0.4, nextZ);
 			double heightDelta = sampleGround - smoothGroundY;
 			if (heightDelta > 0.25 && heightDelta <= 1.25 && stepArc < 0.05f) {
 				stepArc = (float) Math.min(0.22, heightDelta * 0.22);
 			}
-			// Faster smoothly up/down without teleporting
 			double yLerp = heightDelta > 0 ? 0.28 : 0.22;
 			smoothGroundY += heightDelta * yLerp;
 			if (Math.abs(sampleGround - smoothGroundY) < 0.004) smoothGroundY = sampleGround;
@@ -190,23 +180,13 @@ public final class CompanionRenderer {
 			float targetSpeed = (float) MathHelper.clamp(horiz * 5.8, 0.0, 1.0);
 			moveSpeed += (targetSpeed - moveSpeed) * 0.22f;
 			if (moveSpeed < 0.006f) moveSpeed = 0f;
+			if (horiz > 0.004) walkPhase += (float) Math.min(0.68, horiz * 3.15);
 
-			// Advance stride smoothly proportional to real ground distance traveled
-			if (horiz > 0.004) {
-				walkPhase += (float) Math.min(0.68, horiz * 3.15);
-			}
-
-			// Smooth heading turn along movement direction; relax toward player look when standing still
-			float desiredYaw = horiz > 0.018
-				? (float) Math.toDegrees(Math.atan2(-vx, vz))
-				: p.getYaw();
+			float desiredYaw = horiz > 0.018 ? (float) Math.toDegrees(Math.atan2(-vx, vz)) : p.getYaw();
 			yaw = approachAngle(yaw, desiredYaw, horiz > 0.018 ? 0.20f : 0.08f);
-
-			// Very subtle slope pitch for walking animals (max ±8 deg, never diving nose-first)
 			float desiredPitch = (float) MathHelper.clamp(-vel.y * 16.0, -8.0, 8.0);
 			pitch += (desiredPitch - pitch) * 0.18f;
 		} else {
-			// Flying / hovering companions: smooth damped floating follow
 			double ty = p.getY() + 1.05 + m.heightOffset.get() + jumpHop;
 			Vec3d target = new Vec3d(tx, ty, tz);
 			Vec3d diff = target.subtract(pos);
@@ -220,24 +200,19 @@ public final class CompanionRenderer {
 			moveSpeed += (targetSpeed - moveSpeed) * 0.22f;
 			walkPhase += (float) Math.min(0.9, horiz * 3.0 + 0.10);
 
-			float desiredYaw = horiz > 0.03
-				? (float) Math.toDegrees(Math.atan2(-vel.x, vel.z))
-				: p.getYaw();
+			float desiredYaw = horiz > 0.03 ? (float) Math.toDegrees(Math.atan2(-vel.x, vel.z)) : p.getYaw();
 			yaw = approachAngle(yaw, desiredYaw, 0.18f);
 			float desiredPitch = (float) MathHelper.clamp(-vel.y * 36.0, -22.0, 22.0);
 			pitch += (desiredPitch - pitch) * 0.18f;
 		}
 
-		// Subtle companion particles
 		if (m.particles.on() && ticks % 4 == 0) {
-			spawnParticle(w, m.companion.get(), pos.x, pos.y + (groundPet ? 0.30 : 0.18), pos.z);
+			spawnParticle(w, m.companion.get(), pos.x, pos.y + (groundPet ? 0.32 : 0.24), pos.z);
 		}
 	}
 
 	private static double findGroundY(ClientWorld w, double x, double refY, double z) {
-		int bx = (int) Math.floor(x);
-		int bz = (int) Math.floor(z);
-		int baseY = (int) Math.floor(refY);
+		int bx = (int) Math.floor(x), bz = (int) Math.floor(z), baseY = (int) Math.floor(refY);
 		for (int dy = 2; dy >= -3; dy--) {
 			BlockPos bp = new BlockPos(bx, baseY + dy, bz);
 			var shape = w.getBlockState(bp).getCollisionShape(w, bp);
@@ -249,16 +224,20 @@ public final class CompanionRenderer {
 	}
 
 	private static void spawnParticle(ClientWorld w, int type, double x, double y, double z) {
-		double ox = (w.random.nextDouble() - 0.5) * 0.22;
-		double oy = (w.random.nextDouble() - 0.5) * 0.15;
-		double oz = (w.random.nextDouble() - 0.5) * 0.22;
+		double ox = (w.random.nextDouble() - 0.5) * 0.24;
+		double oy = (w.random.nextDouble() - 0.5) * 0.16;
+		double oz = (w.random.nextDouble() - 0.5) * 0.24;
 		switch (type) {
 			case 0 -> w.addParticleClient(ticks % 8 == 0 ? ParticleTypes.END_ROD : new DustParticleEffect(Theme.accent & 0xFFFFFF, 0.65f), x + ox, y + oy, z + oz, 0, 0.015, 0);
 			case 1 -> w.addParticleClient(ticks % 8 == 0 ? ParticleTypes.REVERSE_PORTAL : new DustParticleEffect(0xA64DFF, 0.65f), x + ox, y + oy, z + oz, 0, 0.01, 0);
 			case 2 -> w.addParticleClient(new DustParticleEffect(0x88D8FF, 0.55f), x + ox, y + oy, z + oz, 0, 0.01, 0);
 			case 3 -> w.addParticleClient(ticks % 8 == 0 ? ParticleTypes.ELECTRIC_SPARK : new DustParticleEffect(0x4AF4FF, 0.6f), x + ox, y + oy, z + oz, 0, -0.01, 0);
 			case 4 -> w.addParticleClient(ticks % 8 == 0 ? ParticleTypes.END_ROD : new DustParticleEffect(0xFFB8EC, 0.65f), x + ox, y + oy, z + oz, 0, 0.02, 0);
-			default -> w.addParticleClient(new DustParticleEffect(0xFF9F5A, 0.55f), x + ox, y + oy, z + oz, 0, 0.01, 0);
+			case 5 -> w.addParticleClient(new DustParticleEffect(0xFF9F5A, 0.55f), x + ox, y + oy, z + oz, 0, 0.01, 0);
+			case 6 -> {
+				if (moveSpeed > 0.25f) w.addParticleClient(new DustParticleEffect(Theme.accent & 0xFFFFFF, 0.5f), x + ox, y - 0.25, z + oz, 0, 0.01, 0);
+			}
+			case 7 -> w.addParticleClient(ticks % 8 == 0 ? ParticleTypes.ELECTRIC_SPARK : new DustParticleEffect(ticks % 12 == 0 ? 0xA855FF : 0x4CE8FF, 0.72f), x + ox, y + oy, z + oz, 0, 0.012, 0);
 		}
 	}
 
@@ -277,7 +256,6 @@ public final class CompanionRenderer {
 		Vec3d cam = context.worldState().cameraRenderState.pos;
 		Vec3d worldPos = prevPos.lerp(pos, partial);
 		Vec3d drawPos = worldPos.subtract(cam);
-		// Prevent obstructing face if player walks directly into companion in 1st person
 		if (mc.options.getPerspective().isFirstPerson() && drawPos.lengthSquared() < 0.20) return;
 
 		float t = (animTick + partial) * 0.05f;
@@ -289,11 +267,10 @@ public final class CompanionRenderer {
 		float trickSpin = curSpin > 0f ? (float) (Math.sin(curSpin * Math.PI) * Math.PI * 2.0) : 0f;
 
 		boolean groundPet = m.walksOnGround();
-		// Soft smooth gait bob + subtle body sway for ground pets; gentle float for flying pets
 		float bob = groundPet
 			? (float) (Math.pow(Math.abs(Math.sin(curWalk)), 1.4) * 0.036 * curSpeed)
 			: (float) Math.sin(t * 2.3f) * 0.082f;
-		float walkRoll = groundPet ? (float) Math.sin(curWalk) * 0.045f * curSpeed : 0f;
+		float walkRoll = groundPet ? (float) Math.sin(curWalk) * 0.042f * curSpeed : 0f;
 		float scale = m.size.getFloat();
 
 		BlockPos lightPos = BlockPos.ofFloored(worldPos.x, worldPos.y + 0.35, worldPos.z);
@@ -305,20 +282,25 @@ public final class CompanionRenderer {
 			matrices.translate(drawPos.x, drawPos.y + bob, drawPos.z);
 			matrices.multiply(new Quaternionf()
 				.rotateY((float) Math.toRadians(-curYaw) + trickSpin)
-				.rotateX((float) Math.toRadians(curPitch + (groundPet ? curSpeed * 3.5f : curSpeed * 8.0f)))
+				.rotateX((float) Math.toRadians(curPitch + (groundPet ? curSpeed * 3.0f : curSpeed * 7.5f)))
 				.rotateZ(walkRoll));
 			matrices.scale(scale, scale, scale);
 
-			// Solid depth-writing layer prevents ANY face from disappearing at any camera angle!
-			VertexConsumer solid = context.consumers().getBuffer(RenderLayers.entityCutoutNoCull(Cosmetics.white()));
-			VertexConsumer trans = context.consumers().getBuffer(RenderLayers.entityTranslucent(Cosmetics.white()));
-			switch (m.companion.get()) {
-				case 0 -> drawStarWisp(solid, trans, matrices, t, light);
-				case 1 -> drawMiniDragon(solid, matrices, t, curSpeed, light);
-				case 2 -> drawCosmicCat(solid, matrices, t, curWalk, curSpeed, light);
-				case 3 -> drawOrbitalDrone(solid, trans, matrices, t, light);
-				case 4 -> drawLuminousFairy(solid, trans, matrices, t, light);
-				default -> drawAstralFox(solid, matrices, t, curWalk, curSpeed, light);
+			int kind = m.companion.get();
+			if (kind == 6) {
+				drawMiniMe(context, mc.player, matrices, t, curWalk, curSpeed, light);
+			} else {
+				VertexConsumer solid = context.consumers().getBuffer(RenderLayers.entityCutoutNoCull(Cosmetics.white()));
+				VertexConsumer trans = context.consumers().getBuffer(RenderLayers.entityTranslucent(Cosmetics.white()));
+				switch (kind) {
+					case 0 -> drawStarWisp(solid, trans, matrices, t, light);
+					case 1 -> drawMiniDragon(solid, trans, matrices, t, curSpeed, light);
+					case 2 -> drawCosmicCat(solid, matrices, t, curWalk, curSpeed, light);
+					case 3 -> drawOrbitalDrone(solid, trans, matrices, t, light);
+					case 4 -> drawLuminousFairy(solid, trans, matrices, t, light);
+					case 5 -> drawAstralFox(solid, matrices, t, curWalk, curSpeed, light);
+					default -> drawMiniPulsar(solid, trans, matrices, t);
+				}
 			}
 		} finally {
 			matrices.pop();
@@ -326,143 +308,211 @@ public final class CompanionRenderer {
 	}
 
 	// =========================================================================
-	// 0. STAR WISP — Glowing pulsar star core + orbiting twin crystal rings
+	// 0. STAR WISP (Upgraded) — Layered crystalline core, twin gyroscopic rings & halo
 	// =========================================================================
 	private static void drawStarWisp(VertexConsumer solid, VertexConsumer trans, MatrixStack ms, float t, int light) {
 		int accent = Theme.accent | 0xFF000000;
-		int bright = Render.lerpColor(accent, 0xFFFFFFFF, 0.58f) | 0xFF000000;
-		float pulse = 1.0f + 0.08f * (float) Math.sin(t * 4.2f);
+		int bright = Render.lerpColor(accent, 0xFFFFFFFF, 0.65f) | 0xFF000000;
+		int deep = Render.lerpColor(accent, 0xFF0B1028, 0.55f) | 0xFF000000;
+		float pulse = 1.0f + 0.09f * (float) Math.sin(t * 4.4f);
 
-		// Pulsing inner core (rotated diamond)
+		// Multi-layered crystalline core + glowing crown points
 		ms.push();
-		ms.translate(0, 0.28f, 0);
-		ms.multiply(new Quaternionf().rotateY(t * 1.6f).rotateX(0.65f).rotateZ(0.65f));
+		ms.translate(0, 0.30f, 0);
+		ms.multiply(new Quaternionf().rotateY(t * 1.7f).rotateX(0.65f).rotateZ(0.65f));
 		ms.scale(pulse, pulse, pulse);
-		box(solid, ms.peek(), -0.105f, -0.105f, -0.105f, 0.105f, 0.105f, 0.105f, bright, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.095f, -0.095f, -0.095f, 0.095f, 0.095f, 0.095f, 0xFFFFFFFF, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.14f, -0.04f, -0.04f, 0.14f, 0.04f, 0.04f, bright, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.04f, -0.14f, -0.04f, 0.04f, 0.14f, 0.04f, bright, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.04f, -0.04f, -0.14f, 0.04f, 0.04f, 0.14f, bright, FULL_BRIGHT);
 		ms.pop();
 
-		// Outer translucent halo crystal (translucent layer)
-		ms.push();
-		ms.translate(0, 0.28f, 0);
-		ms.multiply(new Quaternionf().rotateY(-t * 1.1f).rotateX(0.35f));
-		int haloCol = Render.withAlpha(accent, 175);
-		box(trans, ms.peek(), -0.165f, -0.045f, -0.045f, 0.165f, 0.045f, 0.045f, haloCol, FULL_BRIGHT);
-		box(trans, ms.peek(), -0.045f, -0.165f, -0.045f, 0.045f, 0.165f, 0.045f, haloCol, FULL_BRIGHT);
-		box(trans, ms.peek(), -0.045f, -0.045f, -0.165f, 0.045f, 0.045f, 0.165f, haloCol, FULL_BRIGHT);
-		ms.pop();
-
-		// 6 orbiting cosmic shards
-		for (int i = 0; i < 6; i++) {
-			float a = t * 2.2f + i * (float) (Math.PI / 3.0);
-			float r = 0.29f;
-			float sx = (float) Math.cos(a) * r;
-			float sz = (float) Math.sin(a) * r;
-			float sy = 0.28f + (float) Math.sin(a * 2f + t) * 0.06f;
-			int col = i % 2 == 0 ? 0xFFE6FAFF : accent;
-			box(solid, ms.peek(), sx - 0.032f, sy - 0.032f, sz - 0.032f, sx + 0.032f, sy + 0.032f, sz + 0.032f, col, FULL_BRIGHT);
-		}
-	}
-
-	// =========================================================================
-	// 1. MINI DRAGON — Obsidian-violet dragon with articulated flapping wings & tail
-	// =========================================================================
-	private static void drawMiniDragon(VertexConsumer vc, MatrixStack ms, float t, float speed, int light) {
-		int dark = 0xFF1A1426;
-		int belly = 0xFF35284E;
-		int ridge = 0xFFA45BFF;
-		int eye = 0xFFFF5CE8;
-		float flap = (float) Math.sin(t * (6.2f + speed * 5.0f)) * 0.54f;
-
-		// Body + dorsal crest
-		box(vc, ms.peek(), -0.11f, 0.18f, -0.18f, 0.11f, 0.34f, 0.16f, dark, light);
-		box(vc, ms.peek(), -0.08f, 0.155f, -0.15f, 0.08f, 0.185f, 0.13f, belly, light);
-		box(vc, ms.peek(), -0.025f, 0.34f, -0.14f, 0.025f, 0.39f, -0.06f, ridge, FULL_BRIGHT);
-		box(vc, ms.peek(), -0.025f, 0.34f, -0.01f, 0.025f, 0.39f, 0.07f, ridge, FULL_BRIGHT);
-
-		// Head + snout + horns + glowing eyes
-		float headNod = (float) Math.sin(t * 2.4f) * 0.07f;
-		ms.push();
-		ms.translate(0, 0.31f, 0.18f);
-		ms.multiply(new Quaternionf().rotateX(headNod));
-		box(vc, ms.peek(), -0.095f, -0.07f, 0.0f, 0.095f, 0.09f, 0.16f, dark, light);
-		box(vc, ms.peek(), -0.065f, -0.06f, 0.16f, 0.065f, 0.03f, 0.25f, belly, light);
-		// Horns
-		box(vc, ms.peek(), -0.082f, 0.09f, 0.01f, -0.044f, 0.175f, 0.05f, ridge, FULL_BRIGHT);
-		box(vc, ms.peek(), 0.044f, 0.09f, 0.01f, 0.082f, 0.175f, 0.05f, ridge, FULL_BRIGHT);
-		// Glowing eyes (slightly proud of head faces, zero Z-fighting)
-		box(vc, ms.peek(), -0.101f, 0.01f, 0.08f, -0.094f, 0.05f, 0.14f, eye, FULL_BRIGHT);
-		box(vc, ms.peek(), 0.094f, 0.01f, 0.08f, 0.101f, 0.05f, 0.14f, eye, FULL_BRIGHT);
-		ms.pop();
-
-		// Flapping articulated wings
-		for (int side : new int[]{-1, 1}) {
+		// Counter-rotating gyroscopic crystalline rings
+		for (int ring = 0; ring < 2; ring++) {
 			ms.push();
-			ms.translate(side * 0.11f, 0.31f, 0.02f);
-			ms.multiply(new Quaternionf().rotateZ(side * (0.24f + flap)));
-			box(vc, ms.peek(), 0, -0.016f, -0.09f, side * 0.26f, 0.02f, 0.08f, dark, light);
-			box(vc, ms.peek(), side * 0.03f, -0.01f, -0.15f, side * 0.25f, 0.012f, -0.09f, 0xFF5A2B9C, light);
-			ms.translate(side * 0.25f, 0, 0);
-			ms.multiply(new Quaternionf().rotateZ(side * (flap * 0.45f)));
-			box(vc, ms.peek(), 0, -0.012f, -0.12f, side * 0.22f, 0.016f, 0.05f, 0xFF7B3CE0, light);
+			ms.translate(0, 0.30f, 0);
+			ms.multiply(new Quaternionf()
+				.rotateY(t * (ring == 0 ? 1.5f : -1.9f))
+				.rotateX(ring == 0 ? 0.58f : -0.78f)
+				.rotateZ(ring == 0 ? 0.25f : -0.45f));
+			int rCol = ring == 0 ? Render.withAlpha(accent, 210) : Render.withAlpha(bright, 190);
+			int segs = 12;
+			float rad = ring == 0 ? 0.23f : 0.185f;
+			for (int i = 0; i < segs; i++) {
+				float a = i * (float) (Math.PI * 2.0 / segs);
+				ms.push();
+				ms.multiply(new Quaternionf().rotateY(a));
+				box(trans, ms.peek(), rad - 0.015f, -0.014f, -0.055f, rad + 0.015f, 0.014f, 0.055f, rCol, FULL_BRIGHT);
+				ms.pop();
+			}
 			ms.pop();
 		}
 
-		// Undulating 3-segment tail
-		for (int i = 0; i < 3; i++) {
-			float sway = (float) Math.sin(t * 4.2f - i * 0.9f) * 0.048f * (i + 1);
-			float z0 = -0.18f - i * 0.11f;
-			float sz = 0.062f - i * 0.013f;
-			box(vc, ms.peek(), sway - sz, 0.23f - sz * 0.5f, z0 - 0.11f, sway + sz, 0.23f + sz, z0, i == 2 ? ridge : dark, i == 2 ? FULL_BRIGHT : light);
+		// 8 orbiting cosmic prism shards
+		for (int i = 0; i < 8; i++) {
+			float a = t * 2.1f + i * (float) (Math.PI / 4.0);
+			float r = 0.31f + 0.025f * (float) Math.sin(t * 3f + i);
+			float sx = (float) Math.cos(a) * r, sz = (float) Math.sin(a) * r;
+			float sy = 0.30f + (float) Math.sin(a * 2f + t) * 0.07f;
+			int col = i % 2 == 0 ? 0xFFF0FCFF : (i % 4 == 1 ? accent : deep);
+			box(solid, ms.peek(), sx - 0.028f, sy - 0.042f, sz - 0.028f, sx + 0.028f, sy + 0.042f, sz + 0.028f, col, FULL_BRIGHT);
 		}
 	}
 
 	// =========================================================================
-	// 2. COSMIC CAT — Cute voxel kitten with smooth quadruped gait & breathing
+	// 1. MINI DRAGON (Upgraded) — Armored obsidian-amethyst wyvern with 3-joint clawed wings
+	// =========================================================================
+	private static void drawMiniDragon(VertexConsumer vc, VertexConsumer trans, MatrixStack ms, float t, float speed, int light) {
+		int dark = 0xFF171224;
+		int scaleCol = 0xFF281E3D;
+		int belly = 0xFF423166;
+		int ridge = 0xFFB068FF;
+		int glow = 0xFFFF66EC;
+		float flap = (float) Math.sin(t * (6.2f + speed * 5.0f)) * 0.56f;
+
+		// Sculpted torso, armored chest plates, ribs & glowing dorsal spine crystals
+		box(vc, ms.peek(), -0.115f, 0.18f, -0.19f, 0.115f, 0.34f, 0.17f, dark, light);
+		box(vc, ms.peek(), -0.095f, 0.21f, -0.15f, 0.095f, 0.355f, 0.13f, scaleCol, light);
+		// Layered belly scales
+		for (int b = 0; b < 3; b++) {
+			float bz = -0.13f + b * 0.095f;
+			box(vc, ms.peek(), -0.082f, 0.155f, bz, 0.082f, 0.185f, bz + 0.075f, belly, light);
+		}
+		// 4 dorsal amethyst spine spikes
+		for (int s = 0; s < 4; s++) {
+			float sz = -0.15f + s * 0.088f;
+			float sh = 0.045f + (s == 1 || s == 2 ? 0.022f : 0f);
+			box(vc, ms.peek(), -0.022f, 0.345f, sz, 0.022f, 0.345f + sh, sz + 0.052f, ridge, FULL_BRIGHT);
+		}
+		// Tucked hind claws
+		for (int side : new int[]{-1, 1}) {
+			box(vc, ms.peek(), side * 0.085f, 0.10f, -0.12f, side * 0.135f, 0.21f, -0.04f, dark, light);
+			box(vc, ms.peek(), side * 0.085f, 0.08f, -0.05f, side * 0.135f, 0.115f, 0.01f, ridge, light);
+		}
+
+		// Articulated neck + sculpted horned dragon head + lower jaw + glowing eyes with brow ridges
+		float headNod = (float) Math.sin(t * 2.4f) * 0.07f;
+		ms.push();
+		ms.translate(0, 0.31f, 0.17f);
+		ms.multiply(new Quaternionf().rotateX(headNod));
+		box(vc, ms.peek(), -0.068f, -0.045f, -0.03f, 0.068f, 0.065f, 0.06f, scaleCol, light);
+		box(vc, ms.peek(), -0.098f, -0.065f, 0.04f, 0.098f, 0.10f, 0.19f, dark, light);
+		// Upper snout & nostrils + articulated breathing lower jaw
+		box(vc, ms.peek(), -0.068f, -0.025f, 0.19f, 0.068f, 0.055f, 0.295f, scaleCol, light);
+		box(vc, ms.peek(), -0.055f, 0.045f, 0.255f, -0.028f, 0.068f, 0.285f, dark, light);
+		box(vc, ms.peek(), 0.028f, 0.045f, 0.255f, 0.055f, 0.068f, 0.285f, dark, light);
+		float jawOpen = 0.04f + 0.04f * (float) Math.sin(t * 3.1f);
+		box(vc, ms.peek(), -0.058f, -0.068f - jawOpen * 0.2f, 0.18f, 0.058f, -0.028f - jawOpen * 0.2f, 0.28f, belly, light);
+		// Swept double curved horns + cheek spikes
+		for (int side : new int[]{-1, 1}) {
+			box(vc, ms.peek(), side * 0.048f, 0.095f, 0.05f, side * 0.088f, 0.175f, 0.095f, ridge, FULL_BRIGHT);
+			box(vc, ms.peek(), side * 0.062f, 0.165f, 0.01f, side * 0.094f, 0.225f, 0.055f, glow, FULL_BRIGHT);
+			// Brow ridge & fierce glowing slit eye
+			box(vc, ms.peek(), side * 0.094f, 0.052f, 0.10f, side * 0.108f, 0.074f, 0.18f, scaleCol, light);
+			box(vc, ms.peek(), side * 0.095f, 0.014f, 0.11f, side * 0.104f, 0.054f, 0.17f, glow, FULL_BRIGHT);
+			box(vc, ms.peek(), side * 0.102f, 0.022f, 0.132f, side * 0.108f, 0.046f, 0.150f, 0xFFFFFFFF, FULL_BRIGHT);
+		}
+		ms.pop();
+
+		// 3-joint clawed bat wings with sculpted membrane ribs
+		for (int side : new int[]{-1, 1}) {
+			ms.push();
+			ms.translate(side * 0.115f, 0.315f, 0.03f);
+			ms.multiply(new Quaternionf().rotateZ(side * (0.22f + flap)));
+			box(vc, ms.peek(), 0, -0.018f, -0.03f, side * 0.25f, 0.022f, 0.055f, dark, light);
+			box(vc, ms.peek(), side * 0.22f, 0.018f, 0.03f, side * 0.26f, 0.065f, 0.075f, ridge, FULL_BRIGHT); // wing thumb claw
+			box(trans, ms.peek(), side * 0.02f, -0.008f, -0.17f, side * 0.25f, 0.010f, -0.02f, 0xD2652CB4, light);
+			ms.translate(side * 0.25f, 0, 0);
+			ms.multiply(new Quaternionf().rotateZ(side * (flap * 0.50f)));
+			box(vc, ms.peek(), 0, -0.015f, -0.02f, side * 0.24f, 0.018f, 0.045f, scaleCol, light);
+			box(trans, ms.peek(), 0, -0.007f, -0.15f, side * 0.23f, 0.009f, -0.01f, 0xD28A42F5, FULL_BRIGHT);
+			// Wingtip finger spar
+			box(vc, ms.peek(), side * 0.21f, -0.010f, -0.16f, side * 0.25f, 0.012f, 0.02f, dark, light);
+			ms.pop();
+		}
+
+		// Undulating 4-segment tail with glowing spade spearhead tip
+		for (int i = 0; i < 4; i++) {
+			float sway = (float) Math.sin(t * 4.2f - i * 0.85f) * 0.045f * (i + 1);
+			float z0 = -0.19f - i * 0.105f;
+			float sz = 0.060f - i * 0.011f;
+			box(vc, ms.peek(), sway - sz, 0.24f - sz * 0.5f, z0 - 0.105f, sway + sz, 0.24f + sz, z0, i == 3 ? glow : dark, i == 3 ? FULL_BRIGHT : light);
+			if (i < 3) {
+				box(vc, ms.peek(), sway - 0.014f, 0.24f + sz, z0 - 0.075f, sway + 0.014f, 0.24f + sz + 0.032f, z0 - 0.025f, ridge, FULL_BRIGHT);
+			} else {
+				// Spade tip
+				box(vc, ms.peek(), sway - 0.055f, 0.225f, z0 - 0.145f, sway + 0.055f, 0.255f, z0 - 0.075f, ridge, FULL_BRIGHT);
+			}
+		}
+	}
+
+	// =========================================================================
+	// 2. COSMIC CAT (Upgraded) — Fluffy kitten with blinking eyes, whiskers, bell & plush tail
 	// =========================================================================
 	private static void drawCosmicCat(VertexConsumer vc, MatrixStack ms, float t, float walk, float speed, int light) {
-		int fur = 0xFF21263B;
-		int furLight = 0xFF2E3654;
-		int belly = 0xFFDCE6FA;
-		int accent = 0xFF70D6FF;
-		int nose = 0xFFFF9EC4;
+		int fur = 0xFF1E243B;
+		int furLight = 0xFF303A5C;
+		int belly = 0xFFE8F0FF;
+		int accent = 0xFF66DCFF;
+		int nose = 0xFFFF9EC8;
 		float breathe = (float) Math.sin(t * 2.6f) * 0.008f * (1f - speed * 0.7f);
+		boolean blink = (t % 4.6f) > 4.46f;
 
-		// Body + soft breathing chest
-		box(vc, ms.peek(), -0.11f, 0.16f + breathe, -0.18f, 0.11f, 0.34f + breathe, 0.16f, fur, light);
-		box(vc, ms.peek(), -0.08f, 0.148f + breathe, -0.14f, 0.08f, 0.165f + breathe, 0.15f, belly, light);
-		// Subtle back stripe
-		box(vc, ms.peek(), -0.04f, 0.34f + breathe, -0.12f, 0.04f, 0.352f + breathe, 0.08f, furLight, light);
-		// Cosmic collar + front charm
-		box(vc, ms.peek(), -0.116f, 0.21f + breathe, 0.11f, 0.116f, 0.26f + breathe, 0.168f, accent, FULL_BRIGHT);
-		box(vc, ms.peek(), -0.025f, 0.185f + breathe, 0.166f, 0.025f, 0.225f + breathe, 0.182f, 0xFFFFE58A, FULL_BRIGHT);
+		// Soft plush body, chest fluff, cosmic back stripe & star-bell collar
+		box(vc, ms.peek(), -0.115f, 0.16f + breathe, -0.185f, 0.115f, 0.345f + breathe, 0.165f, fur, light);
+		box(vc, ms.peek(), -0.090f, 0.148f + breathe, -0.145f, 0.090f, 0.172f + breathe, 0.175f, belly, light);
+		box(vc, ms.peek(), -0.072f, 0.175f + breathe, 0.145f, 0.072f, 0.265f + breathe, 0.185f, belly, light); // chest tuft
+		box(vc, ms.peek(), -0.045f, 0.345f + breathe, -0.14f, 0.045f, 0.358f + breathe, 0.10f, furLight, light);
+		// Collar + glowing golden star charm
+		box(vc, ms.peek(), -0.120f, 0.215f + breathe, 0.115f, 0.120f, 0.268f + breathe, 0.176f, accent, FULL_BRIGHT);
+		box(vc, ms.peek(), -0.028f, 0.182f + breathe, 0.174f, 0.028f, 0.232f + breathe, 0.196f, 0xFFFFE67A, FULL_BRIGHT);
 
-		// Head + twitching ears + glowing eyes
-		float earTwitch = (Math.sin(t * 1.7f) > 0.92f) ? 0.26f : 0f;
-		float headLook = (float) Math.sin(t * 1.05f) * 0.16f * (1f - speed);
+		// Expressive head + fluffy cheeks + whiskers + blinking eyes with specular glints
+		float earTwitch = (Math.sin(t * 1.7f) > 0.92f) ? 0.28f : 0f;
+		float headLook = (float) Math.sin(t * 1.05f) * 0.18f * (1f - speed);
 		float headBob = (float) Math.cos(walk * 2f) * 0.035f * speed;
 		ms.push();
-		ms.translate(0, 0.34f + breathe, 0.17f);
+		ms.translate(0, 0.345f + breathe, 0.175f);
 		ms.multiply(new Quaternionf().rotateY(headLook).rotateX(headBob));
-		box(vc, ms.peek(), -0.105f, -0.07f, -0.02f, 0.105f, 0.11f, 0.17f, fur, light);
-		box(vc, ms.peek(), -0.048f, -0.055f, 0.17f, 0.048f, 0.005f, 0.21f, belly, light);
-		box(vc, ms.peek(), -0.02f, -0.015f, 0.21f, 0.02f, 0.01f, 0.222f, nose, light);
-		// Glowing cyan eyes
-		box(vc, ms.peek(), -0.082f, 0.015f, 0.17f, -0.035f, 0.06f, 0.18f, accent, FULL_BRIGHT);
-		box(vc, ms.peek(), 0.035f, 0.015f, 0.17f, 0.082f, 0.06f, 0.18f, accent, FULL_BRIGHT);
-		// Ears (outer fur + inner pink)
-		ms.push();
-		ms.translate(-0.065f, 0.11f, 0.05f);
-		ms.multiply(new Quaternionf().rotateZ(earTwitch));
-		box(vc, ms.peek(), -0.035f, 0, -0.025f, 0.035f, 0.075f, 0.025f, fur, light);
-		box(vc, ms.peek(), -0.02f, 0.008f, 0.025f, 0.02f, 0.052f, 0.031f, nose, light);
-		ms.pop();
-		box(vc, ms.peek(), 0.03f, 0.11f, 0.025f, 0.10f, 0.185f, 0.075f, fur, light);
-		box(vc, ms.peek(), 0.045f, 0.118f, 0.075f, 0.085f, 0.162f, 0.081f, nose, light);
+		box(vc, ms.peek(), -0.108f, -0.072f, -0.025f, 0.108f, 0.115f, 0.172f, fur, light);
+		// Fluffy cheeks & forehead star marking
+		box(vc, ms.peek(), -0.122f, -0.062f, 0.06f, 0.122f, 0.012f, 0.155f, furLight, light);
+		box(vc, ms.peek(), -0.018f, 0.068f, 0.171f, 0.018f, 0.102f, 0.178f, accent, FULL_BRIGHT);
+		box(vc, ms.peek(), -0.052f, -0.058f, 0.172f, 0.052f, 0.008f, 0.215f, belly, light);
+		box(vc, ms.peek(), -0.022f, -0.016f, 0.214f, 0.022f, 0.010f, 0.228f, nose, light);
+		// Cute whiskers
+		for (int side : new int[]{-1, 1}) {
+			box(vc, ms.peek(), side * 0.055f, -0.022f, 0.195f, side * 0.145f, -0.012f, 0.205f, belly, light);
+			box(vc, ms.peek(), side * 0.055f, -0.044f, 0.195f, side * 0.138f, -0.034f, 0.205f, belly, light);
+		}
+		// Blinking big expressive cosmic eyes with white highlight
+		if (!blink) {
+			for (int side : new int[]{-1, 1}) {
+				float ex1 = side < 0 ? -0.088f : 0.034f;
+				float ex2 = side < 0 ? -0.034f : 0.088f;
+				box(vc, ms.peek(), ex1, 0.012f, 0.172f, ex2, 0.068f, 0.181f, accent, FULL_BRIGHT);
+				box(vc, ms.peek(), (ex1 + ex2) * 0.5f - 0.012f, 0.018f, 0.180f, (ex1 + ex2) * 0.5f + 0.012f, 0.056f, 0.185f, 0xFF0A1428, light);
+				box(vc, ms.peek(), ex1 + 0.006f, 0.048f, 0.183f, ex1 + 0.022f, 0.064f, 0.188f, 0xFFFFFFFF, FULL_BRIGHT);
+			}
+		} else {
+			box(vc, ms.peek(), -0.086f, 0.030f, 0.174f, -0.034f, 0.040f, 0.182f, 0xFF0D1426, light);
+			box(vc, ms.peek(), 0.034f, 0.030f, 0.174f, 0.086f, 0.040f, 0.182f, 0xFF0D1426, light);
+		}
+		// Sculpted pointed ears (left twitches!)
+		for (int side : new int[]{-1, 1}) {
+			ms.push();
+			ms.translate(side * 0.066f, 0.115f, 0.05f);
+			if (side < 0) ms.multiply(new Quaternionf().rotateZ(earTwitch));
+			box(vc, ms.peek(), -0.038f, 0, -0.028f, 0.038f, 0.065f, 0.028f, fur, light);
+			box(vc, ms.peek(), -0.024f, 0.062f, -0.020f, 0.024f, 0.096f, 0.020f, furLight, light);
+			box(vc, ms.peek(), -0.022f, 0.008f, 0.027f, 0.022f, 0.058f, 0.034f, nose, light);
+			ms.pop();
+		}
 		ms.pop();
 
-		// 4 smoothly articulated paws (4-phase diagonal trot with soft foot lift)
+		// 4 smoothly articulated legs with cute white socks
 		float[] legPhases = {0f, (float) Math.PI, (float) Math.PI + 0.35f, 0.35f};
-		float[][] legPos = {{-0.072f, 0.105f}, {0.072f, 0.105f}, {-0.072f, -0.125f}, {0.072f, -0.125f}};
+		float[][] legPos = {{-0.074f, 0.105f}, {0.074f, 0.105f}, {-0.074f, -0.125f}, {0.074f, -0.125f}};
 		for (int i = 0; i < 4; i++) {
 			float ph = walk + legPhases[i];
 			float swing = (float) Math.sin(ph) * 0.52f * speed;
@@ -470,125 +520,180 @@ public final class CompanionRenderer {
 			ms.push();
 			ms.translate(legPos[i][0], 0.17f + lift, legPos[i][1]);
 			ms.multiply(new Quaternionf().rotateX(swing));
-			box(vc, ms.peek(), -0.031f, -0.17f, -0.031f, 0.031f, 0.0f, 0.031f, fur, light);
-			box(vc, ms.peek(), -0.033f, -0.172f, -0.033f, 0.033f, -0.132f, 0.033f, belly, light);
+			box(vc, ms.peek(), -0.032f, -0.17f, -0.032f, 0.032f, 0.0f, 0.032f, fur, light);
+			box(vc, ms.peek(), -0.035f, -0.172f, -0.036f, 0.035f, -0.125f, 0.038f, belly, light);
 			ms.pop();
 		}
 
-		// Gracefully swishing 2-joint curved tail
+		// Plush 3-segment curved wagging tail with glowing cosmic tip
 		ms.push();
-		ms.translate(0, 0.28f + breathe, -0.18f);
+		ms.translate(0, 0.285f + breathe, -0.185f);
 		float wag = (float) Math.sin(t * 3.0f) * (0.34f + speed * 0.14f);
-		ms.multiply(new Quaternionf().rotateY(wag).rotateX(-0.52f + speed * 0.12f));
-		box(vc, ms.peek(), -0.025f, 0, -0.15f, 0.025f, 0.05f, 0, fur, light);
-		ms.translate(0, 0.025f, -0.15f);
-		ms.multiply(new Quaternionf().rotateY(wag * 0.6f).rotateX(-0.22f));
-		box(vc, ms.peek(), -0.027f, -0.02f, -0.11f, 0.027f, 0.035f, 0.01f, accent, FULL_BRIGHT);
+		ms.multiply(new Quaternionf().rotateY(wag).rotateX(-0.55f + speed * 0.12f));
+		box(vc, ms.peek(), -0.028f, 0, -0.13f, 0.028f, 0.054f, 0, fur, light);
+		ms.translate(0, 0.024f, -0.13f);
+		ms.multiply(new Quaternionf().rotateY(wag * 0.6f).rotateX(-0.24f));
+		box(vc, ms.peek(), -0.026f, -0.022f, -0.11f, 0.026f, 0.032f, 0.01f, furLight, light);
+		ms.translate(0, 0.005f, -0.11f);
+		ms.multiply(new Quaternionf().rotateY(wag * 0.5f).rotateX(-0.18f));
+		box(vc, ms.peek(), -0.030f, -0.026f, -0.085f, 0.030f, 0.034f, 0.01f, accent, FULL_BRIGHT);
 		ms.pop();
 	}
 
 	// =========================================================================
-	// 3. ORBITAL DRONE — Sleek Starfall sci-fi hover drone with scanning eye & rotors
+	// 3. ORBITAL DRONE (Upgraded) — Armored quad-rotor sci-fi sentinel with holo-ring
 	// =========================================================================
 	private static void drawOrbitalDrone(VertexConsumer solid, VertexConsumer trans, MatrixStack ms, float t, int light) {
-		int shell = 0xFF1B2336;
-		int plate = 0xFF2E3C5C;
+		int shell = 0xFF182034;
+		int plate = 0xFF324468;
+		int trim = 0xFF5472A8;
 		int glow = 0xFF4CF2FF;
 
-		// Main chassis
-		box(solid, ms.peek(), -0.14f, 0.19f, -0.14f, 0.14f, 0.35f, 0.14f, shell, light);
-		box(solid, ms.peek(), -0.11f, 0.35f, -0.11f, 0.11f, 0.39f, 0.11f, plate, light);
-		// Glowing scanner visor + moving pupil
-		box(solid, ms.peek(), -0.10f, 0.24f, 0.14f, 0.10f, 0.31f, 0.155f, 0xFF0A1220, light);
-		float scan = (float) Math.sin(t * 2.8f) * 0.055f;
-		box(solid, ms.peek(), scan - 0.028f, 0.255f, 0.155f, scan + 0.028f, 0.295f, 0.168f, glow, FULL_BRIGHT);
-		// Bottom thruster glow
-		box(solid, ms.peek(), -0.06f, 0.155f, -0.06f, 0.06f, 0.19f, 0.06f, glow, FULL_BRIGHT);
+		// Chamfered armored chassis & top radar dome
+		box(solid, ms.peek(), -0.145f, 0.19f, -0.15f, 0.145f, 0.35f, 0.15f, shell, light);
+		box(solid, ms.peek(), -0.12f, 0.35f, -0.12f, 0.12f, 0.395f, 0.12f, plate, light);
+		box(solid, ms.peek(), -0.155f, 0.25f, -0.09f, 0.155f, 0.30f, 0.09f, trim, light);
+		// Blinking telemetry antenna
+		box(solid, ms.peek(), 0.06f, 0.395f, -0.05f, 0.078f, 0.495f, -0.032f, plate, light);
+		boolean ping = Math.sin(t * 5.2f) > 0.2f;
+		box(solid, ms.peek(), 0.052f, 0.495f, -0.058f, 0.086f, 0.525f, -0.024f, ping ? 0xFFFF5A78 : 0xFF551A28, FULL_BRIGHT);
 
-		// Side stabilizer arms + spinning mini rotors
-		for (int side : new int[]{-1, 1}) {
-			box(solid, ms.peek(), side * 0.14f, 0.26f, -0.025f, side * 0.26f, 0.29f, 0.025f, plate, light);
-			box(solid, ms.peek(), side * 0.24f, 0.29f, -0.02f, side * 0.28f, 0.315f, 0.02f, shell, light);
-			ms.push();
-			ms.translate(side * 0.26f, 0.32f, 0);
-			ms.multiply(new Quaternionf().rotateY(t * 14f * side));
-			box(trans, ms.peek(), -0.10f, -0.008f, -0.015f, 0.10f, 0.008f, 0.015f, 0xC09CEEFF, FULL_BRIGHT);
-			box(trans, ms.peek(), -0.015f, -0.008f, -0.10f, 0.015f, 0.008f, 0.10f, 0xC09CEEFF, FULL_BRIGHT);
-			ms.pop();
-		}
-	}
+		// Wide armored visor + sweeping KITT-style scanner eye
+		box(solid, ms.peek(), -0.115f, 0.235f, 0.15f, 0.115f, 0.315f, 0.168f, 0xFF070E1A, light);
+		float scan = (float) Math.sin(t * 3.1f) * 0.065f;
+		box(solid, ms.peek(), scan - 0.032f, 0.252f, 0.166f, scan + 0.032f, 0.298f, 0.180f, glow, FULL_BRIGHT);
+		box(solid, ms.peek(), scan - 0.014f, 0.264f, 0.178f, scan + 0.014f, 0.286f, 0.186f, 0xFFFFFFFF, FULL_BRIGHT);
 
-	// =========================================================================
-	// 4. LUMINOUS FAIRY — Glowing spirit with 4 translucent fluttering wings & halo
-	// =========================================================================
-	private static void drawLuminousFairy(VertexConsumer solid, VertexConsumer trans, MatrixStack ms, float t, int light) {
-		int body = 0xFFE2F5FF;
-		int robe = 0xFF9EE8FF;
-		int wing = 0xA8FFBDF0;
-		int halo = 0xFFFFE680;
-		float flap = (float) Math.sin(t * 11.2f) * 0.62f;
-
-		// Head + tiny glowing body (solid depth-write!)
-		box(solid, ms.peek(), -0.085f, 0.32f, -0.085f, 0.085f, 0.48f, 0.085f, body, FULL_BRIGHT);
-		box(solid, ms.peek(), -0.055f, 0.38f, 0.085f, -0.025f, 0.42f, 0.095f, 0xFF1F2B50, light);
-		box(solid, ms.peek(), 0.025f, 0.38f, 0.085f, 0.055f, 0.42f, 0.095f, 0xFF1F2B50, light);
-		box(solid, ms.peek(), -0.065f, 0.16f, -0.055f, 0.065f, 0.32f, 0.055f, robe, FULL_BRIGHT);
-
-		// Floating halo ring
-		float hy = 0.54f + (float) Math.sin(t * 3.5f) * 0.02f;
-		box(solid, ms.peek(), -0.08f, hy, -0.08f, 0.08f, hy + 0.02f, -0.055f, halo, FULL_BRIGHT);
-		box(solid, ms.peek(), -0.08f, hy, 0.055f, 0.08f, hy + 0.02f, 0.08f, halo, FULL_BRIGHT);
-		box(solid, ms.peek(), -0.08f, hy, -0.055f, -0.055f, hy + 0.02f, 0.055f, halo, FULL_BRIGHT);
-		box(solid, ms.peek(), 0.055f, hy, -0.055f, 0.08f, hy + 0.02f, 0.055f, halo, FULL_BRIGHT);
-
-		// 4 translucent fluttering wings
-		for (int side : new int[]{-1, 1}) {
-			ms.push();
-			ms.translate(side * 0.06f, 0.29f, -0.055f);
-			ms.multiply(new Quaternionf().rotateY(side * (-0.52f + flap)));
-			box(trans, ms.peek(), 0, -0.02f, -0.008f, side * 0.22f, 0.13f, 0.008f, wing, FULL_BRIGHT);
-			box(trans, ms.peek(), 0, -0.11f, -0.008f, side * 0.15f, -0.02f, 0.008f, 0x988CF0FF, FULL_BRIGHT);
-			ms.pop();
-		}
-	}
-
-	// =========================================================================
-	// 5. ASTRAL FOX — Agile voxel fox with smooth quadruped gait & fluffy tail
-	// =========================================================================
-	private static void drawAstralFox(VertexConsumer vc, MatrixStack ms, float t, float walk, float speed, int light) {
-		int fur = 0xFFE07A3A;
-		int cream = 0xFFFFF2E2;
-		int dark = 0xFF281C2E;
-		int starTip = 0xFF9DE8FF;
-		float breathe = (float) Math.sin(t * 2.4f) * 0.008f * (1f - speed * 0.7f);
-
-		// Body
-		box(vc, ms.peek(), -0.11f, 0.15f + breathe, -0.20f, 0.11f, 0.32f + breathe, 0.16f, fur, light);
-		box(vc, ms.peek(), -0.085f, 0.138f + breathe, -0.15f, 0.085f, 0.155f + breathe, 0.165f, cream, light);
-
-		// Head + pointed snout + ears
-		float headBob = (float) Math.cos(walk * 2f) * 0.03f * speed;
+		// Bottom ion thruster + translucent holographic projection ring
+		box(solid, ms.peek(), -0.065f, 0.155f, -0.065f, 0.065f, 0.19f, 0.065f, glow, FULL_BRIGHT);
 		ms.push();
-		ms.translate(0, 0.30f + breathe, 0.17f);
-		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.25f) * 0.18f * (1f - speed)).rotateX(headBob));
-		box(vc, ms.peek(), -0.11f, -0.07f, -0.02f, 0.11f, 0.10f, 0.16f, fur, light);
-		// Cheek fluff
-		box(vc, ms.peek(), -0.114f, -0.07f, 0.06f, 0.114f, -0.008f, 0.162f, cream, light);
-		box(vc, ms.peek(), -0.048f, -0.065f, 0.16f, 0.048f, 0.01f, 0.24f, cream, light);
-		box(vc, ms.peek(), -0.024f, -0.015f, 0.24f, 0.024f, 0.015f, 0.258f, dark, light);
-		// Glowing star eyes
-		box(vc, ms.peek(), -0.085f, 0.01f, 0.162f, -0.045f, 0.05f, 0.172f, starTip, FULL_BRIGHT);
-		box(vc, ms.peek(), 0.045f, 0.01f, 0.162f, 0.085f, 0.05f, 0.172f, starTip, FULL_BRIGHT);
-		// Pointed ears
-		box(vc, ms.peek(), -0.10f, 0.10f, 0.03f, -0.035f, 0.18f, 0.08f, fur, light);
-		box(vc, ms.peek(), -0.095f, 0.18f, 0.035f, -0.04f, 0.205f, 0.075f, dark, light);
-		box(vc, ms.peek(), 0.035f, 0.10f, 0.03f, 0.10f, 0.18f, 0.08f, fur, light);
-		box(vc, ms.peek(), 0.04f, 0.18f, 0.035f, 0.095f, 0.205f, 0.075f, dark, light);
+		ms.translate(0, 0.11f, 0);
+		ms.multiply(new Quaternionf().rotateY(t * 2.4f));
+		box(trans, ms.peek(), -0.14f, -0.008f, -0.14f, 0.14f, 0.008f, -0.115f, 0x904CF2FF, FULL_BRIGHT);
+		box(trans, ms.peek(), -0.14f, -0.008f, 0.115f, 0.14f, 0.008f, 0.14f, 0x904CF2FF, FULL_BRIGHT);
+		box(trans, ms.peek(), -0.14f, -0.008f, -0.115f, -0.115f, 0.008f, 0.115f, 0x904CF2FF, FULL_BRIGHT);
+		box(trans, ms.peek(), 0.115f, -0.008f, -0.115f, 0.14f, 0.008f, 0.115f, 0x904CF2FF, FULL_BRIGHT);
 		ms.pop();
 
-		// 4 smoothly animated paws (natural diagonal trot + foot lift)
+		// 4 diagonal quad-rotor arms with glowing shrouded spinning turbines!
+		float[][] arms = {{-1, 1}, {1, 1}, {-1, -1}, {1, -1}};
+		for (int i = 0; i < 4; i++) {
+			float sx = arms[i][0], sz = arms[i][1];
+			float rx = sx * 0.23f, rz = sz * 0.21f;
+			box(solid, ms.peek(), Math.min(sx * 0.11f, rx), 0.265f, Math.min(sz * 0.11f, rz),
+				Math.max(sx * 0.11f, rx), 0.292f, Math.max(sz * 0.11f, rz), plate, light);
+			box(solid, ms.peek(), rx - 0.025f, 0.285f, rz - 0.025f, rx + 0.025f, 0.32f, rz + 0.025f, shell, light);
+			ms.push();
+			ms.translate(rx, 0.325f, rz);
+			ms.multiply(new Quaternionf().rotateY(t * 16f * (i % 2 == 0 ? 1 : -1)));
+			box(trans, ms.peek(), -0.088f, -0.007f, -0.014f, 0.088f, 0.007f, 0.014f, 0xC89CEEFF, FULL_BRIGHT);
+			box(trans, ms.peek(), -0.014f, -0.007f, -0.088f, 0.014f, 0.007f, 0.088f, 0xC89CEEFF, FULL_BRIGHT);
+			ms.pop();
+		}
+	}
+
+	// =========================================================================
+	// 4. LUMINOUS FAIRY (Upgraded) — Starlight spirit with flowing hair, wand & veined wings
+	// =========================================================================
+	private static void drawLuminousFairy(VertexConsumer solid, VertexConsumer trans, MatrixStack ms, float t, int light) {
+		int skin = 0xFFFFF2FA;
+		int hair = 0xFFFFB2EA;
+		int robe = 0xFF8CE8FF;
+		int robeDeep = 0xFF5CB8FF;
+		int wing1 = 0xB8FFC4F4;
+		int wing2 = 0xA88CF4FF;
+		int halo = 0xFFFFE878;
+		float flap = (float) Math.sin(t * 11.4f) * 0.62f;
+
+		// Head + flowing hair locks + expressive sparkling eyes
+		box(solid, ms.peek(), -0.088f, 0.33f, -0.088f, 0.088f, 0.495f, 0.088f, skin, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.096f, 0.43f, -0.096f, 0.096f, 0.505f, 0.094f, hair, FULL_BRIGHT); // hair crown
+		box(solid, ms.peek(), -0.095f, 0.29f, -0.096f, 0.095f, 0.45f, -0.045f, hair, FULL_BRIGHT); // back hair flow
+		box(solid, ms.peek(), -0.060f, 0.375f, 0.088f, -0.025f, 0.422f, 0.097f, 0xFF28346A, light);
+		box(solid, ms.peek(), 0.025f, 0.375f, 0.088f, 0.060f, 0.422f, 0.097f, 0xFF28346A, light);
+		box(solid, ms.peek(), -0.056f, 0.402f, 0.095f, -0.040f, 0.418f, 0.100f, 0xFFFFFFFF, FULL_BRIGHT);
+		box(solid, ms.peek(), 0.028f, 0.402f, 0.095f, 0.044f, 0.418f, 0.100f, 0xFFFFFFFF, FULL_BRIGHT);
+
+		// Layered starlight dress & tiny arms holding a glowing star wand!
+		box(solid, ms.peek(), -0.062f, 0.21f, -0.052f, 0.062f, 0.33f, 0.052f, robe, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.082f, 0.14f, -0.068f, 0.082f, 0.215f, 0.068f, robeDeep, FULL_BRIGHT);
+		box(solid, ms.peek(), 0.062f, 0.24f, -0.015f, 0.115f, 0.305f, 0.035f, skin, FULL_BRIGHT);
+		box(solid, ms.peek(), 0.105f, 0.26f, 0.02f, 0.125f, 0.39f, 0.04f, halo, FULL_BRIGHT);
+		box(solid, ms.peek(), 0.088f, 0.385f, 0.002f, 0.142f, 0.438f, 0.058f, 0xFFFFFFFF, FULL_BRIGHT);
+
+		// Tilted rotating golden halo
+		float hy = 0.555f + (float) Math.sin(t * 3.5f) * 0.02f;
+		ms.push();
+		ms.translate(0, hy, 0);
+		ms.multiply(new Quaternionf().rotateY(t * 1.4f).rotateX(0.14f));
+		box(solid, ms.peek(), -0.088f, 0, -0.088f, 0.088f, 0.022f, -0.062f, halo, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.088f, 0, 0.062f, 0.088f, 0.022f, 0.088f, halo, FULL_BRIGHT);
+		box(solid, ms.peek(), -0.088f, 0, -0.062f, -0.062f, 0.022f, 0.062f, halo, FULL_BRIGHT);
+		box(solid, ms.peek(), 0.062f, 0, -0.062f, 0.088f, 0.022f, 0.062f, halo, FULL_BRIGHT);
+		ms.pop();
+
+		// 4 iridescent layered butterfly wings
+		for (int side : new int[]{-1, 1}) {
+			ms.push();
+			ms.translate(side * 0.062f, 0.295f, -0.055f);
+			ms.multiply(new Quaternionf().rotateY(side * (-0.48f + flap)));
+			box(trans, ms.peek(), 0, -0.01f, -0.008f, side * 0.25f, 0.15f, 0.008f, wing1, FULL_BRIGHT);
+			box(trans, ms.peek(), side * 0.16f, 0.06f, -0.009f, side * 0.28f, 0.18f, 0.009f, 0xCCFFFFFF, FULL_BRIGHT);
+			box(trans, ms.peek(), 0, -0.13f, -0.008f, side * 0.17f, -0.01f, 0.008f, wing2, FULL_BRIGHT);
+			ms.pop();
+		}
+	}
+
+	// =========================================================================
+	// 5. ASTRAL FOX (Upgraded) — Plush scarf-fluffed fox with blinking eyes & 3-segment tail
+	// =========================================================================
+	private static void drawAstralFox(VertexConsumer vc, MatrixStack ms, float t, float walk, float speed, int light) {
+		int fur = 0xFFE67C38;
+		int furDeep = 0xFFC25B22;
+		int cream = 0xFFFFF5E8;
+		int dark = 0xFF24182C;
+		int starTip = 0xFF8CEAFF;
+		float breathe = (float) Math.sin(t * 2.4f) * 0.008f * (1f - speed * 0.7f);
+		boolean blink = (t % 5.1f) > 4.96f;
+
+		// Body + plush chest mane + back coat shading
+		box(vc, ms.peek(), -0.112f, 0.15f + breathe, -0.205f, 0.112f, 0.325f + breathe, 0.165f, fur, light);
+		box(vc, ms.peek(), -0.092f, 0.32f + breathe, -0.16f, 0.092f, 0.338f + breathe, 0.12f, furDeep, light);
+		box(vc, ms.peek(), -0.092f, 0.138f + breathe, -0.15f, 0.092f, 0.165f + breathe, 0.178f, cream, light);
+		box(vc, ms.peek(), -0.122f, 0.185f + breathe, 0.11f, 0.122f, 0.295f + breathe, 0.185f, cream, light); // fluffy neck ruff
+		box(vc, ms.peek(), -0.025f, 0.165f + breathe, 0.184f, 0.025f, 0.215f + breathe, 0.202f, starTip, FULL_BRIGHT); // astral pendant
+
+		// Head + fluffy cheeks + expressive blinking eyes + twitching pointed ears
+		float headBob = (float) Math.cos(walk * 2f) * 0.03f * speed;
+		ms.push();
+		ms.translate(0, 0.305f + breathe, 0.175f);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.25f) * 0.18f * (1f - speed)).rotateX(headBob));
+		box(vc, ms.peek(), -0.112f, -0.072f, -0.025f, 0.112f, 0.105f, 0.165f, fur, light);
+		box(vc, ms.peek(), -0.126f, -0.072f, 0.055f, 0.126f, -0.005f, 0.166f, cream, light);
+		box(vc, ms.peek(), -0.050f, -0.068f, 0.165f, 0.050f, 0.012f, 0.248f, cream, light);
+		box(vc, ms.peek(), -0.036f, 0.002f, 0.165f, 0.036f, 0.024f, 0.238f, fur, light);
+		box(vc, ms.peek(), -0.025f, -0.015f, 0.246f, 0.025f, 0.016f, 0.265f, dark, light);
+		if (!blink) {
+			for (int side : new int[]{-1, 1}) {
+				float ex1 = side < 0 ? -0.090f : 0.044f;
+				float ex2 = side < 0 ? -0.044f : 0.090f;
+				box(vc, ms.peek(), ex1, 0.008f, 0.165f, ex2, 0.056f, 0.174f, starTip, FULL_BRIGHT);
+				box(vc, ms.peek(), ex1 + 0.008f, 0.036f, 0.173f, ex1 + 0.024f, 0.052f, 0.178f, 0xFFFFFFFF, FULL_BRIGHT);
+			}
+		} else {
+			box(vc, ms.peek(), -0.088f, 0.025f, 0.167f, -0.044f, 0.035f, 0.175f, dark, light);
+			box(vc, ms.peek(), 0.044f, 0.025f, 0.167f, 0.088f, 0.035f, 0.175f, dark, light);
+		}
+		for (int side : new int[]{-1, 1}) {
+			box(vc, ms.peek(), side * 0.036f, 0.105f, 0.03f, side * 0.106f, 0.185f, 0.085f, fur, light);
+			box(vc, ms.peek(), side * 0.044f, 0.182f, 0.036f, side * 0.096f, 0.215f, 0.078f, dark, light);
+			box(vc, ms.peek(), side * 0.048f, 0.112f, 0.084f, side * 0.090f, 0.170f, 0.090f, cream, light);
+		}
+		ms.pop();
+
+		// 4 agile legs with dark stockings & white tips
 		float[] legPhases = {0f, (float) Math.PI, (float) Math.PI + 0.38f, 0.38f};
-		float[][] legPos = {{-0.072f, 0.105f}, {0.072f, 0.105f}, {-0.072f, -0.135f}, {0.072f, -0.135f}};
+		float[][] legPos = {{-0.074f, 0.105f}, {0.074f, 0.105f}, {-0.074f, -0.138f}, {0.074f, -0.138f}};
 		for (int i = 0; i < 4; i++) {
 			float ph = walk + legPhases[i];
 			float swing = (float) Math.sin(ph) * 0.54f * speed;
@@ -596,26 +701,229 @@ public final class CompanionRenderer {
 			ms.push();
 			ms.translate(legPos[i][0], 0.16f + lift, legPos[i][1]);
 			ms.multiply(new Quaternionf().rotateX(swing));
-			box(vc, ms.peek(), -0.031f, -0.16f, -0.031f, 0.031f, 0.0f, 0.031f, fur, light);
-			box(vc, ms.peek(), -0.033f, -0.162f, -0.033f, 0.033f, -0.112f, 0.033f, dark, light);
+			box(vc, ms.peek(), -0.032f, -0.16f, -0.032f, 0.032f, 0.0f, 0.032f, fur, light);
+			box(vc, ms.peek(), -0.034f, -0.162f, -0.034f, 0.034f, -0.105f, 0.034f, dark, light);
+			box(vc, ms.peek(), -0.035f, -0.163f, -0.036f, 0.035f, -0.142f, 0.038f, cream, light);
 			ms.pop();
 		}
 
-		// Big fluffy 2-segment wagging tail with luminous star tip
+		// Ultra-plush 3-segment wagging fox tail with glowing star tip
 		ms.push();
-		ms.translate(0, 0.23f + breathe, -0.20f);
+		ms.translate(0, 0.235f + breathe, -0.205f);
 		float wag = (float) Math.sin(t * 3.8f) * (0.36f + speed * 0.16f);
 		ms.multiply(new Quaternionf().rotateY(wag).rotateX(0.14f - speed * 0.10f));
-		box(vc, ms.peek(), -0.064f, -0.054f, -0.21f, 0.064f, 0.064f, 0.0f, fur, light);
-		ms.translate(0, 0.005f, -0.21f);
+		box(vc, ms.peek(), -0.068f, -0.058f, -0.19f, 0.068f, 0.068f, 0.0f, fur, light);
+		ms.translate(0, 0.005f, -0.19f);
 		ms.multiply(new Quaternionf().rotateY(wag * 0.55f));
-		box(vc, ms.peek(), -0.054f, -0.044f, -0.12f, 0.054f, 0.054f, 0.01f, cream, light);
-		box(vc, ms.peek(), -0.034f, -0.024f, -0.165f, 0.034f, 0.034f, -0.115f, starTip, FULL_BRIGHT);
+		box(vc, ms.peek(), -0.062f, -0.052f, -0.14f, 0.062f, 0.062f, 0.01f, cream, light);
+		ms.translate(0, 0.004f, -0.14f);
+		ms.multiply(new Quaternionf().rotateY(wag * 0.50f));
+		box(vc, ms.peek(), -0.042f, -0.036f, -0.095f, 0.042f, 0.042f, 0.01f, starTip, FULL_BRIGHT);
 		ms.pop();
 	}
 
 	// =========================================================================
-	// SHADED DEPTH-TESTED VOXEL BOX PRIMITIVE (entityCutoutNoCull / entityTranslucent)
+	// 6. MINI ME — Adorable miniature player wearing YOUR OWN Minecraft skin (with 2nd layers!)
+	// =========================================================================
+	private static void drawMiniMe(WorldRenderContext ctx, ClientPlayerEntity player, MatrixStack ms, float t, float walk, float speed, int light) {
+		var skin = player.getSkin();
+		Identifier texId = skin.body().texturePath();
+		boolean slim = skin.model() == PlayerSkinType.SLIM;
+
+		VertexConsumer base = ctx.consumers().getBuffer(RenderLayers.entityCutoutNoCull(texId));
+		VertexConsumer over = ctx.consumers().getBuffer(RenderLayers.entityTranslucent(texId));
+
+		// Unit pixel size (~0.42x real player height, with slightly adorable 1.12x chibi head!)
+		float u = 0.0255f;
+		float armW = slim ? 3f * u : 4f * u;
+		float armUvW = slim ? 3f : 4f;
+		float legSwing = (float) Math.sin(walk) * 0.68f * speed;
+		float armSwing = -legSwing * 0.85f;
+		float idleArm = (float) Math.sin(t * 2.1f) * 0.06f;
+		float headYaw = (float) Math.sin(t * 1.15f) * 0.22f * (1f - speed * 0.7f);
+		float headPitch = (float) Math.sin(t * 1.7f) * 0.06f;
+
+		// Check if local player is doing a Starfall Emote — Mini Me happily mirrors the dance!
+		var emotePose = dev.starfall.client.emotes.Emotes.poseFor(player.getUuid(), t);
+		float rLegX = legSwing, lLegX = -legSwing, rLegZ = 0f, lLegZ = 0f;
+		float rArmX = armSwing, lArmX = -armSwing, rArmZ = 0.06f + idleArm, lArmZ = -0.06f - idleArm;
+		float bodyY = 0f, bodyPitch = 0f, bodyYaw = 0f;
+		if (emotePose != null) {
+			rLegX = emotePose.rLegX; lLegX = emotePose.lLegX; rLegZ = emotePose.rLegZ; lLegZ = emotePose.lLegZ;
+			rArmX = emotePose.rArmX; lArmX = emotePose.lArmX; rArmZ = emotePose.rArmZ; lArmZ = emotePose.lArmZ;
+			headYaw = emotePose.headY; headPitch = emotePose.headX;
+			bodyY = emotePose.bodyY * 0.42f; bodyPitch = emotePose.bodyPitch; bodyYaw = emotePose.bodyYaw;
+		}
+
+		ms.push();
+		ms.translate(0, bodyY, 0);
+		if (bodyYaw != 0f || bodyPitch != 0f) {
+			ms.multiply(new Quaternionf().rotateY(bodyYaw).rotateX(bodyPitch));
+		}
+
+		// Right Leg (x = -2u, hip at y = 12u)
+		ms.push();
+		ms.translate(-2f * u, 12f * u, 0);
+		ms.multiply(new Quaternionf().rotateX(rLegX).rotateZ(rLegZ));
+		skinBox(base, ms.peek(), -2f * u, -12f * u, -2f * u, 4f * u, 12f * u, 4f * u, 0, 16, 4, 12, 4, light);
+		skinBox(over, ms.peek(), -2.25f * u, -12.25f * u, -2.25f * u, 4.5f * u, 12.5f * u, 4.5f * u, 0, 32, 4, 12, 4, light);
+		ms.pop();
+
+		// Left Leg (x = +2u, hip at y = 12u)
+		ms.push();
+		ms.translate(2f * u, 12f * u, 0);
+		ms.multiply(new Quaternionf().rotateX(lLegX).rotateZ(lLegZ));
+		skinBox(base, ms.peek(), -2f * u, -12f * u, -2f * u, 4f * u, 12f * u, 4f * u, 16, 48, 4, 12, 4, light);
+		skinBox(over, ms.peek(), -2.25f * u, -12.25f * u, -2.25f * u, 4.5f * u, 12.5f * u, 4.5f * u, 0, 48, 4, 12, 4, light);
+		ms.pop();
+
+		// Torso (y = 12u..24u)
+		skinBox(base, ms.peek(), -4f * u, 12f * u, -2f * u, 8f * u, 12f * u, 4f * u, 16, 16, 8, 12, 4, light);
+		skinBox(over, ms.peek(), -4.25f * u, 11.75f * u, -2.25f * u, 8.5f * u, 12.5f * u, 4.5f * u, 16, 32, 8, 12, 4, light);
+
+		// Right Arm (shoulder at x = -4u - armW/2, y = 22u)
+		ms.push();
+		ms.translate(-4f * u - armW * 0.5f, 22f * u, 0);
+		ms.multiply(new Quaternionf().rotateX(rArmX).rotateZ(rArmZ));
+		skinBox(base, ms.peek(), -armW * 0.5f, -10f * u, -2f * u, armW, 12f * u, 4f * u, 40, 16, armUvW, 12, 4, light);
+		skinBox(over, ms.peek(), -armW * 0.5f - 0.25f * u, -10.25f * u, -2.25f * u, armW + 0.5f * u, 12.5f * u, 4.5f * u, 40, 32, armUvW, 12, 4, light);
+		ms.pop();
+
+		// Left Arm (shoulder at x = +4u + armW/2, y = 22u)
+		ms.push();
+		ms.translate(4f * u + armW * 0.5f, 22f * u, 0);
+		ms.multiply(new Quaternionf().rotateX(lArmX).rotateZ(lArmZ));
+		skinBox(base, ms.peek(), -armW * 0.5f, -10f * u, -2f * u, armW, 12f * u, 4f * u, 32, 48, armUvW, 12, 4, light);
+		skinBox(over, ms.peek(), -armW * 0.5f - 0.25f * u, -10.25f * u, -2.25f * u, armW + 0.5f * u, 12.5f * u, 4.5f * u, 48, 48, armUvW, 12, 4, light);
+		ms.pop();
+
+		// Head (slightly chibi 1.12x scale at y = 24u)
+		ms.push();
+		ms.translate(0, 24f * u, 0);
+		ms.multiply(new Quaternionf().rotateY(headYaw).rotateX(headPitch));
+		ms.scale(1.12f, 1.12f, 1.12f);
+		skinBox(base, ms.peek(), -4f * u, 0, -4f * u, 8f * u, 8f * u, 8f * u, 0, 0, 8, 8, 8, light);
+		skinBox(over, ms.peek(), -4.35f * u, -0.35f * u, -4.35f * u, 8.7f * u, 8.7f * u, 8.7f * u, 32, 0, 8, 8, 8, light);
+		ms.pop();
+
+		ms.pop();
+	}
+
+	// =========================================================================
+	// 7. MINI PULSAR — Spinning neutron star with precessing twin relativistic jets & disk
+	// =========================================================================
+	private static void drawMiniPulsar(VertexConsumer solid, VertexConsumer trans, MatrixStack ms, float t) {
+		float pulse = 1.0f + 0.12f * (float) Math.sin(t * 7.5f);
+		ms.push();
+		ms.translate(0, 0.34f, 0);
+
+		// Fast-spinning incandescent neutron core
+		ms.push();
+		ms.multiply(new Quaternionf().rotateY(t * 5.2f).rotateX(t * 2.1f));
+		ms.scale(pulse, pulse, pulse);
+		box(solid, ms.peek(), -0.072f, -0.072f, -0.072f, 0.072f, 0.072f, 0.072f, 0xFFFFFFFF, FULL_BRIGHT);
+		box(trans, ms.peek(), -0.105f, -0.105f, -0.105f, 0.105f, 0.105f, 0.105f, 0xB85EE8FF, FULL_BRIGHT);
+		ms.pop();
+
+		// Precessing magnetic axis: twin luminous relativistic polar jets!
+		ms.push();
+		ms.multiply(new Quaternionf().rotateY(t * 3.8f).rotateZ(0.46f));
+		for (int dir : new int[]{-1, 1}) {
+			// Inner white-cyan beam + outer plasma cone segments
+			box(solid, ms.peek(), -0.018f, dir > 0 ? 0.07f : -0.44f, -0.018f, 0.018f, dir > 0 ? 0.44f : -0.07f, 0.018f, 0xFFE8FFFF, FULL_BRIGHT);
+			box(trans, ms.peek(), -0.042f, dir > 0 ? 0.08f : -0.34f, -0.042f, 0.042f, dir > 0 ? 0.34f : -0.08f, 0.042f, 0xA83CE0FF, FULL_BRIGHT);
+			box(trans, ms.peek(), -0.068f, dir > 0 ? 0.24f : -0.52f, -0.068f, 0.068f, dir > 0 ? 0.52f : -0.24f, 0.068f, 0x628A55FF, FULL_BRIGHT);
+		}
+		ms.pop();
+
+		// Tilted multi-band swirling accretion disk
+		ms.push();
+		ms.multiply(new Quaternionf().rotateX(0.32f).rotateZ(-0.22f).rotateY(t * 2.8f));
+		int segs = 16;
+		for (int i = 0; i < segs; i++) {
+			float a = i * (float) (Math.PI * 2.0 / segs);
+			ms.push();
+			ms.multiply(new Quaternionf().rotateY(a));
+			int innerC = i % 2 == 0 ? 0xD872F4FF : 0xD848B8FF;
+			int outerC = i % 2 == 0 ? 0xA88A55FF : 0x90C66BFF;
+			box(trans, ms.peek(), 0.145f, -0.012f, -0.036f, 0.215f, 0.012f, 0.036f, innerC, FULL_BRIGHT);
+			box(trans, ms.peek(), 0.225f, -0.008f, -0.052f, 0.315f, 0.008f, 0.052f, outerC, FULL_BRIGHT);
+			ms.pop();
+		}
+		ms.pop();
+
+		// 6 fast-orbiting photon energy motes
+		for (int i = 0; i < 6; i++) {
+			float a = t * 4.5f + i * (float) (Math.PI / 3.0);
+			float r = 0.26f + 0.05f * (float) Math.sin(t * 3f + i);
+			float px = (float) Math.cos(a) * r, pz = (float) Math.sin(a) * r;
+			float py = (float) Math.sin(a * 2f) * 0.09f;
+			box(solid, ms.peek(), px - 0.020f, py - 0.020f, pz - 0.020f, px + 0.020f, py + 0.020f, pz + 0.020f,
+				i % 2 == 0 ? 0xFFFFFFFF : 0xFF5CEEFF, FULL_BRIGHT);
+		}
+		ms.pop();
+	}
+
+	// =========================================================================
+	// STANDARD MINECRAFT 64x64 PLAYER SKIN BOX UV HELPER (for Mini Me)
+	// =========================================================================
+	private static void skinBox(VertexConsumer q, Entry e,
+			float x, float y, float z, float w, float h, float d,
+			float u, float v, float uw, float uh, float ud, int light) {
+		float x1 = x, x2 = x + w, y1 = y, y2 = y + h, z1 = z, z2 = z + d;
+		float S = 64f;
+		// Standard Minecraft player skin faces (+Z = front face, -Z = back face)
+		// Front (+Z): (u + ud, v + ud) size (uw, uh)
+		uvQuad(q, e, 0xFFFFFFFF, light, 0, 0, 1,
+			x1, y2, z2, (u + ud) / S, (v + ud) / S,
+			x1, y1, z2, (u + ud) / S, (v + ud + uh) / S,
+			x2, y1, z2, (u + ud + uw) / S, (v + ud + uh) / S,
+			x2, y2, z2, (u + ud + uw) / S, (v + ud) / S);
+		// Back (-Z): (u + ud + uw + ud, v + ud) size (uw, uh)
+		uvQuad(q, e, 0xFFEAEAEA, light, 0, 0, -1,
+			x2, y2, z1, (u + ud + uw + ud) / S, (v + ud) / S,
+			x2, y1, z1, (u + ud + uw + ud) / S, (v + ud + uh) / S,
+			x1, y1, z1, (u + ud + uw + ud + uw) / S, (v + ud + uh) / S,
+			x1, y2, z1, (u + ud + uw + ud + uw) / S, (v + ud) / S);
+		// Right (-X): (u, v + ud) size (ud, uh)
+		uvQuad(q, e, 0xFFDCDCDC, light, -1, 0, 0,
+			x1, y2, z1, u / S, (v + ud) / S,
+			x1, y1, z1, u / S, (v + ud + uh) / S,
+			x1, y1, z2, (u + ud) / S, (v + ud + uh) / S,
+			x1, y2, z2, (u + ud) / S, (v + ud) / S);
+		// Left (+X): (u + ud + uw, v + ud) size (ud, uh)
+		uvQuad(q, e, 0xFFDCDCDC, light, 1, 0, 0,
+			x2, y2, z2, (u + ud + uw) / S, (v + ud) / S,
+			x2, y1, z2, (u + ud + uw) / S, (v + ud + uh) / S,
+			x2, y1, z1, (u + ud + uw + ud) / S, (v + ud + uh) / S,
+			x2, y2, z1, (u + ud + uw + ud) / S, (v + ud) / S);
+		// Top (+Y): (u + ud, v) size (uw, ud)
+		uvQuad(q, e, 0xFFFFFFFF, light, 0, 1, 0,
+			x1, y2, z1, (u + ud) / S, v / S,
+			x1, y2, z2, (u + ud) / S, (v + ud) / S,
+			x2, y2, z2, (u + ud + uw) / S, (v + ud) / S,
+			x2, y2, z1, (u + ud + uw) / S, v / S);
+		// Bottom (-Y): (u + ud + uw, v) size (uw, ud)
+		uvQuad(q, e, 0xFFC4C4C4, light, 0, -1, 0,
+			x1, y1, z2, (u + ud + uw) / S, (v + ud) / S,
+			x1, y1, z1, (u + ud + uw) / S, v / S,
+			x2, y1, z1, (u + ud + uw + uw) / S, v / S,
+			x2, y1, z2, (u + ud + uw + uw) / S, (v + ud) / S);
+	}
+
+	private static void uvQuad(VertexConsumer q, Entry e, int c, int light, float nx, float ny, float nz,
+			float x1, float y1, float z1, float u1, float v1,
+			float x2, float y2, float z2, float u2, float v2,
+			float x3, float y3, float z3, float u3, float v3,
+			float x4, float y4, float z4, float u4, float v4) {
+		q.vertex(e, x1, y1, z1).color(c).texture(u1, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
+		q.vertex(e, x2, y2, z2).color(c).texture(u2, v2).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
+		q.vertex(e, x3, y3, z3).color(c).texture(u3, v3).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
+		q.vertex(e, x4, y4, z4).color(c).texture(u4, v4).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
+	}
+
+	// =========================================================================
+	// SHADED DEPTH-TESTED VOXEL BOX PRIMITIVE
 	// =========================================================================
 	private static int shade(int argb, float f) {
 		int a = argb >>> 24;
@@ -635,17 +943,11 @@ public final class CompanionRenderer {
 		int fb  = emissive ? shade(c, 0.97f) : shade(c, 0.92f);
 		int lr  = emissive ? shade(c, 0.93f) : shade(c, 0.82f);
 
-		// Bottom (-Y)
 		quad(q, e, bot, light, 0, -1, 0, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ);
-		// Top (+Y)
 		quad(q, e, top, light, 0, 1, 0, minX, maxY, minZ, minX, maxY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ);
-		// North (-Z)
 		quad(q, e, fb, light, 0, 0, -1, minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ, maxX, minY, minZ);
-		// South (+Z)
 		quad(q, e, fb, light, 0, 0, 1, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ);
-		// West (-X)
 		quad(q, e, lr, light, -1, 0, 0, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ);
-		// East (+X)
 		quad(q, e, lr, light, 1, 0, 0, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ);
 	}
 
