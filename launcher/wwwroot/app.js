@@ -209,6 +209,9 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.7.1 · лаунчер 1.5.9.1 — Срочный фикс антиспама серверов + Смена аккаунта по нику в главном меню", [
+    ["Срочно убраны все автоматические /msg-команды из синхронизации 3D-меню и ядерных взрывов (которые на серверах с антирекламой могли вызывать автобан за рекламу) — вся синхронизация (включая LAN и публичные серверы) теперь работает исключительно через внешний MQTT мимо чата сервера", "Urgent server-safety fix: removed all automatic /msg commands from 3D menu & nuclear sync (which could trigger server anti-advertising auto-bans) — all sync now runs purely over external MQTT with zero server chat traffic"],
+    ["В главном меню Minecraft (как в кастомном Starfall, так и в классическом) добавлена быстрая смена аккаунта: нажми на кнопку с ником в верхнем левом углу, введи любой ник (3–16 символов) и нажми Enter — сессия переключится мгновенно, с историей недавних ников и кнопкой возврата исходного аккаунта", "Added an instant nickname Account Switcher directly in the Minecraft Title Screen (both custom Starfall and vanilla): click your nickname badge at top-left, type any valid nickname and press Enter to switch immediately, with recent nicknames and 1-click restore"]]],
   ["Starfall 1.4.7.0 · лаунчер 1.5.9.0 — 3D-Меню в стиле 2D, 3D-Рука без лазера, Надёжная синхронизация LAN и Настройки друга", [
     ["Исправлена синхронизация ядерного взрыва и израильского десанта у друзей — теперь работает надёжно по двойному каналу (MQTT + Net) на любом сервере и в локальной сети (LAN / Radmin / Hamachi)", "Fixed 3D Nuclear Explosion & Israel Airplane Drop visibility for friends via dual-transport sync (MQTT + Net) working on both public servers and LAN worlds"],
     ["Исправлена инверсия при наведении на 3D-меню; лазер полностью заменён на вытягивающуюся 3D-руку с твоим скином и анимацией тычка при клике", "Fixed horizontal aim inversion on the 3D menu and replaced the laser with an extending 3D player arm wearing your skin with click-poke animation"],
@@ -1268,7 +1271,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.9.0";
+const DISTRIBUTION_VERSION = "1.5.9.1";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

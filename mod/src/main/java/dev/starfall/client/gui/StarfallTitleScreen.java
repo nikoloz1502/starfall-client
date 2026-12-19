@@ -2,6 +2,7 @@ package dev.starfall.client.gui;
 
 import dev.starfall.client.Config;
 import dev.starfall.client.StarfallClient;
+import dev.starfall.client.account.AccountSwitcher;
 import dev.starfall.client.gui.games.GamesScreen;
 import dev.starfall.client.module.ModuleManager;
 import dev.starfall.client.social.FriendsScreen;
@@ -19,8 +20,11 @@ import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import org.joml.Matrix3x2fStack;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Custom Starfall Title Screen with 6 selectable button layouts:
@@ -37,6 +41,9 @@ public class StarfallTitleScreen extends Screen {
    private float open;
    private final float[] hover = new float[8];
    private float pillX = -1, pillY = -1, pillW = 0, pillH = 0, pillAlpha = 0;
+   private boolean accountOpen;
+   private TextFieldWidget accountField;
+   private String accountError = "";
 
    public StarfallTitleScreen() {
       super(Text.literal("Starfall"));
@@ -53,6 +60,44 @@ public class StarfallTitleScreen extends Screen {
          new StarfallTitleScreen.Entry("⚙", L.t("Настройки игры"), false, () -> this.client.setScreen(new OptionsScreen(this, this.client.options))),
          new StarfallTitleScreen.Entry("⏻", L.t("Выход"), false, () -> this.client.scheduleStop())
       );
+      int ax = this.accountPillX();
+      this.accountField = new TextFieldWidget(this.textRenderer, ax + 8, 48, 132, 16, Text.literal(L.t("Ник")));
+      this.accountField.setMaxLength(16);
+      this.accountField.setPlaceholder(Text.literal(L.t("Новый ник...")));
+      this.accountField.setText(AccountSwitcher.currentName());
+      this.accountField.setVisible(this.accountOpen);
+      this.addDrawableChild(this.accountField);
+   }
+
+   private int accountPillX() {
+      return this.layoutMode() == 4 ? (14 + this.panelWidth() + 10) : 10;
+   }
+
+   private void openAccountBox(boolean openNow) {
+      this.accountOpen = openNow;
+      this.accountError = "";
+      if (this.accountField != null) {
+         this.accountField.setX(this.accountPillX() + 8);
+         this.accountField.setVisible(openNow);
+         if (openNow) {
+            this.accountField.setText(AccountSwitcher.currentName());
+            this.setFocused(this.accountField);
+            this.accountField.setFocused(true);
+         } else {
+            this.accountField.setFocused(false);
+         }
+      }
+   }
+
+   private void submitAccountNick() {
+      if (this.accountField == null) return;
+      String err = AccountSwitcher.switchToNickname(this.accountField.getText());
+      if (err != null) {
+         this.accountError = err;
+         UiSounds.click(false);
+      } else {
+         this.openAccountBox(false);
+      }
    }
 
    @Override
@@ -380,6 +425,61 @@ public class StarfallTitleScreen extends Screen {
       boolean lh = Render.inside(mouseX, mouseY, lx, vy, lw, 16);
       drawTopPill(context, lx, vy, lw, 16, layText, lh, liquidGlass, star, e);
 
+      // Top-left instant Account Switcher pill + expandable nickname input box!
+      int ax = this.accountPillX();
+      String accLabel = "👤 " + AccountSwitcher.currentName() + "  ✎";
+      int aw = this.textRenderer.getWidth(accLabel) + 14;
+      boolean ah = Render.inside(mouseX, mouseY, ax, vy, aw, 16);
+      drawTopPill(context, ax, vy, aw, 16, accLabel, ah || this.accountOpen, liquidGlass, star, e);
+
+      if (this.accountOpen) {
+         if (this.accountField != null) {
+            this.accountField.setX(ax + 8);
+            this.accountField.setVisible(true);
+         }
+         List<String> rec = AccountSwitcher.recent();
+         int boxW = 204;
+         int boxH = 54 + (AccountSwitcher.hasOriginalDifferent() ? 20 : 0) + (rec.isEmpty() ? 0 : 24) + (this.accountError.isEmpty() ? 0 : 12);
+         int boxY = 28;
+         if (liquidGlass) {
+            Smooth.rect(context, ax, boxY, boxW, boxH, Render.mulAlpha(face, e), 10.0F);
+            Smooth.liquidGlass(context, ax, boxY, boxW, boxH, 10.0F, e, star);
+         } else {
+            Render.shadow(context, ax, boxY, boxW, boxH, 6, e);
+            Render.round(context, ax, boxY, boxW, boxH, Render.mulAlpha(face, e), 6);
+            Render.roundOutline(context, ax, boxY, boxW, boxH, Render.mulAlpha(star, 0.7F * e), 6);
+         }
+         context.drawText(this.textRenderer, L.t("Сменить аккаунт (ник):"), ax + 8, boxY + 7, Render.mulAlpha(ink, e), false);
+
+         // Apply button "✓" right next to nickname input
+         int okX = ax + 144, okY = 48, okW = 52, okH = 16;
+         boolean okHov = Render.inside(mouseX, mouseY, okX, okY, okW, okH);
+         drawTopPill(context, okX, okY, okW, okH, "✓ " + L.t("Войти"), okHov, liquidGlass, star, e);
+
+         int curY = 69;
+         if (!this.accountError.isEmpty()) {
+            context.drawText(this.textRenderer, this.accountError, ax + 8, curY, Render.mulAlpha(0xFFFF6B7A, e), false);
+            curY += 12;
+         }
+         if (AccountSwitcher.hasOriginalDifferent()) {
+            String back = "↩ " + AccountSwitcher.originalName();
+            boolean bh = Render.inside(mouseX, mouseY, ax + 8, curY, boxW - 16, 15);
+            drawTopPill(context, ax + 8, curY, boxW - 16, 15, back, bh, liquidGlass, star, e);
+            curY += 19;
+         }
+         if (!rec.isEmpty()) {
+            int rx = ax + 8;
+            for (int ri = 0; ri < Math.min(3, rec.size()); ri++) {
+               String rn = rec.get(ri);
+               int rw = this.textRenderer.getWidth(rn) + 10;
+               if (rx + rw > ax + boxW - 6) break;
+               boolean rh = Render.inside(mouseX, mouseY, rx, curY, rw, 14);
+               drawTopPill(context, rx, curY, rw, 14, rn, rh, liquidGlass, star, e);
+               rx += rw + 4;
+            }
+         }
+      }
+
       super.render(context, mouseX, mouseY, deltaTicks);
    }
 
@@ -395,6 +495,53 @@ public class StarfallTitleScreen extends Screen {
 
    @Override
    public boolean mouseClicked(Click click, boolean doubled) {
+      int ax = this.accountPillX();
+      String accLabel = "👤 " + AccountSwitcher.currentName() + "  ✎";
+      int aw = this.textRenderer.getWidth(accLabel) + 14;
+      if (Render.inside(click.x(), click.y(), ax, 8, aw, 16)) {
+         UiSounds.click(true);
+         this.openAccountBox(!this.accountOpen);
+         return true;
+      }
+
+      if (this.accountOpen) {
+         List<String> rec = AccountSwitcher.recent();
+         int boxW = 204;
+         int boxH = 54 + (AccountSwitcher.hasOriginalDifferent() ? 20 : 0) + (rec.isEmpty() ? 0 : 24) + (this.accountError.isEmpty() ? 0 : 12);
+         if (Render.inside(click.x(), click.y(), ax, 28, boxW, boxH)) {
+            if (Render.inside(click.x(), click.y(), ax + 144, 48, 52, 16)) {
+               this.submitAccountNick();
+               return true;
+            }
+            int curY = 69 + (this.accountError.isEmpty() ? 0 : 12);
+            if (AccountSwitcher.hasOriginalDifferent()) {
+               if (Render.inside(click.x(), click.y(), ax + 8, curY, boxW - 16, 15)) {
+                  AccountSwitcher.restoreOriginal();
+                  this.openAccountBox(false);
+                  return true;
+               }
+               curY += 19;
+            }
+            if (!rec.isEmpty()) {
+               int rx = ax + 8;
+               for (int ri = 0; ri < Math.min(3, rec.size()); ri++) {
+                  String rn = rec.get(ri);
+                  int rw = this.textRenderer.getWidth(rn) + 10;
+                  if (rx + rw > ax + boxW - 6) break;
+                  if (Render.inside(click.x(), click.y(), rx, curY, rw, 14)) {
+                     this.accountField.setText(rn);
+                     this.submitAccountNick();
+                     return true;
+                  }
+                  rx += rw + 4;
+               }
+            }
+            return super.mouseClicked(click, doubled);
+         } else {
+            this.openAccountBox(false);
+         }
+      }
+
       for (int i = 0; i < this.entries.size(); i++) {
          int[] r = this.buttonRect(i);
          if (Render.inside(click.x(), click.y(), r[0], r[1], r[2], r[3])) {
@@ -425,6 +572,21 @@ public class StarfallTitleScreen extends Screen {
       }
 
       return super.mouseClicked(click, doubled);
+   }
+
+   @Override
+   public boolean keyPressed(KeyInput input) {
+      if (this.accountOpen) {
+         if (input.key() == GLFW.GLFW_KEY_ENTER || input.key() == GLFW.GLFW_KEY_KP_ENTER) {
+            this.submitAccountNick();
+            return true;
+         }
+         if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
+            this.openAccountBox(false);
+            return true;
+         }
+      }
+      return super.keyPressed(input);
    }
 
    private record Entry(String icon, String label, boolean primary, Runnable action) {

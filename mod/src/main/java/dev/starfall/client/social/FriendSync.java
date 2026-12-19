@@ -90,16 +90,11 @@ public final class FriendSync {
 	// =========================================================================
 
 	public static void broadcastMenu3D(String payload, boolean importantNetFallback) {
+		// Strictly MQTT-only (NEVER sends /msg commands to server chat -> 100% safe against server antispam/advertising bans!)
 		Presence.publishEvent("m3d", payload);
-		if (importantNetFallback) {
-			String enc = b64Enc(payload);
-			if (enc.length() <= 185) {
-				sendToNearbyOnline("M3D", enc, 6);
-			}
-		}
 	}
 
-	/** Broadcasts our REAL enabled modules, favorites, and settings of the requested/open module to viewers! */
+	/** Broadcasts our REAL enabled modules, favorites, and settings of the requested/open module via MQTT only! */
 	public static void broadcastSnapshot(String focusModId, String directTargetName) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null) return;
@@ -132,25 +127,9 @@ public final class FriendSync {
 
 		String payload = mc.player.getUuid() + "|" + en + "|" + fv + "|" + modId + "|" + sets;
 		Presence.publishEvent("msnap", payload);
-
-		// Also send compact focus-module settings via Net if a specific friend requested it (works on LAN even without MQTT!)
-		if (directTargetName != null && !directTargetName.isEmpty()) {
-			String compact = mc.player.getUuid() + "|" + en + "|" + fv + "|" + modId + "|" + sets;
-			String enc = b64Enc(compact);
-			if (enc.length() <= 185) {
-				Net.send(directTargetName, "MSNAP", enc);
-			} else if (!modId.isEmpty()) {
-				// Split: send just the requested module's settings via Net if full list is long
-				String modOnly = mc.player.getUuid() + "|*|" + (findModule(modId) != null && findModule(modId).isEnabled() ? modId : "") + "|" + modId + "|" + sets;
-				String enc2 = b64Enc(modOnly);
-				if (enc2.length() <= 185) {
-					Net.send(directTargetName, "MSNAP", enc2);
-				}
-			}
-		}
 	}
 
-	/** Sends a control action to a friend's OPEN menu via BOTH MQTT and Net (/msg) for 100% delivery! */
+	/** Sends a control action to a friend's OPEN menu via MQTT only (zero server chat traffic!). */
 	public static void sendMenuControl(UUID targetUuid, String targetName, String action, String arg) {
 		if (targetUuid == null) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -159,15 +138,9 @@ public final class FriendSync {
 		String safeArg = arg == null ? "" : arg.replace("\n", "").replace("\r", "");
 		String msg = evId + "|" + targetUuid + "|" + mc.player.getUuid() + "|" + Net.me() + "|" + action + "|" + safeArg;
 		Presence.publishEvent("mctrl", msg);
-		if (targetName != null && !targetName.isEmpty()) {
-			String enc = b64Enc(msg);
-			if (enc.length() <= 185) {
-				Net.send(targetName, "MCTRL", enc);
-			}
-		}
 	}
 
-	/** Broadcasts 3D Nuclear Strike or Israel Airplane Drop via BOTH MQTT and Net (/msg) so friends ALWAYS see it! */
+	/** Broadcasts 3D Nuclear Strike or Israel Airplane Drop via MQTT only (works on LAN & all servers with zero chat commands!). */
 	public static void broadcastNuclear(Vec3d pos, float scale, boolean israelDrop) {
 		if (!ModuleManager.KILL_EFFECTS.shareNuclear.on()) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -176,36 +149,6 @@ public final class FriendSync {
 		String payload = String.format(Locale.ROOT, "%s|%s|%.2f|%.2f|%.2f|%.2f|%d",
 			evId, mc.player.getUuid().toString(), pos.x, pos.y, pos.z, scale, israelDrop ? 1 : 0);
 		Presence.publishEvent("nuke", payload);
-
-		// Compact Net (/msg) delivery: guarantees 100% visibility on LAN, Radmin, Hamachi & servers with different IPs!
-		String netData = String.format(Locale.ROOT, "%s,%.1f,%.1f,%.1f,%.2f,%d",
-			evId, pos.x, pos.y, pos.z, scale, israelDrop ? 1 : 0);
-		sendToNearbyOnline("NUKE", netData, 8);
-	}
-
-	private static void sendToNearbyOnline(String type, String data, int maxTargets) {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc.getNetworkHandler() == null || mc.player == null) return;
-		String me = Net.me();
-		int sent = 0;
-		// Prioritize confirmed friends first
-		for (String friend : Friends.all()) {
-			if (Friends.isOnline(friend) && !friend.equalsIgnoreCase(me)) {
-				Net.send(friend, type, data);
-				if (++sent >= maxTargets) return;
-			}
-		}
-		// Then any other online player on the server/LAN (so it works even if not added to Starfall Friends!)
-		boolean friendsOnly = ModuleManager.WORLD_MENU_3D != null && ModuleManager.WORLD_MENU_3D.friendsOnlyControl.on();
-		if (!friendsOnly || "NUKE".equals(type)) {
-			for (PlayerListEntry pe : mc.getNetworkHandler().getPlayerList()) {
-				if (pe.getProfile() == null) continue;
-				String name = pe.getProfile().name();
-				if (name == null || name.equalsIgnoreCase(me) || Friends.isFriend(name)) continue;
-				Net.send(name, type, data);
-				if (++sent >= maxTargets) return;
-			}
-		}
 	}
 
 	// =========================================================================

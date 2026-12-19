@@ -152,6 +152,19 @@ public class StarfallClient implements ClientModInitializer {
                   Screens.getButtons(screen)
                      .add(ButtonWidget.builder(Text.literal("✦ Starfall"), b -> client.setScreen(new StarfallScreen(screen))).dimensions(4, 4, 74, 20).build());
                }
+               if (screen instanceof TitleScreen) {
+                  String accTxt = "👤 " + dev.starfall.client.account.AccountSwitcher.currentName();
+                  int accW = Math.max(88, Math.min(156, client.textRenderer.getWidth(accTxt) + 18));
+                  Screens.getButtons(screen)
+                     .add(
+                        ButtonWidget.builder(
+                              Text.literal(accTxt),
+                              b -> client.setScreen(new dev.starfall.client.gui.AccountSwitchScreen(screen))
+                           )
+                           .dimensions(82, 4, accW, 20)
+                           .build()
+                     );
+               }
                if (screen instanceof PackScreen) {
                   Screens.getButtons(screen)
                      .add(

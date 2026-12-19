@@ -25,6 +25,7 @@
     "LivingEntitySwingMixin",
     "LocalPlayerSkinMixin",
     "MinecraftClientMixin",
+    "MinecraftClientSessionAccessor",
     "MouseMixin",
     "OverlayTextureAccessor",
     "ParticleManagerMixin",

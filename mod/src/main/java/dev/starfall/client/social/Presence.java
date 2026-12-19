@@ -45,9 +45,6 @@ public final class Presence {
 
 	/** Topic prefix for the server we are on, or null (single player, menus, sharing off). */
 	private static volatile String wantBase;
-	private static volatile String roomOverride;
-	private static volatile String lastRoomWorldKey;
-	private static long lastRoomBroadcastMs;
 	private static volatile String payload;
 	private static volatile UUID me;
 	private static volatile boolean publishNow;
@@ -102,15 +99,6 @@ public final class Presence {
 		EVENTS.offer(new String[]{kind, data});
 	}
 
-	/** Called via Net (/msg) when another Starfall player on LAN or same server shares their MQTT room ID. */
-	public static void onRoomHint(String from, String roomId) {
-		if (roomId == null || !roomId.matches("[a-f0-9]{8,24}")) return;
-		// Deterministically adopt the lexicographically smaller room id so both players always converge on the exact same room!
-		if (roomOverride == null || roomId.compareTo(roomOverride) < 0) {
-			roomOverride = roomId;
-		}
-	}
-
 	private static String normalizeAddress(String raw) {
 		String s = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
 		if (s.endsWith(":25565")) s = s.substring(0, s.length() - 6);
@@ -122,6 +110,24 @@ public final class Presence {
 		return addr.startsWith("localhost") || addr.startsWith("127.") || addr.startsWith("192.168.")
 			|| addr.startsWith("10.") || addr.startsWith("26.") || addr.startsWith("172.")
 			|| addr.contains(".local") || addr.startsWith("[::1]");
+	}
+
+	/**
+	 * Computes a shared LAN room ID purely from the sorted online player names in the tab list
+	 * (ZERO chat messages or /msg commands are ever sent to the server!).
+	 */
+	private static String computeLanRoom(MinecraftClient mc) {
+		if (mc.getNetworkHandler() == null) return null;
+		java.util.List<String> names = new java.util.ArrayList<>();
+		for (PlayerListEntry pe : mc.getNetworkHandler().getPlayerList()) {
+			if (pe.getProfile() != null && pe.getProfile().name() != null) {
+				names.add(pe.getProfile().name().toLowerCase(Locale.ROOT));
+			}
+		}
+		if (names.size() < 2) return null;
+		java.util.Collections.sort(names);
+		// Use the lexicographically smallest player name in the LAN session so both host & guest always match!
+		return hash("lan-room:" + names.get(0) + ":" + names.get(1));
 	}
 
 	public static void tick(MinecraftClient mc) {
@@ -138,47 +144,17 @@ public final class Presence {
 		boolean lanHost = mc.isInSingleplayer() && mc.getServer() != null && mc.getServer().isRemote();
 		ServerInfo server = mc.getCurrentServerEntry();
 		boolean inWorld = mc.getNetworkHandler() != null && mc.player != null && mc.world != null;
-		boolean hasOtherPlayers = inWorld && mc.getNetworkHandler().getPlayerList().size() > 1;
 		boolean lanSession = lanHost || (server != null && (server.isLocal() || isLocalAddress(normalizeAddress(server.address))));
-
-		String worldKey = !inWorld ? null : (lanHost ? "LAN_HOST" : (server != null ? normalizeAddress(server.address) : null));
-		if (!java.util.Objects.equals(worldKey, lastRoomWorldKey)) {
-			lastRoomWorldKey = worldKey;
-			roomOverride = null;
-			lastRoomBroadcastMs = 0L;
-		}
-
-		// On LAN (or if another player is online on a local/Radmin/Hamachi server), agree on one shared MQTT room via Net!
-		if (on && inWorld && hasOtherPlayers && (lanSession || roomOverride != null)) {
-			long nowMs = System.currentTimeMillis();
-			if (roomOverride == null) {
-				// Deterministic seed from our UUID + session so we have a stable room id to share
-				roomOverride = hash("lan:" + mc.player.getUuid() + ":" + (System.currentTimeMillis() / 3600000L)).substring(0, 16);
-			}
-			if (nowMs - lastRoomBroadcastMs > 6000L) {
-				lastRoomBroadcastMs = nowMs;
-				String myName = Net.me();
-				int sent = 0;
-				for (PlayerListEntry pe : mc.getNetworkHandler().getPlayerList()) {
-					if (pe.getProfile() == null) continue;
-					String other = pe.getProfile().name();
-					if (other == null || other.equalsIgnoreCase(myName)) continue;
-					Net.send(other, "ROOM", roomOverride);
-					if (++sent >= 6) break;
-				}
-			}
-		}
 
 		String base = null;
 		if (on && inWorld) {
-			if (roomOverride != null) {
-				base = "starfall/r1/" + roomOverride;
+			if (lanSession) {
+				String lanId = computeLanRoom(mc);
+				if (lanId != null) {
+					base = "starfall/r1/" + lanId;
+				}
 			} else if (server != null && !mc.isInSingleplayer()) {
 				base = "starfall/p1/" + hash(normalizeAddress(server.address));
-			} else if (lanHost) {
-				String myRoom = hash("lan:" + mc.player.getUuid() + ":" + (System.currentTimeMillis() / 3600000L)).substring(0, 16);
-				roomOverride = myRoom;
-				base = "starfall/r1/" + myRoom;
 			}
 		}
 		if (base == null ? wantBase != null : !base.equals(wantBase)) {
