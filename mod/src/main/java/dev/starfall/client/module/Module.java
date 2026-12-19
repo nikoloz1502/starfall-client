@@ -18,6 +18,7 @@ public abstract class Module {
 	public final List<Setting<?>> settings = new ArrayList<>();
 	private final boolean enabledByDefault;
 	private boolean enabled;
+	public boolean favorite;
 	@Nullable
 	public KeyBinding keyBinding;
 	/** 0..1, used by the menu for the toggle animation. */
@@ -82,6 +83,7 @@ public abstract class Module {
 	public JsonObject toJson() {
 		JsonObject o = new JsonObject();
 		o.addProperty("enabled", enabled);
+		if (favorite) o.addProperty("favorite", true);
 		JsonObject s = new JsonObject();
 		for (Setting<?> setting : settings) s.add(setting.id, setting.toJson());
 		o.add("settings", s);
@@ -93,6 +95,7 @@ public abstract class Module {
 			enabled = o.get("enabled").getAsBoolean();
 			anim = enabled ? 1f : 0f;
 		}
+		favorite = o.has("favorite") && o.get("favorite").getAsBoolean();
 		if (o.has("settings")) {
 			JsonObject s = o.getAsJsonObject("settings");
 			for (Setting<?> setting : settings) {

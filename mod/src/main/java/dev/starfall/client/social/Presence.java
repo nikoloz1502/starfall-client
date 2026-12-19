@@ -50,6 +50,7 @@ public final class Presence {
 	private static volatile boolean publishNow;
 	private static volatile OutputStream out;
 	private static volatile Socket socket;
+	private static final java.util.concurrent.ConcurrentLinkedQueue<String[]> EVENTS = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private static Thread thread;
 	private static String lastPayload;
 	private static long lastPublishRequest;
@@ -91,12 +92,23 @@ public final class Presence {
 		publishNow = true;
 	}
 
+	/** Enqueues an ephemeral real-time event (3D menu, remote friend control, nuclear sync) on the server topic. */
+	public static void publishEvent(String kind, String data) {
+		if (wantBase == null || kind == null || data == null) return;
+		if (EVENTS.size() > 64) EVENTS.poll();
+		EVENTS.offer(new String[]{kind, data});
+	}
+
 	public static void tick(MinecraftClient mc) {
 		var cos = ModuleManager.COSMETICS;
 		var emo = ModuleManager.EMOTES;
+		var m3d = ModuleManager.WORLD_MENU_3D;
+		var kfx = ModuleManager.KILL_EFFECTS;
 		boolean cosOn = cos.isEnabled() && (cos.shareAll.on() || cos.showAll.on());
 		boolean emoOn = emo != null && emo.isEnabled() && (emo.shareEmotes.on() || emo.showOthers.on());
-		boolean on = cosOn || emoOn;
+		boolean m3dOn = m3d != null && (m3d.showToFriends.on() || m3d.showVanillaToFriends.on() || m3d.allowFriendControl.on());
+		boolean nukeOn = kfx != null && kfx.isEnabled() && (kfx.shareNuclear.on() || kfx.seeFriendsNuclear.on());
+		boolean on = cosOn || emoOn || m3dOn || nukeOn;
 		ServerInfo server = mc.getCurrentServerEntry();
 		String base = null;
 		if (on && server != null && mc.getNetworkHandler() != null && mc.player != null && !mc.isInSingleplayer()) {
@@ -203,6 +215,8 @@ public final class Presence {
 		body.write(1);
 		str(body, base + "/+");
 		body.write(0);
+		str(body, base + "/ev/+");
+		body.write(0);
 		send(0x82, body.toByteArray());
 
 		long lastPing = System.currentTimeMillis();
@@ -211,6 +225,10 @@ public final class Presence {
 				publishNow = false;
 				String p = payload;
 				publish(myTopic, p == null ? new byte[0] : ("1|" + System.currentTimeMillis() / 1000 + "|" + p).getBytes(StandardCharsets.UTF_8));
+			}
+			String[] ev;
+			while ((ev = EVENTS.poll()) != null) {
+				publishEphemeral(base + "/ev/" + ev[0], ev[1].getBytes(StandardCharsets.UTF_8));
 			}
 			if (System.currentTimeMillis() - lastPing > 30000) {
 				send(0xC0, new byte[0]);
@@ -237,7 +255,16 @@ public final class Presence {
 		String topic = new String(data, 2, tl, StandardCharsets.UTF_8);
 		int pos = 2 + tl + (((flags >> 1) & 3) > 0 ? 2 : 0);
 		if (!topic.startsWith(base + "/")) return;
-		String hex = topic.substring(base.length() + 1);
+		String sub = topic.substring(base.length() + 1);
+		if (sub.startsWith("ev/")) {
+			String kind = sub.substring(3);
+			int len = data.length - pos;
+			if (len > 0 && len <= 2048) {
+				FriendSync.onEvent(kind, new String(data, pos, len, StandardCharsets.UTF_8));
+			}
+			return;
+		}
+		String hex = sub;
 		if (hex.length() != 32) return;
 		UUID id;
 		try {
@@ -271,6 +298,13 @@ public final class Presence {
 		str(body, topic);
 		body.write(payload);
 		send(0x31, body.toByteArray()); // QoS 0, retained
+	}
+
+	private static void publishEphemeral(String topic, byte[] payload) throws IOException {
+		ByteArrayOutputStream body = new ByteArrayOutputStream();
+		str(body, topic);
+		body.write(payload);
+		send(0x30, body.toByteArray()); // QoS 0, non-retained live event
 	}
 
 	private static void str(ByteArrayOutputStream b, String s) {

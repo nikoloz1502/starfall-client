@@ -2,6 +2,7 @@ package dev.starfall.client.gui;
 
 import dev.starfall.client.StarfallClient;
 import dev.starfall.client.cosmetics.WardrobeScreen;
+import dev.starfall.client.module.Module;
 import dev.starfall.client.module.ModuleManager;
 import dev.starfall.client.util.FrameTimer;
 import dev.starfall.client.util.L;
@@ -298,6 +299,31 @@ public class StarfallPauseScreen extends Screen {
          Smooth.liquidGlassPill(context, this.pillX, this.pillY, this.pillW, this.pillH, Math.min(this.pillH / 2.0F, 9.0F), this.pillAlpha * e * 0.72F, Theme.accent, pillMotion);
       }
 
+      // Favorites side card to the right of Pause Menu (toggle favorite features anywhere!)
+      List<Module> favs = this.favoriteModules();
+      if (!favs.isEmpty() && px + pw + 150 < this.width) {
+         int fx = px + pw + 10;
+         int fw = 142;
+         int shown = Math.min(8, favs.size());
+         int fh = 34 + shown * 22;
+         int fy = py + (ph - fh) / 2;
+         Panels.window(context, fx, fy, fw, fh, e);
+         context.drawText(this.textRenderer, "★ " + L.t("Избранное"), fx + 10, fy + 10, Render.mulAlpha(0xFFFFDF59, e), false);
+         context.fill(fx + 10, fy + 23, fx + fw - 10, fy + 24, Render.mulAlpha(Theme.LINE, 0.5F * e));
+         for (int i = 0; i < shown; i++) {
+            Module fm = favs.get(i);
+            int ry = fy + 28 + i * 22;
+            boolean fhHov = Render.inside(mx, my, fx + 8, ry, fw - 16, 18);
+            Panels.buttonSmooth(context, fx + 8, ry, fw - 16, 18, fhHov ? 1.0F : 0.0F, true, e);
+            int dc = fm.isEnabled() ? Theme.accent : Theme.MUTED;
+            Render.round(context, fx + 13, ry + 7, 4, 4, Render.mulAlpha(dc, e), 2);
+            String lbl = this.textRenderer.trimToWidth(fm.label(), fw - 44);
+            context.drawText(this.textRenderer, lbl, fx + 21, ry + 5, Render.mulAlpha(fm.isEnabled() ? Theme.TEXT : Theme.SUBTEXT, e), false);
+            String st = fm.isEnabled() ? "ON" : "OFF";
+            context.drawText(this.textRenderer, st, fx + fw - 12 - this.textRenderer.getWidth(st), ry + 5, Render.mulAlpha(fm.isEnabled() ? 0xFF5CE882 : Theme.MUTED, e), false);
+         }
+      }
+
       m.popMatrix();
 
       // Top-right button to open vanilla Pause Menu (useful for mod buttons like ModMenu)
@@ -330,6 +356,27 @@ public class StarfallPauseScreen extends Screen {
          }
       }
 
+      // Click on Favorites side card
+      List<Module> favs = this.favoriteModules();
+      int ph = this.panelH();
+      if (!favs.isEmpty() && px + pw + 150 < this.width) {
+         int fx = px + pw + 10;
+         int fw = 142;
+         int shown = Math.min(8, favs.size());
+         int fh = 34 + shown * 22;
+         int fy = py + (ph - fh) / 2;
+         for (int i = 0; i < shown; i++) {
+            int ry = fy + 28 + i * 22;
+            if (Render.inside(click.x(), click.y(), fx + 8, ry, fw - 16, 18)) {
+               Module fm = favs.get(i);
+               fm.toggle();
+               UiSounds.click(fm.isEnabled());
+               dev.starfall.client.Config.save();
+               return true;
+            }
+         }
+      }
+
       String van = L.t("Классическое меню");
       int vw = this.textRenderer.getWidth(van) + 14;
       int vx = this.width - 10 - vw;
@@ -341,6 +388,14 @@ public class StarfallPauseScreen extends Screen {
       }
 
       return super.mouseClicked(click, doubled);
+   }
+
+   private List<Module> favoriteModules() {
+      List<Module> out = new ArrayList<>();
+      for (Module m : ModuleManager.all()) {
+         if (m.category.listed() && m.favorite) out.add(m);
+      }
+      return out;
    }
 
    private enum Kind { PRIMARY, ACCENT, NORMAL, CHIP, DANGER }

@@ -209,6 +209,13 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.6.0 · лаунчер 1.5.8.0 — 3D-Меню в мире, Удалённое управление другом, Избранное, Компаньоны-мобы и Ядерный взрыв 3D", [
+    ["Избранные функции везде в клиенте: звёздочка ★/☆ на каждой карточке и в настройках модуля, отдельная вкладка «★ Избранное», быстрая карточка избранного в меню паузы и раздел «★ Избр.» в 3D-меню", "Favorites everywhere: ★/☆ toggle on every module card & settings header, dedicated ★ Favorites tab, quick-toggle Pause Menu panel & ★ Fav tab in 3D World Menu"],
+    ["5 вариантов расположения кнопок в меню клиента (Слева, Справа, Сверху, Снизу, Иконки слева) + быстрая кнопка переключения ⊞ прямо в шапке меню", "5 client menu button layouts (Left, Right, Top Tabs, Bottom Dock, Compact Icon Rail) + instant ⊞ layout switcher in the menu header"],
+    ["3D-Меню в мире Minecraft: меню открывается прямо в 3D-пространстве и остаётся на месте, управляется правой рукой (переключается), масштабируется кнопками −/+, и при отходе на 2–3 блока издаёт щелчок и плавно растворяется", "In-World 3D Menu: opens anchored in 3D space, controlled with your right hand (toggleable), resizable via −/+ buttons, and dissolves smoothly with a click sound when you walk 2–3 blocks away"],
+    ["Друзья видят твоё 3D-меню и обычное меню Minecraft (пауза, настройки, инвентарь и др.) вместе с курсором и нажатиями, а также могут в любой момент управлять твоим меню и модулями — кликами прямо по 3D-меню в мире или через Друзья → ⚡ Меню", "Friends see both your 3D Starfall menu and vanilla Minecraft menus with live cursor & clicks, and can remotely control your menus & modules anytime directly in 3D or via Friends -> ⚡ Menu"],
+    ["6 классических компаньонов-мобов из Minecraft (Крипер, Волк, Эндермен, Железный голем, Пчела, Аксолотль) + режим Израиля: Израильский компаньон с гимном, развевающийся флаг Израиля у всех питомцев и 3D-эффект убийства с самолётом, десантом головой вперёд и ядерным взрывом", "6 classic Minecraft mob companions (Creeper, Wolf, Enderman, Iron Golem, Bee, Axolotl) + Israel Mode: singing Israel companion, waving Israel flags on all pets & 3D airplane head-first dive kill effect with nuclear explosion"],
+    ["Новый 3D-эффект убийства «Ядерный удар 3D» с огромным ядерным грибом, ударной волной и громким звуком ядерного взрыва — виден друзьям, можно отдельно отключать отправку и показ", "New 3D Nuclear Strike kill effect with colossal mushroom cloud, shockwave & booming audio — synced with friends with separate share & view toggles"]]],
   ["Starfall 1.4.5.0 · лаунчер 1.5.7.0 — Item Physics, Небо с Photon, 3D-Эмоции, Хотбар, Портативный плеер и Каталог ресурспаков", [
     ["Добавлен модуль «Физика предметов (Item Physics)» — выброшенные предметы реалистично кувыркаются в воздухе и ложатся плашмя на поверхность блоков (настраиваемые размер, скорость вращения и покачивание в воде)", "Added Item Physics — dropped items tumble in mid-air and lie flat on block surfaces with configurable scale, spin speed & water bobbing"],
     ["Добавлена поддержка шейдера Photon / Iris для «Шейдера неба» — кастомное небо Starfall (Пульсар, Космос, Сияние и др.) теперь видно поверх шейдера с точным depth-тестом (режимы Перекрытие и Свечение)", "Added Photon / Iris shader compatibility for Starfall Sky Shader via far-plane depth-tested post-shader compositing"],
@@ -1256,7 +1263,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.7.0";
+const DISTRIBUTION_VERSION = "1.5.8.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

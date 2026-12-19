@@ -94,7 +94,11 @@ public class StarfallClient implements ClientModInitializer {
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)mc -> {
          while (menuKey.wasPressed()) {
             if (mc.currentScreen == null) {
-               mc.setScreen(new StarfallScreen(null));
+               if (mc.world != null && ModuleManager.WORLD_MENU_3D != null && ModuleManager.WORLD_MENU_3D.isEnabled()) {
+                  dev.starfall.client.render.WorldMenu3D.toggle(mc);
+               } else {
+                  mc.setScreen(new StarfallScreen(null));
+               }
             }
          }
 
@@ -119,6 +123,7 @@ public class StarfallClient implements ClientModInitializer {
          Replay.tick(mc);
          Friends.tick(mc);
          Presence.tick(mc);
+         dev.starfall.client.render.WorldMenu3D.tick(mc);
          Cosmetics.tick(mc);
          LauncherProfile.tick(mc);
          VoiceState.tick(mc);
@@ -163,6 +168,7 @@ public class StarfallClient implements ClientModInitializer {
       ClientLifecycleEvents.CLIENT_STARTED.register(LauncherProfile::init);
       ClientLifecycleEvents.CLIENT_STOPPING.register((ClientStopping)client -> {
          LocalMusic.stop();
+         dev.starfall.client.render.CompanionAnthemAudio.stop();
          Config.save();
       });
       DevSelfTest.register();

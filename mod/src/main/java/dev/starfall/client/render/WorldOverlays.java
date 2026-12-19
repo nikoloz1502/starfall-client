@@ -41,7 +41,9 @@ public final class WorldOverlays {
       WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlays::waypointBeams);
       WorldRenderEvents.AFTER_ENTITIES.register(ModuleManager.KILL_EFFECTS::renderFlights);
       WorldRenderEvents.AFTER_ENTITIES.register(CustomEffectsRenderer::render);
+      WorldRenderEvents.AFTER_ENTITIES.register(NuclearExplosion3D::render);
       WorldRenderEvents.AFTER_ENTITIES.register(CompanionRenderer::render);
+      WorldRenderEvents.AFTER_ENTITIES.register(WorldMenu3D::render);
    }
 
    private static boolean blockOutline(WorldRenderContext context, OutlineRenderState state) {

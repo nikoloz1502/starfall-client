@@ -65,9 +65,17 @@ public final class CompanionRenderer {
 		if (m == null || !m.isEnabled() || p == null || w == null) {
 			pos = prevPos = null;
 			vel = Vec3d.ZERO;
+			CompanionAnthemAudio.stop();
 			return;
 		}
-		if (mc.isPaused()) return;
+		if (mc.isPaused()) {
+			CompanionAnthemAudio.stop();
+			return;
+		}
+		int effKind = m.effectiveKind();
+		boolean israelOn = ModuleManager.INTERFACE.israelMode.on();
+		boolean singing = israelOn && effKind == 14 && m.singAnthem.on();
+		CompanionAnthemAudio.update(singing, m.anthemVolume.getFloat() / 100f);
 		ticks++;
 		animTick += 1f;
 
@@ -207,7 +215,10 @@ public final class CompanionRenderer {
 		}
 
 		if (m.particles.on() && ticks % 4 == 0) {
-			spawnParticle(w, m.companion.get(), pos.x, pos.y + (groundPet ? 0.32 : 0.24), pos.z);
+			spawnParticle(w, effKind, pos.x, pos.y + (groundPet ? 0.32 : 0.24), pos.z);
+		}
+		if (singing && ticks % 14 == 0) {
+			w.addParticleClient(ParticleTypes.NOTE, pos.x + (w.random.nextDouble() - 0.5) * 0.28, pos.y + 0.85, pos.z + (w.random.nextDouble() - 0.5) * 0.28, 0.62, 0.04, 0.0);
 		}
 	}
 
@@ -238,6 +249,11 @@ public final class CompanionRenderer {
 				if (moveSpeed > 0.25f) w.addParticleClient(new DustParticleEffect(Theme.accent & 0xFFFFFF, 0.5f), x + ox, y - 0.25, z + oz, 0, 0.01, 0);
 			}
 			case 7 -> w.addParticleClient(ticks % 8 == 0 ? ParticleTypes.ELECTRIC_SPARK : new DustParticleEffect(ticks % 12 == 0 ? 0xA855FF : 0x4CE8FF, 0.72f), x + ox, y + oy, z + oz, 0, 0.012, 0);
+			case 8 -> w.addParticleClient(new DustParticleEffect(0x52C944, 0.55f), x + ox, y + oy, z + oz, 0, 0.01, 0);
+			case 10 -> w.addParticleClient(ParticleTypes.PORTAL, x + ox, y + oy + 0.2, z + oz, (w.random.nextDouble() - 0.5) * 0.2, 0.02, (w.random.nextDouble() - 0.5) * 0.2);
+			case 12 -> w.addParticleClient(new DustParticleEffect(0xFFE047, 0.5f), x + ox, y + oy, z + oz, 0, -0.01, 0);
+			case 13 -> w.addParticleClient(new DustParticleEffect(0xFF9CD4, 0.55f), x + ox, y + oy, z + oz, 0, 0.01, 0);
+			case 14 -> w.addParticleClient(new DustParticleEffect(ticks % 8 == 0 ? 0xFFFFFF : 0x0055CC, 0.6f), x + ox, y + oy, z + oz, 0, 0.015, 0);
 		}
 	}
 
@@ -286,12 +302,12 @@ public final class CompanionRenderer {
 				.rotateZ(walkRoll));
 			matrices.scale(scale, scale, scale);
 
-			int kind = m.companion.get();
+			int kind = m.effectiveKind();
+			VertexConsumer solid = context.consumers().getBuffer(RenderLayers.entityCutoutNoCull(Cosmetics.white()));
+			VertexConsumer trans = context.consumers().getBuffer(RenderLayers.entityTranslucent(Cosmetics.white()));
 			if (kind == 6) {
 				drawMiniMe(context, mc.player, matrices, t, curWalk, curSpeed, light);
 			} else {
-				VertexConsumer solid = context.consumers().getBuffer(RenderLayers.entityCutoutNoCull(Cosmetics.white()));
-				VertexConsumer trans = context.consumers().getBuffer(RenderLayers.entityTranslucent(Cosmetics.white()));
 				switch (kind) {
 					case 0 -> drawStarWisp(solid, trans, matrices, t, light);
 					case 1 -> drawMiniDragon(solid, trans, matrices, t, curSpeed, light);
@@ -299,8 +315,20 @@ public final class CompanionRenderer {
 					case 3 -> drawOrbitalDrone(solid, trans, matrices, t, light);
 					case 4 -> drawLuminousFairy(solid, trans, matrices, t, light);
 					case 5 -> drawAstralFox(solid, matrices, t, curWalk, curSpeed, light);
+					case 7 -> drawMiniPulsar(solid, trans, matrices, t);
+					case 8 -> drawCreeper(solid, matrices, t, curWalk, curSpeed, light);
+					case 9 -> drawWolf(solid, matrices, t, curWalk, curSpeed, light);
+					case 10 -> drawEnderman(solid, matrices, t, curWalk, curSpeed, light);
+					case 11 -> drawIronGolem(solid, matrices, t, curWalk, curSpeed, light);
+					case 12 -> drawBee(solid, trans, matrices, t, light);
+					case 13 -> drawAxolotl(solid, matrices, t, curWalk, curSpeed, light);
+					case 14 -> drawIsraelCompanion(solid, matrices, t, curWalk, curSpeed, light);
 					default -> drawMiniPulsar(solid, trans, matrices, t);
 				}
+			}
+			// In Israel Mode, EVERY pet carries a waving 3D Flag of Israel!
+			if (ModuleManager.INTERFACE.israelMode.on() && kind != 14) {
+				drawIsraelFlag(solid, matrices, t, groundPet ? 0.36f : 0.24f, light);
 			}
 		} finally {
 			matrices.pop();
@@ -867,6 +895,246 @@ public final class CompanionRenderer {
 	// =========================================================================
 	// STANDARD MINECRAFT 64x64 PLAYER SKIN BOX UV HELPER (for Mini Me)
 	// =========================================================================
+	// =========================================================================
+	// 8..13: CLASSIC MINECRAFT MOB COMPANIONS + 14: ISRAEL COMPANION & 3D FLAG
+	// =========================================================================
+
+	private static void drawCreeper(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
+		int g1 = 0xFF53B848, g2 = 0xFF3E9635, g3 = 0xFF6CD65F, blk = 0xFF141814;
+		float legSwing = (float) Math.sin(walk) * 0.55f * spd;
+		for (int sx = -1; sx <= 1; sx += 2) {
+			for (int sz = -1; sz <= 1; sz += 2) {
+				ms.push();
+				ms.translate(sx * 0.065f, 0.14f, sz * 0.075f);
+				ms.multiply(new Quaternionf().rotateX((sx * sz > 0 ? legSwing : -legSwing)));
+				box(q, ms.peek(), -0.045f, -0.14f, -0.045f, 0.045f, 0f, 0.045f, g2, light);
+				ms.pop();
+			}
+		}
+		box(q, ms.peek(), -0.09f, 0.14f, -0.055f, 0.09f, 0.42f, 0.055f, g1, light);
+		box(q, ms.peek(), -0.06f, 0.22f, -0.058f, 0.02f, 0.30f, 0.058f, g3, light);
+		box(q, ms.peek(), 0.01f, 0.30f, -0.058f, 0.08f, 0.38f, 0.058f, g2, light);
+		ms.push();
+		ms.translate(0f, 0.42f, 0f);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.4f) * 0.18f));
+		box(q, ms.peek(), -0.11f, 0f, -0.11f, 0.11f, 0.22f, 0.11f, g1, light);
+		box(q, ms.peek(), -0.075f, 0.11f, 0.105f, -0.025f, 0.16f, 0.116f, blk, light);
+		box(q, ms.peek(), 0.025f, 0.11f, 0.105f, 0.075f, 0.16f, 0.116f, blk, light);
+		box(q, ms.peek(), -0.028f, 0.06f, 0.105f, 0.028f, 0.115f, 0.116f, blk, light);
+		box(q, ms.peek(), -0.055f, 0.03f, 0.105f, 0.055f, 0.085f, 0.116f, blk, light);
+		box(q, ms.peek(), -0.055f, 0.01f, 0.105f, -0.025f, 0.045f, 0.116f, blk, light);
+		box(q, ms.peek(), 0.025f, 0.01f, 0.105f, 0.055f, 0.045f, 0.116f, blk, light);
+		ms.pop();
+	}
+
+	private static void drawWolf(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
+		int fur = 0xFFE2E0DB, mane = 0xFFC7C4BE, dark = 0xFF282628, collar = 0xFFE03838, nose = 0xFF1A1A1E;
+		float legSwing = (float) Math.sin(walk) * 0.65f * spd;
+		for (int sx = -1; sx <= 1; sx += 2) {
+			for (int sz = -1; sz <= 1; sz += 2) {
+				ms.push();
+				ms.translate(sx * 0.065f, 0.15f, sz * 0.13f);
+				ms.multiply(new Quaternionf().rotateX((sx * sz > 0 ? legSwing : -legSwing)));
+				box(q, ms.peek(), -0.032f, -0.15f, -0.032f, 0.032f, 0f, 0.032f, fur, light);
+				ms.pop();
+			}
+		}
+		box(q, ms.peek(), -0.095f, 0.14f, -0.18f, 0.095f, 0.30f, 0.07f, fur, light);
+		box(q, ms.peek(), -0.115f, 0.13f, 0.04f, 0.115f, 0.32f, 0.18f, mane, light);
+		box(q, ms.peek(), -0.102f, 0.14f, 0.16f, 0.102f, 0.30f, 0.21f, collar, light);
+		ms.push();
+		ms.translate(0f, 0.24f, -0.18f);
+		ms.multiply(new Quaternionf().rotateX(-0.55f).rotateY((float) Math.sin(t * 7.5f) * 0.45f));
+		box(q, ms.peek(), -0.035f, -0.035f, -0.20f, 0.035f, 0.035f, 0f, mane, light);
+		ms.pop();
+		ms.push();
+		ms.translate(0f, 0.24f, 0.22f);
+		ms.multiply(new Quaternionf().rotateZ((float) Math.sin(t * 1.6f) * 0.14f));
+		box(q, ms.peek(), -0.09f, -0.08f, -0.04f, 0.09f, 0.09f, 0.11f, fur, light);
+		box(q, ms.peek(), -0.045f, -0.075f, 0.10f, 0.045f, -0.01f, 0.19f, fur, light);
+		box(q, ms.peek(), -0.024f, -0.04f, 0.185f, 0.024f, -0.012f, 0.20f, nose, light);
+		box(q, ms.peek(), -0.085f, 0.09f, 0.0f, -0.04f, 0.15f, 0.04f, mane, light);
+		box(q, ms.peek(), 0.04f, 0.09f, 0.0f, 0.085f, 0.15f, 0.04f, mane, light);
+		box(q, ms.peek(), -0.068f, 0.01f, 0.108f, -0.035f, 0.04f, 0.118f, dark, light);
+		box(q, ms.peek(), 0.035f, 0.01f, 0.108f, 0.068f, 0.04f, 0.118f, dark, light);
+		ms.pop();
+	}
+
+	private static void drawEnderman(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
+		int blk = 0xFF141418, dark = 0xFF1F1F26, eye = 0xFFE66BFF, eyeCore = 0xFFFFCCFF;
+		float legSwing = (float) Math.sin(walk) * 0.55f * spd;
+		for (int s = -1; s <= 1; s += 2) {
+			ms.push();
+			ms.translate(s * 0.055f, 0.42f, 0f);
+			ms.multiply(new Quaternionf().rotateX(s * legSwing));
+			box(q, ms.peek(), -0.026f, -0.42f, -0.026f, 0.026f, 0f, 0.026f, blk, light);
+			ms.pop();
+		}
+		box(q, ms.peek(), -0.09f, 0.42f, -0.045f, 0.09f, 0.66f, 0.045f, blk, light);
+		for (int s = -1; s <= 1; s += 2) {
+			ms.push();
+			ms.translate(s * 0.115f, 0.63f, 0f);
+			ms.multiply(new Quaternionf().rotateX(-0.55f + (float) Math.sin(t * 2f) * 0.06f));
+			box(q, ms.peek(), -0.022f, -0.34f, -0.022f, 0.022f, 0f, 0.022f, blk, light);
+			ms.pop();
+		}
+		box(q, ms.peek(), -0.08f, 0.34f, 0.14f, 0.08f, 0.46f, 0.30f, 0xFF7D583A, light);
+		box(q, ms.peek(), -0.082f, 0.45f, 0.138f, 0.082f, 0.50f, 0.302f, 0xFF56A842, light);
+		ms.push();
+		ms.translate(0f, 0.66f, 0f);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.2f) * 0.16f));
+		box(q, ms.peek(), -0.105f, 0f, -0.105f, 0.105f, 0.21f, 0.105f, dark, light);
+		box(q, ms.peek(), -0.09f, 0.075f, 0.102f, -0.02f, 0.105f, 0.112f, eye, FULL_BRIGHT);
+		box(q, ms.peek(), 0.02f, 0.075f, 0.102f, 0.09f, 0.105f, 0.112f, eye, FULL_BRIGHT);
+		box(q, ms.peek(), -0.065f, 0.08f, 0.108f, -0.042f, 0.10f, 0.116f, eyeCore, FULL_BRIGHT);
+		box(q, ms.peek(), 0.042f, 0.08f, 0.108f, 0.065f, 0.10f, 0.116f, eyeCore, FULL_BRIGHT);
+		ms.pop();
+	}
+
+	private static void drawIronGolem(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
+		int iron = 0xFFDAD4CC, dark = 0xFFB0AAA0, vine = 0xFF4C8A3D, eye = 0xFFC82A2A;
+		float legSwing = (float) Math.sin(walk) * 0.48f * spd;
+		for (int s = -1; s <= 1; s += 2) {
+			ms.push();
+			ms.translate(s * 0.095f, 0.26f, 0f);
+			ms.multiply(new Quaternionf().rotateX(s * legSwing));
+			box(q, ms.peek(), -0.06f, -0.26f, -0.06f, 0.06f, 0f, 0.06f, dark, light);
+			ms.pop();
+		}
+		box(q, ms.peek(), -0.11f, 0.26f, -0.07f, 0.11f, 0.36f, 0.07f, dark, light);
+		box(q, ms.peek(), -0.19f, 0.36f, -0.11f, 0.19f, 0.62f, 0.11f, iron, light);
+		box(q, ms.peek(), -0.18f, 0.48f, 0.106f, -0.06f, 0.61f, 0.116f, vine, light);
+		for (int s = -1; s <= 1; s += 2) {
+			ms.push();
+			ms.translate(s * 0.235f, 0.59f, 0f);
+			ms.multiply(new Quaternionf().rotateX(s == 1 ? -0.62f : -legSwing * 0.7f));
+			box(q, ms.peek(), -0.052f, -0.34f, -0.055f, 0.052f, 0.02f, 0.055f, iron, light);
+			if (s == 1) {
+				box(q, ms.peek(), -0.012f, -0.35f, 0.05f, 0.012f, -0.24f, 0.074f, vine, light);
+				box(q, ms.peek(), -0.038f, -0.26f, 0.03f, 0.038f, -0.19f, 0.095f, 0xFFE82E3A, light);
+			}
+			ms.pop();
+		}
+		box(q, ms.peek(), -0.095f, 0.62f, -0.09f, 0.095f, 0.80f, 0.11f, iron, light);
+		box(q, ms.peek(), -0.025f, 0.62f, 0.11f, 0.025f, 0.70f, 0.15f, dark, light);
+		box(q, ms.peek(), -0.07f, 0.72f, 0.108f, -0.035f, 0.745f, 0.118f, eye, FULL_BRIGHT);
+		box(q, ms.peek(), 0.035f, 0.72f, 0.108f, 0.07f, 0.745f, 0.118f, eye, FULL_BRIGHT);
+	}
+
+	private static void drawBee(VertexConsumer q, VertexConsumer trans, MatrixStack ms, float t, int light) {
+		int yel = 0xFFF5C431, brn = 0xFF3A2416, eye = 0xFF1A1A22, wing = 0xB8EAF6FF;
+		box(q, ms.peek(), -0.11f, -0.09f, -0.16f, 0.11f, 0.10f, 0.16f, yel, light);
+		box(q, ms.peek(), -0.114f, -0.094f, -0.03f, 0.114f, 0.104f, 0.04f, brn, light);
+		box(q, ms.peek(), -0.114f, -0.094f, -0.14f, 0.114f, 0.104f, -0.08f, brn, light);
+		box(q, ms.peek(), -0.112f, -0.092f, -0.162f, 0.112f, 0.102f, -0.13f, brn, light);
+		box(q, ms.peek(), -0.09f, -0.01f, 0.156f, -0.045f, 0.055f, 0.168f, eye, light);
+		box(q, ms.peek(), 0.045f, -0.01f, 0.156f, 0.09f, 0.055f, 0.168f, eye, light);
+		box(q, ms.peek(), -0.06f, 0.04f, 0.16f, -0.04f, 0.07f, 0.24f, brn, light);
+		box(q, ms.peek(), 0.04f, 0.04f, 0.16f, 0.06f, 0.07f, 0.24f, brn, light);
+		float flap = (float) Math.sin(t * 32f) * 0.65f;
+		for (int s = -1; s <= 1; s += 2) {
+			ms.push();
+			ms.translate(s * 0.06f, 0.105f, 0.02f);
+			ms.multiply(new Quaternionf().rotateZ(s * (0.25f + flap)));
+			box(trans, ms.peek(), 0f, -0.006f, -0.09f, s * 0.22f, 0.006f, 0.07f, wing, FULL_BRIGHT);
+			ms.pop();
+		}
+	}
+
+	private static void drawAxolotl(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
+		int pink = 0xFFFFB2DC, deep = 0xFFE36AA8, eye = 0xFF1F1624;
+		float w = (float) Math.sin(walk) * 0.5f * spd;
+		box(q, ms.peek(), -0.095f, 0.04f, -0.15f, 0.095f, 0.14f, 0.12f, pink, light);
+		for (int sx = -1; sx <= 1; sx += 2) {
+			for (int sz = -1; sz <= 1; sz += 2) {
+				ms.push();
+				ms.translate(sx * 0.09f, 0.06f, sz * 0.09f);
+				ms.multiply(new Quaternionf().rotateY(sx * sz * w));
+				box(q, ms.peek(), 0f, -0.06f, -0.024f, sx * 0.07f, 0.01f, 0.024f, deep, light);
+				ms.pop();
+			}
+		}
+		ms.push();
+		ms.translate(0f, 0.09f, -0.15f);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 6.5f) * 0.35f));
+		box(q, ms.peek(), -0.014f, -0.055f, -0.24f, 0.014f, 0.065f, 0f, deep, light);
+		ms.pop();
+		box(q, ms.peek(), -0.12f, 0.04f, 0.11f, 0.12f, 0.165f, 0.26f, pink, light);
+		box(q, ms.peek(), -0.085f, 0.08f, 0.256f, -0.05f, 0.115f, 0.266f, eye, light);
+		box(q, ms.peek(), 0.05f, 0.08f, 0.256f, 0.085f, 0.115f, 0.266f, eye, light);
+		box(q, ms.peek(), -0.20f, 0.05f, 0.15f, -0.12f, 0.17f, 0.18f, deep, light);
+		box(q, ms.peek(), 0.12f, 0.05f, 0.15f, 0.20f, 0.17f, 0.18f, deep, light);
+		box(q, ms.peek(), -0.10f, 0.165f, 0.15f, 0.10f, 0.22f, 0.18f, deep, light);
+	}
+
+	private static void drawIsraelCompanion(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
+		int white = 0xFFF7FAFF, blue = 0xFF0052CC, skin = 0xFFF2C8A2, dark = 0xFF1D2434;
+		float swing = (float) Math.sin(walk) * 0.58f * Math.max(0.15f, spd);
+		float singBob = (float) Math.abs(Math.sin(t * 4.5f)) * 0.025f;
+		for (int s = -1; s <= 1; s += 2) {
+			ms.push();
+			ms.translate(s * 0.055f, 0.26f, 0f);
+			ms.multiply(new Quaternionf().rotateX(s * swing));
+			box(q, ms.peek(), -0.042f, -0.26f, -0.042f, 0.042f, 0f, 0.042f, dark, light);
+			ms.pop();
+		}
+		box(q, ms.peek(), -0.105f, 0.26f, -0.058f, 0.105f, 0.54f, 0.058f, white, light);
+		box(q, ms.peek(), -0.108f, 0.45f, -0.061f, 0.108f, 0.49f, 0.061f, blue, light);
+		box(q, ms.peek(), -0.108f, 0.30f, -0.061f, 0.108f, 0.34f, 0.061f, blue, light);
+		ms.push();
+		ms.translate(0.145f, 0.51f, 0f);
+		ms.multiply(new Quaternionf().rotateX(-swing * 0.8f));
+		box(q, ms.peek(), -0.04f, -0.23f, -0.04f, 0.04f, 0.02f, 0.04f, white, light);
+		ms.pop();
+		ms.push();
+		ms.translate(-0.145f, 0.51f, 0f);
+		ms.multiply(new Quaternionf().rotateX(-0.95f + (float) Math.sin(t * 3.2f) * 0.12f));
+		box(q, ms.peek(), -0.04f, -0.23f, -0.04f, 0.04f, 0.02f, 0.04f, white, light);
+		ms.translate(0f, -0.20f, 0.05f);
+		ms.multiply(new Quaternionf().rotateX(0.95f));
+		drawIsraelFlag(q, ms, t, 0f, light);
+		ms.pop();
+		ms.push();
+		ms.translate(0f, 0.54f + singBob, 0f);
+		ms.multiply(new Quaternionf().rotateZ((float) Math.sin(t * 2.2f) * 0.08f));
+		box(q, ms.peek(), -0.10f, 0f, -0.10f, 0.10f, 0.20f, 0.10f, skin, light);
+		box(q, ms.peek(), -0.075f, 0.195f, -0.075f, 0.075f, 0.228f, 0.075f, blue, light);
+		box(q, ms.peek(), -0.058f, 0.095f, 0.098f, -0.026f, 0.128f, 0.108f, dark, light);
+		box(q, ms.peek(), 0.026f, 0.095f, 0.098f, 0.058f, 0.128f, 0.108f, dark, light);
+		float mouthH = 0.015f + (float) Math.abs(Math.sin(t * 6.0f)) * 0.022f;
+		box(q, ms.peek(), -0.024f, 0.032f, 0.098f, 0.024f, 0.032f + mouthH, 0.108f, 0xFF7A2828, light);
+		ms.pop();
+	}
+
+	/** Waving 3D Flag of Israel on a pole (mounted on EVERY pet when Israel Mode is enabled!). */
+	public static void drawIsraelFlag(VertexConsumer q, MatrixStack ms, float t, float baseY, int light) {
+		ms.push();
+		ms.translate(0.11f, baseY, -0.04f);
+		ms.multiply(new Quaternionf().rotateZ(-0.18f));
+		box(q, ms.peek(), -0.012f, 0f, -0.012f, 0.012f, 0.44f, 0.012f, 0xFFDCE4F0, light);
+		box(q, ms.peek(), -0.022f, 0.43f, -0.022f, 0.022f, 0.47f, 0.022f, 0xFFFFD84D, FULL_BRIGHT);
+		int segs = 5;
+		float segW = 0.072f;
+		int white = 0xFFF8FBFF;
+		int blue = 0xFF0052CC;
+		for (int i = 0; i < segs; i++) {
+			float x0 = 0.012f + i * segW;
+			float x1 = x0 + segW;
+			float wave = (float) Math.sin(t * 6.5f - i * 0.85f) * 0.026f * (i + 1) / segs;
+			box(q, ms.peek(), x0, 0.22f, wave - 0.008f, x1, 0.42f, wave + 0.008f, white, FULL_BRIGHT);
+			box(q, ms.peek(), x0, 0.378f, wave - 0.010f, x1, 0.402f, wave + 0.010f, blue, FULL_BRIGHT);
+			box(q, ms.peek(), x0, 0.238f, wave - 0.010f, x1, 0.262f, wave + 0.010f, blue, FULL_BRIGHT);
+			if (i == 2) {
+				float cx = (x0 + x1) * 0.5f;
+				float cy = 0.32f;
+				box(q, ms.peek(), cx - 0.036f, cy - 0.022f, wave - 0.012f, cx + 0.036f, cy + 0.022f, wave + 0.012f, blue, FULL_BRIGHT);
+				box(q, ms.peek(), cx - 0.018f, cy - 0.040f, wave - 0.012f, cx + 0.018f, cy + 0.040f, wave + 0.012f, blue, FULL_BRIGHT);
+				box(q, ms.peek(), cx - 0.014f, cy - 0.014f, wave - 0.013f, cx + 0.014f, cy + 0.014f, wave + 0.013f, white, FULL_BRIGHT);
+			}
+		}
+		ms.pop();
+	}
+
 	private static void skinBox(VertexConsumer q, Entry e,
 			float x, float y, float z, float w, float h, float d,
 			float u, float v, float uw, float uh, float ud, int light) {

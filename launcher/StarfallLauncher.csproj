@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>StarfallLauncher</AssemblyName>
     <RootNamespace>StarfallLauncher</RootNamespace>
-    <Version>1.5.7.0</Version>
+    <Version>1.5.8.0</Version>
     <ApplicationIcon>starfall.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- faster start: precompiled code (ReadyToRun) + profile-guided JIT; workstation GC without the background

@@ -3,10 +3,14 @@ package dev.starfall.client.module.combat;
 import dev.starfall.client.combat.CombatTracker;
 import dev.starfall.client.module.Category;
 import dev.starfall.client.module.Module;
+import dev.starfall.client.module.ModuleManager;
 import dev.starfall.client.render.CustomEffectsRenderer;
 import dev.starfall.client.render.DroneKillFlight;
+import dev.starfall.client.render.IsraelDropKillFlight;
 import dev.starfall.client.render.KillFxAudio;
+import dev.starfall.client.render.NuclearExplosion3D;
 import dev.starfall.client.render.ShahedKillFlight;
+import dev.starfall.client.social.FriendSync;
 import dev.starfall.client.setting.BoolSetting;
 import dev.starfall.client.setting.ModeSetting;
 import dev.starfall.client.setting.SliderSetting;
@@ -100,7 +104,9 @@ public class KillEffectsModule extends Module {
       "Раскол кристалла 3D",
       "Вихрь сакуры 3D",
       "Клинок с небес 3D",
-      "Удар Шахеда 3D"
+      "Удар Шахеда 3D",
+      "Ядерный удар 3D",
+      "Израильский десант 3D"
    };
    private static final String[] HIT_SOUNDS = new String[]{"Нет", "Опыт", "Колокол", "Аметист", "Колокольчик", "Пинг", "Крит", "Стекло"};
    private final ModeSetting hitEffect3D = this.add(new ModeSetting("hit_3d", "3D-эффект удара (свой)", 1, HIT_3D_TYPES));
@@ -117,10 +123,15 @@ public class KillEffectsModule extends Module {
    private final BoolSetting onlyPlayers = this.add(new BoolSetting("only_players", "Эффект убийства только для игроков", false));
    private final BoolSetting killSound = this.add(new BoolSetting("kill_sound", "Звук убийства", true));
    private final BoolSetting killBanner = this.add(new BoolSetting("banner", "Надпись «Убийство» и серия", true));
+   public final BoolSetting shareNuclear = this.add(new BoolSetting("share_nuclear", "Показывать мои ядерные взрывы друзьям", true));
+   public final BoolSetting seeFriendsNuclear = this.add(new BoolSetting("see_friends_nuclear", "Видеть ядерные взрывы друзей", true));
+   public final BoolSetting israelAutoDrop = this.add(new BoolSetting("israel_auto_drop", "Израильский десант в режиме Израиля", true))
+      .visibleWhen(() -> ModuleManager.INTERFACE.israelMode.on());
    private static int particlesThisTick;
    private static int maxParticles = 200;
    private final ArrayDeque<DroneKillFlight> flights = new ArrayDeque<>();
    private final ArrayDeque<ShahedKillFlight> shahedFlights = new ArrayDeque<>();
+   private final ArrayDeque<IsraelDropKillFlight> israelFlights = new ArrayDeque<>();
    private ClientWorld effectWorld;
    private long bannerTime;
    private String bannerText = "";
@@ -227,8 +238,11 @@ public class KillEffectsModule extends Module {
             }
 
             int effect = this.killEffect.get();
-            if (effect == 17) {
-               effect = rnd().nextInt(KILL_TYPES.length - 2);
+            if (ModuleManager.INTERFACE.israelMode.on() && this.israelAutoDrop.on() && effect != 18) {
+               effect = 32;
+            } else if (effect == 17) {
+               int pool = KILL_TYPES.length - (ModuleManager.INTERFACE.israelMode.on() ? 2 : 3);
+               effect = rnd().nextInt(Math.max(1, pool));
                if (effect >= 17) {
                   effect += 2;
                }
@@ -412,7 +426,44 @@ public class KillEffectsModule extends Module {
                   KillFxAudio.play("shahed_dive", this.effectVolume.getFloat() / 100.0F, 1.45F);
                }
                break;
+            case 31:
+               NuclearExplosion3D.spawn(pos, k * 1.15F);
+               if (this.killSound.on()) {
+                  KillFxAudio.play("nuke_boom", this.effectVolume.getFloat() / 100.0F, 1.75F);
+               }
+               this.sound(pos, (SoundEvent)SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 1.8F, 0.55F);
+               FriendSync.broadcastNuclear(pos, k * 1.15F, false);
+               break;
+            case 32:
+               if (this.israelFlights.size() == 6) {
+                  this.israelFlights.removeFirst();
+               }
+
+               this.israelFlights.addLast(new IsraelDropKillFlight(target, pos, mc.player, k * 1.15F, rnd().nextBoolean()));
+               this.sound(pos, SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.85F, 0.72F);
+               FriendSync.broadcastNuclear(pos, k * 1.15F, true);
+               break;
          }
+      }
+   }
+
+   public void playRemoteNuclear(Vec3d pos, float scale, boolean israelDrop) {
+      MinecraftClient mc = MinecraftClient.getInstance();
+      if (mc.world == null || !this.seeFriendsNuclear.on()) {
+         return;
+      }
+      if (israelDrop) {
+         if (this.israelFlights.size() >= 6) {
+            this.israelFlights.removeFirst();
+         }
+         this.israelFlights.addLast(new IsraelDropKillFlight(null, pos, mc.player, scale, rnd().nextBoolean()));
+         this.sound(pos, SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.75F, 0.72F);
+      } else {
+         NuclearExplosion3D.spawn(pos, scale);
+         if (this.killSound.on()) {
+            KillFxAudio.play("nuke_boom", this.effectVolume.getFloat() / 100.0F, 1.55F);
+         }
+         this.sound(pos, (SoundEvent)SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 1.6F, 0.55F);
       }
    }
 
@@ -523,7 +574,9 @@ public class KillEffectsModule extends Module {
       if (mc.world != this.effectWorld || mc.world == null) {
          this.flights.clear();
          this.shahedFlights.clear();
+         this.israelFlights.clear();
          CustomEffectsRenderer.clear();
+         NuclearExplosion3D.clear();
          this.bannerTime = 0L;
       }
 
@@ -557,18 +610,35 @@ public class KillEffectsModule extends Module {
             sIter.remove();
          }
       }
+
+      Iterator<IsraelDropKillFlight> iIter = this.israelFlights.iterator();
+      while (iIter.hasNext()) {
+         IsraelDropKillFlight inf = iIter.next();
+         if (inf.tick()) {
+            NuclearExplosion3D.spawn(inf.impact(), inf.strength());
+            if (this.killSound.on()) {
+               KillFxAudio.play("nuke_boom", this.effectVolume.getFloat() / 100.0F, 1.75F);
+            }
+            this.sound(inf.impact(), (SoundEvent)SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 1.8F, 0.52F);
+         }
+         if (inf.isDone()) {
+            iIter.remove();
+         }
+      }
    }
 
    @Override
    protected void onDisable() {
       this.flights.clear();
       this.shahedFlights.clear();
+      this.israelFlights.clear();
       CustomEffectsRenderer.clear();
+      NuclearExplosion3D.clear();
    }
 
    public void renderFlights(WorldRenderContext context) {
       MinecraftClient mc = MinecraftClient.getInstance();
-      if ((!this.flights.isEmpty() || !this.shahedFlights.isEmpty()) && mc.world == this.effectWorld) {
+      if ((!this.flights.isEmpty() || !this.shahedFlights.isEmpty() || !this.israelFlights.isEmpty()) && mc.world == this.effectWorld) {
          float partial = mc.getRenderTickCounter().getTickProgress(false);
 
          for (DroneKillFlight flight : this.flights) {
@@ -576,6 +646,9 @@ public class KillEffectsModule extends Module {
          }
          for (ShahedKillFlight sf : this.shahedFlights) {
             sf.render(context, partial);
+         }
+         for (IsraelDropKillFlight inf : this.israelFlights) {
+            inf.render(context, partial);
          }
       }
    }

@@ -82,6 +82,9 @@ public class InterfaceModule extends Module {
    public final BoolSetting blur = this.add(new BoolSetting("blur", "Размытие фона", true));
    public final SliderSetting dim = this.add(new SliderSetting("dim", "Затемнение фона", 0.0, 90.0, 1.0, 35.0, "%"));
    public final SliderSetting scale = this.add(new SliderSetting("scale", "Масштаб меню", 0.7, 1.3, 0.05, 1.0, "x"));
+   public final ModeSetting menuLayout = this.add(
+      new ModeSetting("menu_layout", "Расположение кнопок меню клиента", 0, "Слева (Классика)", "Справа", "Сверху (Вкладки)", "Снизу (Dock)", "Иконки слева")
+   );
    public final ModeSetting columns = this.add(new ModeSetting("columns", "Колонки карточек", 0, "Авто", "2", "3", "4"));
    public final BoolSetting compact = this.add(new BoolSetting("compact", "Компактные карточки", false));
    public final BoolSetting animations = this.add(new BoolSetting("animations", "Анимации", true));

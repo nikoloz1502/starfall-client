@@ -40,6 +40,7 @@ public class StarfallScreen extends Screen {
    private final Screen parent;
    @Nullable
    private Category category;
+   private boolean favoritesTab;
    @Nullable
    private Module page;
    private TextFieldWidget search;
@@ -52,12 +53,13 @@ public class StarfallScreen extends Screen {
    private float pageTime = 10.0F;
    private int pageDir = 1;
    private float indicatorY = -1.0F;
+   private float indicatorX = -1.0F;
    private float panelShift;
    private float scroll;
    private float scrollTarget;
    private float maxScroll;
    private float scrollbarAlpha;
-   private final float[] sideHover = new float[LISTED.length + 4];
+   private final float[] sideHover = new float[LISTED.length + 6];
    private float alpha = 1.0F;
    private float curScale = 1.0F;
    private float curTy;
@@ -125,6 +127,20 @@ public class StarfallScreen extends Screen {
          );
    }
 
+   private int navMode() {
+      return Math.max(0, Math.min(4, this.ui.menuLayout.get()));
+   }
+
+   private int navWidth() {
+      int m = this.navMode();
+      if (m == 4) return 44;
+      return (m == 0 || m == 1) ? SIDEBAR : 0;
+   }
+
+   private int navX() {
+      return this.navMode() == 1 ? this.px + this.pw - SIDEBAR : this.px;
+   }
+
    private void layout() {
       float s = this.ui.scale.getFloat();
       int vw = (int)(this.width / s);
@@ -133,12 +149,29 @@ public class StarfallScreen extends Screen {
       this.ph = Math.min(vh - 16, 374);
       this.px = (this.width - this.pw) / 2 - Math.round(this.panelShift);
       this.py = (this.height - this.ph) / 2;
-      this.cx = this.px + SIDEBAR + 16;
-      this.cy = this.py + (this.page == null ? 72 : 46);
-      this.cw = this.pw - SIDEBAR - 32;
-      this.ch = this.py + this.ph - 14 - this.cy;
-      this.search.setPosition(this.cx + 22, this.py + 46);
+      int m = this.navMode();
+      int nw = this.navWidth();
+      int topPad = (m == 2) ? 46 : 0;
+      int botPad = (m == 3) ? 46 : 0;
+      if (m == 0 || m == 4) {
+         this.cx = this.px + nw + 16;
+         this.cw = this.pw - nw - 32;
+      } else if (m == 1) {
+         this.cx = this.px + 16;
+         this.cw = this.pw - nw - 32;
+      } else {
+         this.cx = this.px + 16;
+         this.cw = this.pw - 32;
+      }
+      int headerTop = this.py + topPad;
+      this.cy = headerTop + (this.page == null ? 72 : 46);
+      this.ch = this.py + this.ph - botPad - 14 - this.cy;
+      this.search.setPosition(this.cx + 22, headerTop + 46);
       this.search.setWidth(Math.max(30, this.cw - 34));
+   }
+
+   private int headerY() {
+      return this.py + (this.navMode() == 2 ? 46 : 0);
    }
 
    private void setPage(@Nullable Category newCategory, @Nullable Module newPage, int dir) {
@@ -236,11 +269,23 @@ public class StarfallScreen extends Screen {
          m.translate(this.width / 2.0F, this.height / 2.0F + this.curTy);
          m.scale(this.curScale, this.curScale);
          m.translate(-this.width / 2.0F, -this.height / 2.0F);
+         int nm = this.navMode();
+         int nw = this.navWidth();
+         int nx = this.navX();
          if (Theme.liquidGlass) {
             float r = Math.max(9.0F, Theme.radius * 1.85F);
             Smooth.rect(context, this.px, this.py, this.pw, this.ph, this.c(Theme.BACKDROP), r);
-            Smooth.rect(context, this.px, this.py, SIDEBAR, this.ph, this.c(Theme.SIDEBAR), r);
-            context.fill(this.px + SIDEBAR, this.py + 10, this.px + SIDEBAR + 1, this.py + this.ph - 10, this.c(0x45FFFFFF));
+            if (nm == 0 || nm == 1 || nm == 4) {
+               Smooth.rect(context, nx, this.py, nw, this.ph, this.c(Theme.SIDEBAR), r);
+               int sepX = nm == 1 ? nx : nx + nw;
+               context.fill(sepX, this.py + 10, sepX + 1, this.py + this.ph - 10, this.c(0x45FFFFFF));
+            } else if (nm == 2) {
+               Smooth.rect(context, this.px, this.py, this.pw, 44, this.c(Theme.SIDEBAR), r);
+               context.fill(this.px + 10, this.py + 44, this.px + this.pw - 10, this.py + 45, this.c(0x45FFFFFF));
+            } else {
+               Smooth.rect(context, this.px, this.py + this.ph - 44, this.pw, 44, this.c(Theme.SIDEBAR), r);
+               context.fill(this.px + 10, this.py + this.ph - 45, this.px + this.pw - 10, this.py + this.ph - 44, this.c(0x45FFFFFF));
+            }
             Smooth.liquidGlass(context, this.px, this.py, this.pw, this.ph, r, this.alpha, Theme.accent);
             if (Theme.glow) {
                Smooth.glow(context, this.px, this.py, this.pw, this.ph, Theme.accent, 0.30F * this.alpha, r);
@@ -253,13 +298,21 @@ public class StarfallScreen extends Screen {
             }
 
             Render.roundT(context, this.px, this.py, this.pw, this.ph, this.c(Theme.BACKDROP));
-            Render.roundT(context, this.px, this.py, SIDEBAR, this.ph, this.c(Theme.SIDEBAR));
+            if (nm == 0 || nm == 1 || nm == 4) {
+               Render.roundT(context, nx, this.py, nw, this.ph, this.c(Theme.SIDEBAR));
+               int sepX = nm == 1 ? nx : nx + nw;
+               context.fill(sepX, this.py + 8, sepX + 1, this.py + this.ph - 8, this.c(Render.mulAlpha(Theme.LINE, 0.85F)));
+            } else if (nm == 2) {
+               Render.roundT(context, this.px, this.py, this.pw, 44, this.c(Theme.SIDEBAR));
+               context.fill(this.px + 8, this.py + 44, this.px + this.pw - 8, this.py + 45, this.c(Render.mulAlpha(Theme.LINE, 0.85F)));
+            } else {
+               Render.roundT(context, this.px, this.py + this.ph - 44, this.pw, 44, this.c(Theme.SIDEBAR));
+               context.fill(this.px + 8, this.py + this.ph - 45, this.px + this.pw - 8, this.py + this.ph - 44, this.c(Render.mulAlpha(Theme.LINE, 0.85F)));
+            }
             if (!Theme.glass) {
-               context.fill(this.px + SIDEBAR - 4, this.py, this.px + SIDEBAR, this.py + this.ph, this.c(Theme.SIDEBAR));
                context.fillGradient(this.px + 4, this.py + 1, this.px + this.pw - 4, this.py + 30, this.c(0x16FFFFFF), 0x00FFFFFF);
             }
 
-            context.fill(this.px + SIDEBAR, this.py + 8, this.px + SIDEBAR + 1, this.py + this.ph - 8, this.c(Render.mulAlpha(Theme.LINE, 0.85F)));
             if (Theme.glass) {
                Panels.glassFrame(context, this.px, this.py, this.pw, this.ph, this.alpha);
             }
@@ -289,28 +342,67 @@ public class StarfallScreen extends Screen {
       }
    }
 
-   private void renderSidebar(DrawContext ctx, int mx, int my) {
-      Matrix3x2fStack m = ctx.getMatrices();
-      m.pushMatrix();
-      m.translate(this.px + 13, this.py + 13);
-      m.scale(1.55F, 1.55F);
-      ctx.drawText(this.textRenderer, "✦", 0, 0, this.c(Theme.accent), false);
-      ctx.drawText(this.textRenderer, "STARFALL", 9, 0, this.c(Theme.TEXT), false);
-      m.popMatrix();
-      ctx.drawText(this.textRenderer, "v" + StarfallClient.VERSION, this.px + 14, this.py + 31, this.c(Theme.MUTED), false);
-      this.renderStyleSwitch(ctx, mx, my);
-      String langLabel = L.code().toUpperCase(Locale.ROOT);
-      boolean lh = Render.inside(mx, my, this.px + SIDEBAR - 34, this.py + 28, 26, 13);
-      Render.round(ctx, this.px + SIDEBAR - 34, this.py + 28, 26, 13, this.c(lh ? Theme.accent : Theme.CARD), 3);
-      Render.roundOutline(ctx, this.px + SIDEBAR - 34, this.py + 28, 26, 13, this.c(lh ? Theme.accent : Theme.LINE), 3);
-      ctx.drawCenteredTextWithShadow(this.textRenderer, langLabel, this.px + SIDEBAR - 21, this.py + 31, this.c(lh ? Theme.ON_ACCENT : Theme.TEXT));
-      int selIndex = -1;
+   private static final String[] NAV_ICONS = {"✦", "★", "◧", "⚔", "◈", "◉", "⚡", "⚙", "❖", "⧉"};
+
+   private int navItemCount() {
+      return LISTED.length + 5; // 0:All, 1:Favorites, 2..6:LISTED, 7:Interface, 8:Tools, 9:Configs
+   }
+
+   private int selectedNavIndex() {
       if (this.page == null) {
-         selIndex = this.category == null ? 0 : indexOf(this.category) + 1;
-      } else if (this.page == this.ui) {
-         selIndex = LISTED.length + 1;
+         if (this.favoritesTab) return 1;
+         return this.category == null ? 0 : indexOf(this.category) + 2;
+      }
+      if (this.page == this.ui) return LISTED.length + 2;
+      return -1;
+   }
+
+   private int[] horizNavRect(int i) {
+      int barY = this.navMode() == 2 ? this.py + 12 : this.py + this.ph - 33;
+      int totalW = this.pw - 118;
+      int n = this.navItemCount();
+      int gap = 3;
+      int w = Math.max(24, (totalW - gap * (n - 1)) / n);
+      return new int[]{this.px + 10 + i * (w + gap), barY, w, 20};
+   }
+
+   private void renderSidebar(DrawContext ctx, int mx, int my) {
+      int nm = this.navMode();
+      if (nm == 2 || nm == 3) {
+         this.renderHorizontalNav(ctx, mx, my);
+         return;
+      }
+      int nx = this.navX();
+      int nw = this.navWidth();
+      boolean iconOnly = nm == 4;
+
+      if (iconOnly) {
+         Matrix3x2fStack m = ctx.getMatrices();
+         m.pushMatrix();
+         m.translate(nx + 15, this.py + 12);
+         m.scale(1.55F, 1.55F);
+         ctx.drawText(this.textRenderer, "✦", 0, 0, this.c(Theme.accent), false);
+         m.popMatrix();
+      } else {
+         Matrix3x2fStack m = ctx.getMatrices();
+         m.pushMatrix();
+         m.translate(nx + 13, this.py + 13);
+         m.scale(1.55F, 1.55F);
+         ctx.drawText(this.textRenderer, "✦", 0, 0, this.c(Theme.accent), false);
+         ctx.drawText(this.textRenderer, "STARFALL", 9, 0, this.c(Theme.TEXT), false);
+         m.popMatrix();
+         ctx.drawText(this.textRenderer, "v" + StarfallClient.VERSION, nx + 14, this.py + 31, this.c(Theme.MUTED), false);
+         this.renderStyleSwitch(ctx, mx, my);
+         String langLabel = L.code().toUpperCase(Locale.ROOT);
+         boolean lh = Render.inside(mx, my, nx + nw - 34, this.py + 28, 26, 13);
+         Render.round(ctx, nx + nw - 34, this.py + 28, 26, 13, this.c(lh ? Theme.accent : Theme.CARD), 3);
+         Render.roundOutline(ctx, nx + nw - 34, this.py + 28, 26, 13, this.c(lh ? Theme.accent : Theme.LINE), 3);
+         ctx.drawCenteredTextWithShadow(this.textRenderer, langLabel, nx + nw - 21, this.py + 31, this.c(lh ? Theme.ON_ACCENT : Theme.TEXT));
       }
 
+      int selIndex = this.selectedNavIndex();
+      int pad = iconOnly ? 6 : 8;
+      int itemW = nw - pad * 2;
       int targetY = selIndex < 0 ? -1 : this.itemY(selIndex);
       if (targetY >= 0) {
          float prevY = this.indicatorY < 0.0F ? targetY : this.indicatorY;
@@ -319,96 +411,148 @@ public class StarfallScreen extends Screen {
          int iy = Math.round(this.indicatorY);
          int h = this.itemHeight(selIndex);
          if (Theme.liquidGlass) {
-            Smooth.liquidGlassPill(ctx, this.px + 8, this.indicatorY, SIDEBAR - 16, h, Math.min(h / 2.0F, 9.0F), this.alpha, Theme.accent, motion);
+            Smooth.liquidGlassPill(ctx, nx + pad, this.indicatorY, itemW, h, Math.min(h / 2.0F, 9.0F), this.alpha, Theme.accent, motion);
          } else {
             int pillBg = Render.lerpColor(Theme.CARD, Theme.accent, 0.16F);
-            Render.roundT(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(pillBg));
-            Render.roundOutline(ctx, this.px + 8, iy, SIDEBAR - 16, h, this.c(Render.mulAlpha(Theme.accent, 0.45F)), Theme.radius);
-            Render.round(ctx, this.px + 8, iy + 3, 2, h - 6, this.c(Theme.accent), 1);
+            Render.roundT(ctx, nx + pad, iy, itemW, h, this.c(pillBg));
+            Render.roundOutline(ctx, nx + pad, iy, itemW, h, this.c(Render.mulAlpha(Theme.accent, 0.45F)), Theme.radius);
+            Render.round(ctx, nx + pad, iy + 3, 2, h - 6, this.c(Theme.accent), 1);
          }
       }
 
-      for (int i = 0; i <= LISTED.length + 3; i++) {
+      for (int i = 0; i < this.navItemCount(); i++) {
          int y = this.itemY(i);
          int h = this.itemHeight(i);
          int labelY = y + (h - 8) / 2;
-         boolean hovered = Render.inside(mx, my, this.px + 8, y, SIDEBAR - 16, h);
+         boolean hovered = Render.inside(mx, my, nx + pad, y, itemW, h);
          this.sideHover[i] = this.timer.approach(this.sideHover[i], hovered ? 1.0F : 0.0F, 14.0F * this.speed());
          if (this.sideHover[i] > 0.01F && i != selIndex) {
             if (Theme.liquidGlass) {
-               Smooth.liquidGlass(ctx, this.px + 8, y, SIDEBAR - 16, h, Math.min(h / 2.0F, 8.0F), this.sideHover[i] * this.alpha * 0.82F, Theme.accent);
+               Smooth.liquidGlass(ctx, nx + pad, y, itemW, h, Math.min(h / 2.0F, 8.0F), this.sideHover[i] * this.alpha * 0.82F, Theme.accent);
             } else {
-               Render.roundT(ctx, this.px + 8, y, SIDEBAR - 16, h, this.c(Render.mulAlpha(Theme.CARD, this.sideHover[i] * 0.65F)));
+               Render.roundT(ctx, nx + pad, y, itemW, h, this.c(Render.mulAlpha(Theme.CARD, this.sideHover[i] * 0.65F)));
             }
          }
 
          boolean selected = i == selIndex;
          int textColor = Render.lerpColor(Theme.SUBTEXT, Theme.TEXT, Math.max(selected ? 1.0F : 0.0F, this.sideHover[i]));
-         int tx = this.px + 16 + Math.round(this.sideHover[i] * 2.0F);
-         if (i == LISTED.length + 1) {
+         if (iconOnly) {
+            int icCol = i == 1 ? 0xFFFFD84D : (i >= LISTED.length + 3 ? Theme.accent : (selected ? Theme.accent : textColor));
+            this.drawCenteredLabel(ctx, NAV_ICONS[Math.min(i, NAV_ICONS.length - 1)], nx + nw / 2, labelY, this.c(icCol));
+            continue;
+         }
+
+         int tx = nx + 15 + Math.round(this.sideHover[i] * 2.0F);
+         if (i == LISTED.length + 2) {
             ctx.drawText(this.textRenderer, L.t("⚙ Интерфейс"), tx, labelY, this.c(textColor), false);
-         } else if (i == LISTED.length + 2) {
-            ctx.drawText(this.textRenderer, L.t("✦ Инструменты"), tx, labelY, this.c(Render.lerpColor(Theme.accent, Theme.TEXT, this.sideHover[i])), false);
          } else if (i == LISTED.length + 3) {
+            ctx.drawText(this.textRenderer, L.t("✦ Инструменты"), tx, labelY, this.c(Render.lerpColor(Theme.accent, Theme.TEXT, this.sideHover[i])), false);
+         } else if (i == LISTED.length + 4) {
             ctx.drawText(this.textRenderer, L.t("⧉ Конфиги"), tx, labelY, this.c(Render.lerpColor(Theme.accent, Theme.TEXT, this.sideHover[i])), false);
+         } else if (i == 1) {
+            int favCount = 0;
+            for (Module mod : ModuleManager.all()) if (mod.category.listed() && mod.favorite) favCount++;
+            ctx.drawText(this.textRenderer, L.t("★ Избранное"), tx, labelY, this.c(selected ? 0xFFFFDF59 : Render.lerpColor(0xFFE6C55A, 0xFFFFDF59, this.sideHover[i])), false);
+            String cnt = String.valueOf(favCount);
+            ctx.drawText(this.textRenderer, cnt, nx + nw - 14 - this.textRenderer.getWidth(cnt), labelY, this.c(selected ? 0xFFFFDF59 : Theme.MUTED), false);
          } else {
-            Category cat = i == 0 ? null : LISTED[i - 1];
+            Category cat = i == 0 ? null : LISTED[i - 2];
             ctx.drawText(this.textRenderer, cat == null ? L.t("Все") : cat.label(), tx, labelY, this.c(textColor), false);
             int on = 0;
             int total = 0;
-
             for (Module mod : ModuleManager.all()) {
                if (mod.category.listed() && (cat == null || mod.category == cat)) {
                   total++;
-                  if (mod.isEnabled()) {
-                     on++;
-                  }
+                  if (mod.isEnabled()) on++;
                }
             }
-
             String count = on + "/" + total;
-            ctx.drawText(
-               this.textRenderer, count, this.px + SIDEBAR - 14 - this.textRenderer.getWidth(count), labelY, this.c(selected ? Theme.accent : Theme.MUTED), false
-            );
+            ctx.drawText(this.textRenderer, count, nx + nw - 14 - this.textRenderer.getWidth(count), labelY, this.c(selected ? Theme.accent : Theme.MUTED), false);
          }
       }
 
       int by = this.py + this.ph - 30;
-      boolean hb = Render.inside(mx, my, this.px + 8, by, SIDEBAR - 16, 21);
+      boolean hb = Render.inside(mx, my, nx + pad, by, itemW, 21);
       this.editorHover = this.timer.approach(this.editorHover, hb ? 1.0F : 0.0F, 14.0F * this.speed());
       if (Theme.glow && this.editorHover > 0.01F) {
-         Render.glow(ctx, this.px + 8, by, SIDEBAR - 16, 21, Theme.accent, this.editorHover * this.alpha * 0.75F);
+         Render.glow(ctx, nx + pad, by, itemW, 21, Theme.accent, this.editorHover * this.alpha * 0.75F);
       }
 
+      String hudLabel = iconOnly ? "⊞" : L.t("Редактор HUD");
       if (Theme.liquidGlass) {
-         Smooth.rect(ctx, this.px + 8, by, SIDEBAR - 16, 21, this.c(Render.withAlpha(Theme.accent, Math.round(140 + 55 * this.editorHover))), 10.5F);
-         Smooth.liquidGlass(ctx, this.px + 8, by, SIDEBAR - 16, 21, 10.5F, this.alpha * (0.95F + this.editorHover * 0.2F), Theme.accent);
-         this.drawCenteredLabel(ctx, L.t("Редактор HUD"), this.px + SIDEBAR / 2, by + 6, this.c(0xFFFFFFFF));
+         Smooth.rect(ctx, nx + pad, by, itemW, 21, this.c(Render.withAlpha(Theme.accent, Math.round(140 + 55 * this.editorHover))), 10.5F);
+         Smooth.liquidGlass(ctx, nx + pad, by, itemW, 21, 10.5F, this.alpha * (0.95F + this.editorHover * 0.2F), Theme.accent);
+         this.drawCenteredLabel(ctx, hudLabel, nx + nw / 2, by + 6, this.c(0xFFFFFFFF));
       } else {
-         Render.roundT(ctx, this.px + 8, by, SIDEBAR - 16, 21, this.c(Render.lerpColor(Theme.accent, -1, this.editorHover * 0.18F)));
-         Render.roundOutline(ctx, this.px + 8, by, SIDEBAR - 16, 21, this.c(0x45FFFFFF), Theme.radius);
-         this.drawCenteredLabel(ctx, L.t("Редактор HUD"), this.px + SIDEBAR / 2, by + 6, this.c(Theme.ON_ACCENT));
+         Render.roundT(ctx, nx + pad, by, itemW, 21, this.c(Render.lerpColor(Theme.accent, -1, this.editorHover * 0.18F)));
+         Render.roundOutline(ctx, nx + pad, by, itemW, 21, this.c(0x45FFFFFF), Theme.radius);
+         this.drawCenteredLabel(ctx, hudLabel, nx + nw / 2, by + 6, this.c(Theme.ON_ACCENT));
       }
    }
 
+   private void renderHorizontalNav(DrawContext ctx, int mx, int my) {
+      int selIndex = this.selectedNavIndex();
+      if (selIndex >= 0) {
+         int[] sr = this.horizNavRect(selIndex);
+         float prevX = this.indicatorX < 0.0F ? sr[0] : this.indicatorX;
+         this.indicatorX = this.indicatorX < 0.0F ? sr[0] : this.timer.approach(this.indicatorX, sr[0], 16.0F * this.speed());
+         float motion = Math.min(1.0F, Math.abs(this.indicatorX - prevX) * 0.18F);
+         if (Theme.liquidGlass) {
+            Smooth.liquidGlassPill(ctx, this.indicatorX, sr[1], sr[2], sr[3], 9.0F, this.alpha, Theme.accent, motion);
+         } else {
+            Render.roundT(ctx, Math.round(this.indicatorX), sr[1], sr[2], sr[3], this.c(Render.lerpColor(Theme.CARD, Theme.accent, 0.22F)));
+            Render.roundOutline(ctx, Math.round(this.indicatorX), sr[1], sr[2], sr[3], this.c(Theme.accent), Theme.radius);
+         }
+      }
+
+      for (int i = 0; i < this.navItemCount(); i++) {
+         int[] r = this.horizNavRect(i);
+         boolean hovered = Render.inside(mx, my, r[0], r[1], r[2], r[3]);
+         this.sideHover[i] = this.timer.approach(this.sideHover[i], hovered ? 1.0F : 0.0F, 14.0F * this.speed());
+         boolean selected = i == selIndex;
+         if (this.sideHover[i] > 0.01F && !selected) {
+            Render.roundT(ctx, r[0], r[1], r[2], r[3], this.c(Render.mulAlpha(Theme.CARD, this.sideHover[i] * 0.72F)));
+         }
+         String lbl = switch (i) {
+            case 0 -> L.t("Все");
+            case 1 -> "★";
+            case 7 -> "⚙";
+            case 8 -> L.t("✦ Инстр.");
+            case 9 -> L.t("⧉ Конф.");
+            default -> LISTED[i - 2].label();
+         };
+         int col = i == 1 ? 0xFFFFDF59 : Render.lerpColor(Theme.SUBTEXT, Theme.TEXT, Math.max(selected ? 1.0F : 0.0F, this.sideHover[i]));
+         this.drawCenteredLabel(ctx, this.textRenderer.trimToWidth(lbl, r[2] - 4), r[0] + r[2] / 2, r[1] + 6, this.c(col));
+      }
+
+      int barY = this.navMode() == 2 ? this.py + 12 : this.py + this.ph - 33;
+      int hudX = this.px + this.pw - 100;
+      boolean hb = Render.inside(mx, my, hudX, barY, 90, 20);
+      this.editorHover = this.timer.approach(this.editorHover, hb ? 1.0F : 0.0F, 14.0F * this.speed());
+      Render.roundT(ctx, hudX, barY, 90, 20, this.c(Render.lerpColor(Theme.accent, -1, this.editorHover * 0.18F)));
+      this.drawCenteredLabel(ctx, L.t("Редактор HUD"), hudX + 45, barY + 6, this.c(Theme.ON_ACCENT));
+   }
+
    private int itemY(int i) {
-      if (i == LISTED.length + 1) {
+      if (i == LISTED.length + 2) {
          return this.py + this.ph - 52;
-      } else if (i == LISTED.length + 2) {
-         return this.py + this.ph - 74;
       } else if (i == LISTED.length + 3) {
+         return this.py + this.ph - 74;
+      } else if (i == LISTED.length + 4) {
          return this.py + this.ph - 96;
       } else {
-         return this.py + 64 + i * this.categorySpacing();
+         int top = this.navMode() == 4 ? 38 : 64;
+         return this.py + top + i * this.categorySpacing();
       }
    }
 
    private int categorySpacing() {
-      return Math.max(13, Math.min(22, (this.ph - 168) / (LISTED.length + 1)));
+      int top = this.navMode() == 4 ? 38 : 64;
+      return Math.max(13, Math.min(21, (this.ph - top - 104) / (LISTED.length + 2)));
    }
 
    private int itemHeight(int index) {
-      return index > LISTED.length ? 20 : Math.min(20, this.categorySpacing() - 1);
+      return index > LISTED.length + 1 ? 19 : Math.min(19, this.categorySpacing() - 1);
    }
 
    private void drawCenteredLabel(DrawContext ctx, String label, int center, int y, int color) {
@@ -431,10 +575,14 @@ public class StarfallScreen extends Screen {
 
       for (Module m : ModuleManager.all()) {
          if (m.category.listed()
+            && (!this.favoritesTab || m.favorite)
             && (this.category == null || m.category == this.category)
             && (q.isEmpty() || m.label().toLowerCase(Locale.ROOT).contains(q) || m.info().toLowerCase(Locale.ROOT).contains(q))) {
             out.add(m);
          }
+      }
+      if (!q.isEmpty() || (this.category == null && !this.favoritesTab)) {
+         out.sort((a, b) -> Boolean.compare(b.favorite, a.favorite));
       }
 
       return out;
@@ -457,21 +605,30 @@ public class StarfallScreen extends Screen {
 
    private void renderGrid(DrawContext ctx, int mx, int my) {
       List<Module> list = this.visibleModules();
-      String emblem = ThemeDecor.emblem();
-      ctx.drawText(this.textRenderer, emblem, this.cx, this.py + 18, this.c(Theme.accent), false);
+      int hy = this.headerY();
+      String emblem = this.favoritesTab ? "★" : ThemeDecor.emblem();
+      ctx.drawText(this.textRenderer, emblem, this.cx, hy + 18, this.c(this.favoritesTab ? 0xFFFFDF59 : Theme.accent), false);
+      String headTitle = this.favoritesTab ? L.t("Избранные модули") : (this.category == null ? L.t("Все модули") : this.category.label());
       ctx.drawText(
          this.textRenderer,
-         this.category == null ? L.t("Все модули") : this.category.label(),
+         headTitle,
          this.cx + this.textRenderer.getWidth(emblem) + 5,
-         this.py + 18,
+         hy + 18,
          this.c(Theme.TEXT),
          false
       );
+      // Quick button to cycle menu button layout (Слева / Справа / Сверху / Снизу / Иконки)
+      int layBtnX = this.cx + this.cw - 48;
+      boolean layHov = Render.inside(mx, my, layBtnX, hy + 15, 22, 14);
+      Render.round(ctx, layBtnX, hy + 15, 22, 14, this.c(layHov ? Theme.accent : Theme.CARD), 4);
+      Render.roundOutline(ctx, layBtnX, hy + 15, 22, 14, this.c(layHov ? Theme.accent : Theme.LINE), 4);
+      ctx.drawCenteredTextWithShadow(this.textRenderer, "⊞", layBtnX + 11, hy + 18, this.c(layHov ? Theme.ON_ACCENT : Theme.TEXT));
+
       String count = Integer.toString(list.size());
-      ctx.drawText(this.textRenderer, count, this.cx + this.cw - 8 - this.textRenderer.getWidth(count), this.py + 18, this.c(Theme.accent), false);
-      ctx.fill(this.cx, this.py + 34, this.cx + this.cw, this.py + 35, this.c(Theme.LINE));
-      Panels.button(ctx, this.cx, this.py + 39, this.cw, 21, this.search.isFocused(), true, this.alpha);
-      ctx.drawText(this.textRenderer, "⌕", this.cx + 8, this.py + 45, this.c(Theme.accent), false);
+      ctx.drawText(this.textRenderer, count, this.cx + this.cw - 8 - this.textRenderer.getWidth(count), hy + 18, this.c(Theme.accent), false);
+      ctx.fill(this.cx, hy + 34, this.cx + this.cw, hy + 35, this.c(Theme.LINE));
+      Panels.button(ctx, this.cx, hy + 39, this.cw, 21, this.search.isFocused(), true, this.alpha);
+      ctx.drawText(this.textRenderer, "⌕", this.cx + 8, hy + 45, this.c(Theme.accent), false);
       int cols = this.columns();
       int cardW = this.cardWidth();
       int cardH = this.cardHeight();
@@ -528,7 +685,10 @@ public class StarfallScreen extends Screen {
 
             int dotColor = Render.lerpColor(Theme.MUTED, Theme.accent, mod.anim);
             Render.round(ctx, x + 8, y + 10, 4, 4, this.c(dotColor), 2);
-            ctx.drawText(this.textRenderer, this.textRenderer.trimToWidth(mod.label(), cardW - 22), x + 16, y + 8, this.c(Theme.TEXT), false);
+            ctx.drawText(this.textRenderer, this.textRenderer.trimToWidth(mod.label(), cardW - 36), x + 16, y + 8, this.c(Theme.TEXT), false);
+            boolean starHov = inContent && Render.inside(mx, my, x + cardW - 18, y + 5, 14, 13);
+            int starCol = mod.favorite ? 0xFFFFDF59 : (starHov ? 0xFFFFEB99 : Render.mulAlpha(Theme.MUTED, 0.72F));
+            ctx.drawText(this.textRenderer, mod.favorite ? "★" : "☆", x + cardW - 14, y + 7, this.c(starCol), false);
             if (!this.ui.compact.on()) {
                String info = mod.info();
                String desc = this.textRenderer.trimToWidth(info, cardW - 16);
@@ -588,13 +748,19 @@ public class StarfallScreen extends Screen {
    }
 
    private void renderSettings(DrawContext ctx, int mx, int my, Module mod) {
-      boolean backHover = Render.inside(mx, my, this.cx - 2, this.py + 9, 54, 18);
-      Panels.button(ctx, this.cx - 2, this.py + 9, 54, 18, backHover, true, this.alpha);
-      ctx.drawText(this.textRenderer, L.t("‹ Назад"), this.cx + 6 - (backHover ? 1 : 0), this.py + 14, this.c(Theme.TEXT), false);
-      ctx.drawText(this.textRenderer, mod.label(), this.cx + 62, this.py + 14, this.c(Theme.TEXT), false);
+      int hy = this.headerY();
+      boolean backHover = Render.inside(mx, my, this.cx - 2, hy + 9, 54, 18);
+      Panels.button(ctx, this.cx - 2, hy + 9, 54, 18, backHover, true, this.alpha);
+      ctx.drawText(this.textRenderer, L.t("‹ Назад"), this.cx + 6 - (backHover ? 1 : 0), hy + 14, this.c(Theme.TEXT), false);
+      ctx.drawText(this.textRenderer, mod.label(), this.cx + 62, hy + 14, this.c(Theme.TEXT), false);
+      if (mod.category.listed()) {
+         int sx = this.cx + this.cw - (mod.isToggleable() ? 42 : 18);
+         boolean sh = Render.inside(mx, my, sx, hy + 10, 16, 16);
+         ctx.drawCenteredTextWithShadow(this.textRenderer, mod.favorite ? "★" : "☆", sx + 8, hy + 14, this.c(mod.favorite ? 0xFFFFDF59 : (sh ? 0xFFFFEB99 : Theme.MUTED)));
+      }
       if (mod.isToggleable()) {
          mod.anim = this.timer.approach(mod.anim, mod.isEnabled() ? 1.0F : 0.0F, 12.0F * this.speed());
-         Render.toggle(ctx, this.cx + this.cw - 22, this.py + 12, mod.anim, this.alpha);
+         Render.toggle(ctx, this.cx + this.cw - 22, hy + 12, mod.anim, this.alpha);
       }
 
       if (this.livePreview()) {
@@ -602,8 +768,8 @@ public class StarfallScreen extends Screen {
          ctx.drawText(
             this.textRenderer,
             hint,
-            this.cx + this.cw - (mod.isToggleable() ? 30 : 0) - this.textRenderer.getWidth(hint),
-            this.py + 14,
+            this.cx + this.cw - (mod.isToggleable() ? 50 : 26) - this.textRenderer.getWidth(hint),
+            hy + 14,
             this.c(Theme.accent),
             false
          );
@@ -753,7 +919,7 @@ public class StarfallScreen extends Screen {
    }
 
    private void renderStyleSwitch(DrawContext ctx, int mx, int my) {
-      int x = this.px + 8;
+      int x = this.navX() + 8;
       int y = this.py + 44;
       int w = SIDEBAR - 16;
       int h = 16;
@@ -772,11 +938,55 @@ public class StarfallScreen extends Screen {
       );
    }
 
+   private void selectNavItem(int i) {
+      this.click(true);
+      if (i == LISTED.length + 4) {
+         Config.save();
+         this.client.setScreen(new ConfigsScreen(this));
+      } else if (i == LISTED.length + 3) {
+         Config.save();
+         this.client.setScreen(new ToolsScreen(this));
+      } else if (i == LISTED.length + 2) {
+         this.favoritesTab = false;
+         this.setPage(this.category, this.ui, 1);
+      } else if (i == 1) {
+         int from = this.selectedNavIndex();
+         this.favoritesTab = true;
+         this.setPage(null, null, i >= from ? 1 : -1);
+      } else {
+         int from = this.selectedNavIndex();
+         this.favoritesTab = false;
+         Category target = i == 0 ? null : LISTED[i - 2];
+         this.setPage(target, null, i >= from ? 1 : -1);
+      }
+   }
+
    private boolean clickSidebar(double mx, double my) {
-      if (Render.inside(mx, my, this.px + SIDEBAR - 34, this.py + 28, 26, 13)) {
+      int nm = this.navMode();
+      if (nm == 2 || nm == 3) {
+         for (int i = 0; i < this.navItemCount(); i++) {
+            int[] r = this.horizNavRect(i);
+            if (Render.inside(mx, my, r[0], r[1], r[2], r[3])) {
+               this.selectNavItem(i);
+               return true;
+            }
+         }
+         int barY = nm == 2 ? this.py + 12 : this.py + this.ph - 33;
+         if (Render.inside(mx, my, this.px + this.pw - 100, barY, 90, 20)) {
+            this.click(true);
+            Config.save();
+            this.client.setScreen(new HudEditorScreen(this));
+            return true;
+         }
+         return false;
+      }
+
+      int nx = this.navX();
+      int nw = this.navWidth();
+      boolean iconOnly = nm == 4;
+      if (!iconOnly && Render.inside(mx, my, nx + nw - 34, this.py + 28, 26, 13)) {
          ModeSetting var10000 = this.ui.language;
          String var12 = L.code();
-
          var10000.set(switch (var12) {
             case "ru" -> 2;
             case "en" -> 3;
@@ -791,55 +1001,45 @@ public class StarfallScreen extends Screen {
          this.click(true);
          Config.save();
          return true;
-      } else {
-         int sx = this.px + 8;
-         int sy = this.py + 44;
-         int sw = SIDEBAR - 16;
-         if (Render.inside(mx, my, sx, sy, sw, 16)) {
-            boolean smooth = mx >= sx + sw / 2.0;
-            if (this.ui.smoothShapes.on() != smooth) {
-               this.ui.smoothShapes.set(smooth);
-               Theme.update();
-               this.click(true);
-            }
-
+      }
+      int pad = iconOnly ? 6 : 8;
+      int itemW = nw - pad * 2;
+      if (!iconOnly && Render.inside(mx, my, nx + 8, this.py + 44, SIDEBAR - 16, 16)) {
+         boolean smooth = mx >= nx + 8 + (SIDEBAR - 16) / 2.0;
+         if (this.ui.smoothShapes.on() != smooth) {
+            this.ui.smoothShapes.set(smooth);
+            Theme.update();
+            this.click(true);
+         }
+         return true;
+      }
+      for (int i = 0; i < this.navItemCount(); i++) {
+         int y = this.itemY(i);
+         if (Render.inside(mx, my, nx + pad, y, itemW, this.itemHeight(i))) {
+            this.selectNavItem(i);
             return true;
-         } else {
-            for (int i = 0; i <= LISTED.length + 3; i++) {
-               int y = this.itemY(i);
-               if (Render.inside(mx, my, this.px + 8, y, SIDEBAR - 16, this.itemHeight(i))) {
-                  this.click(true);
-                  if (i == LISTED.length + 3) {
-                     Config.save();
-                     this.client.setScreen(new ConfigsScreen(this));
-                  } else if (i == LISTED.length + 2) {
-                     Config.save();
-                     this.client.setScreen(new ToolsScreen(this));
-                  } else if (i == LISTED.length + 1) {
-                     this.setPage(this.category, this.ui, 1);
-                  } else {
-                     Category target = i == 0 ? null : LISTED[i - 1];
-                     int from = this.page != null ? LISTED.length + 2 : (this.category == null ? 0 : indexOf(this.category) + 1);
-                     this.setPage(target, null, i >= from ? 1 : -1);
-                  }
-
-                  return true;
-               }
-            }
-
-            if (Render.inside(mx, my, this.px + 8, this.py + this.ph - 30, SIDEBAR - 16, 21)) {
-               this.click(true);
-               Config.save();
-               this.client.setScreen(new HudEditorScreen(this));
-               return true;
-            } else {
-               return false;
-            }
          }
       }
+      if (Render.inside(mx, my, nx + pad, this.py + this.ph - 30, itemW, 21)) {
+         this.click(true);
+         Config.save();
+         this.client.setScreen(new HudEditorScreen(this));
+         return true;
+      }
+      return false;
    }
 
    private boolean clickGrid(double mx, double my, int button) {
+      int hy = this.headerY();
+      int layBtnX = this.cx + this.cw - 48;
+      if (Render.inside(mx, my, layBtnX, hy + 15, 22, 14)) {
+         this.ui.menuLayout.cycle(1);
+         this.indicatorX = -1.0F;
+         this.indicatorY = -1.0F;
+         this.click(true);
+         Config.save();
+         return true;
+      }
       if (!Render.inside(mx, my, this.cx, this.cy, this.cw, this.ch)) {
          return false;
       } else {
@@ -853,6 +1053,12 @@ public class StarfallScreen extends Screen {
             int y = this.cy + i / cols * (cardH + 8) - Math.round(this.scroll);
             if (Render.inside(mx, my, x, y, cardW, cardH)) {
                Module mod = list.get(i);
+               if (Render.inside(mx, my, x + cardW - 18, y + 5, 14, 13)) {
+                  mod.favorite = !mod.favorite;
+                  this.click(mod.favorite);
+                  Config.save();
+                  return true;
+               }
                if (button != 1 && !Render.inside(mx, my, x + 5, y + cardH - 17, 20, 13)) {
                   mod.toggle();
                   this.click(mod.isEnabled());
@@ -870,11 +1076,17 @@ public class StarfallScreen extends Screen {
    }
 
    private boolean clickSettings(double mx, double my, int button, Module mod) {
-      if (Render.inside(mx, my, this.cx - 2, this.py + 9, 54, 18)) {
+      int hy = this.headerY();
+      if (Render.inside(mx, my, this.cx - 2, hy + 9, 54, 18)) {
          this.click(false);
          this.setPage(this.category, null, -1);
          return true;
-      } else if (mod.isToggleable() && Render.inside(mx, my, this.cx + this.cw - 22, this.py + 12, 22, 12)) {
+      } else if (mod.category.listed() && Render.inside(mx, my, this.cx + this.cw - (mod.isToggleable() ? 42 : 18), hy + 10, 16, 16)) {
+         mod.favorite = !mod.favorite;
+         this.click(mod.favorite);
+         Config.save();
+         return true;
+      } else if (mod.isToggleable() && Render.inside(mx, my, this.cx + this.cw - 22, hy + 12, 22, 12)) {
          mod.toggle();
          this.click(mod.isEnabled());
          return true;

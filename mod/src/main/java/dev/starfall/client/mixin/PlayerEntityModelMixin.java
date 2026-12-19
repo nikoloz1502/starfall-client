@@ -35,7 +35,15 @@ public abstract class PlayerEntityModelMixin extends BipedEntityModel<PlayerEnti
 		if (!(e instanceof PlayerEntity player)) return;
 
 		Emotes.Pose p = Emotes.poseFor(player.getUuid(), state.age / 20f);
-		if (p == null) return;
+		if (p == null) {
+			if (dev.starfall.client.render.WorldMenu3D.isHandPointing(player.getUuid())) {
+				float[] uv = dev.starfall.client.render.WorldMenu3D.handAimUV(player.getUuid());
+				this.rightArm.pitch = -1.35f + (uv[1] - 0.5f) * 0.72f;
+				this.rightArm.yaw = (0.5f - uv[0]) * 0.78f - 0.12f;
+				this.rightArm.roll = 0.08f;
+			}
+			return;
+		}
 
 		// Pelvis center in Minecraft model-pixel space (+Y is down, 16px = 1 block)
 		float pelvisX = p.bodyX * 16f;

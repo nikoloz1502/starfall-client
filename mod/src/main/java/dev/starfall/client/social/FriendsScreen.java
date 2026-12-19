@@ -230,7 +230,7 @@ public class FriendsScreen extends StarfallWindow {
 	}
 
 	private static List<String> chatButtons(boolean online) {
-		return online ? List.of(L.t("Удалить"), L.t("Морской бой")) : List.of(L.t("Удалить"));
+		return online ? List.of(L.t("Удалить"), L.t("Морской бой"), L.t("⚡ Меню")) : List.of(L.t("Удалить"));
 	}
 
 	@Override
@@ -287,6 +287,11 @@ public class FriendsScreen extends StarfallWindow {
 					if (b.equals(chatButtons(online).get(0))) {
 						Friends.remove(selected);
 						selected = null;
+					} else if (b.equals(L.t("⚡ Меню"))) {
+						PlayerListEntry pe = Friends.entry(selected);
+						if (pe != null) {
+							client.setScreen(new dev.starfall.client.gui.RemoteMenuControlScreen(this, selected, pe.getProfile().id()));
+						}
 					} else {
 						client.setScreen(new BattleshipScreen(this, BattleNet.invite(selected)));
 					}
