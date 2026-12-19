@@ -45,6 +45,9 @@ public final class Presence {
 
 	/** Topic prefix for the server we are on, or null (single player, menus, sharing off). */
 	private static volatile String wantBase;
+	private static volatile String roomOverride;
+	private static volatile String lastRoomWorldKey;
+	private static long lastRoomBroadcastMs;
 	private static volatile String payload;
 	private static volatile UUID me;
 	private static volatile boolean publishNow;
@@ -99,6 +102,28 @@ public final class Presence {
 		EVENTS.offer(new String[]{kind, data});
 	}
 
+	/** Called via Net (/msg) when another Starfall player on LAN or same server shares their MQTT room ID. */
+	public static void onRoomHint(String from, String roomId) {
+		if (roomId == null || !roomId.matches("[a-f0-9]{8,24}")) return;
+		// Deterministically adopt the lexicographically smaller room id so both players always converge on the exact same room!
+		if (roomOverride == null || roomId.compareTo(roomOverride) < 0) {
+			roomOverride = roomId;
+		}
+	}
+
+	private static String normalizeAddress(String raw) {
+		String s = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+		if (s.endsWith(":25565")) s = s.substring(0, s.length() - 6);
+		while (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+		return s;
+	}
+
+	private static boolean isLocalAddress(String addr) {
+		return addr.startsWith("localhost") || addr.startsWith("127.") || addr.startsWith("192.168.")
+			|| addr.startsWith("10.") || addr.startsWith("26.") || addr.startsWith("172.")
+			|| addr.contains(".local") || addr.startsWith("[::1]");
+	}
+
 	public static void tick(MinecraftClient mc) {
 		var cos = ModuleManager.COSMETICS;
 		var emo = ModuleManager.EMOTES;
@@ -107,12 +132,54 @@ public final class Presence {
 		boolean cosOn = cos.isEnabled() && (cos.shareAll.on() || cos.showAll.on());
 		boolean emoOn = emo != null && emo.isEnabled() && (emo.shareEmotes.on() || emo.showOthers.on());
 		boolean m3dOn = m3d != null && (m3d.showToFriends.on() || m3d.showVanillaToFriends.on() || m3d.allowFriendControl.on());
-		boolean nukeOn = kfx != null && kfx.isEnabled() && (kfx.shareNuclear.on() || kfx.seeFriendsNuclear.on());
+		boolean nukeOn = kfx != null && (kfx.shareNuclear.on() || kfx.seeFriendsNuclear.on());
 		boolean on = cosOn || emoOn || m3dOn || nukeOn;
+
+		boolean lanHost = mc.isInSingleplayer() && mc.getServer() != null && mc.getServer().isRemote();
 		ServerInfo server = mc.getCurrentServerEntry();
+		boolean inWorld = mc.getNetworkHandler() != null && mc.player != null && mc.world != null;
+		boolean hasOtherPlayers = inWorld && mc.getNetworkHandler().getPlayerList().size() > 1;
+		boolean lanSession = lanHost || (server != null && (server.isLocal() || isLocalAddress(normalizeAddress(server.address))));
+
+		String worldKey = !inWorld ? null : (lanHost ? "LAN_HOST" : (server != null ? normalizeAddress(server.address) : null));
+		if (!java.util.Objects.equals(worldKey, lastRoomWorldKey)) {
+			lastRoomWorldKey = worldKey;
+			roomOverride = null;
+			lastRoomBroadcastMs = 0L;
+		}
+
+		// On LAN (or if another player is online on a local/Radmin/Hamachi server), agree on one shared MQTT room via Net!
+		if (on && inWorld && hasOtherPlayers && (lanSession || roomOverride != null)) {
+			long nowMs = System.currentTimeMillis();
+			if (roomOverride == null) {
+				// Deterministic seed from our UUID + session so we have a stable room id to share
+				roomOverride = hash("lan:" + mc.player.getUuid() + ":" + (System.currentTimeMillis() / 3600000L)).substring(0, 16);
+			}
+			if (nowMs - lastRoomBroadcastMs > 6000L) {
+				lastRoomBroadcastMs = nowMs;
+				String myName = Net.me();
+				int sent = 0;
+				for (PlayerListEntry pe : mc.getNetworkHandler().getPlayerList()) {
+					if (pe.getProfile() == null) continue;
+					String other = pe.getProfile().name();
+					if (other == null || other.equalsIgnoreCase(myName)) continue;
+					Net.send(other, "ROOM", roomOverride);
+					if (++sent >= 6) break;
+				}
+			}
+		}
+
 		String base = null;
-		if (on && server != null && mc.getNetworkHandler() != null && mc.player != null && !mc.isInSingleplayer()) {
-			base = "starfall/p1/" + hash(server.address.trim().toLowerCase(Locale.ROOT));
+		if (on && inWorld) {
+			if (roomOverride != null) {
+				base = "starfall/r1/" + roomOverride;
+			} else if (server != null && !mc.isInSingleplayer()) {
+				base = "starfall/p1/" + hash(normalizeAddress(server.address));
+			} else if (lanHost) {
+				String myRoom = hash("lan:" + mc.player.getUuid() + ":" + (System.currentTimeMillis() / 3600000L)).substring(0, 16);
+				roomOverride = myRoom;
+				base = "starfall/r1/" + myRoom;
+			}
 		}
 		if (base == null ? wantBase != null : !base.equals(wantBase)) {
 			wantBase = base;
@@ -208,7 +275,7 @@ public final class Presence {
 		int[] header = readHeader(in);
 		byte[] ack = readBody(in, header[1]);
 		if (header[0] >> 4 != 2 || ack.length < 2 || ack[1] != 0) throw new IOException("connect refused");
-		s.setSoTimeout(1000);
+		s.setSoTimeout(80);
 
 		body.reset();
 		body.write(0);
@@ -259,7 +326,7 @@ public final class Presence {
 		if (sub.startsWith("ev/")) {
 			String kind = sub.substring(3);
 			int len = data.length - pos;
-			if (len > 0 && len <= 2048) {
+			if (len > 0 && len <= 8192) {
 				FriendSync.onEvent(kind, new String(data, pos, len, StandardCharsets.UTF_8));
 			}
 			return;

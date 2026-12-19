@@ -209,6 +209,11 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.7.0 · лаунчер 1.5.9.0 — 3D-Меню в стиле 2D, 3D-Рука без лазера, Надёжная синхронизация LAN и Настройки друга", [
+    ["Исправлена синхронизация ядерного взрыва и израильского десанта у друзей — теперь работает надёжно по двойному каналу (MQTT + Net) на любом сервере и в локальной сети (LAN / Radmin / Hamachi)", "Fixed 3D Nuclear Explosion & Israel Airplane Drop visibility for friends via dual-transport sync (MQTT + Net) working on both public servers and LAN worlds"],
+    ["Исправлена инверсия при наведении на 3D-меню; лазер полностью заменён на вытягивающуюся 3D-руку с твоим скином и анимацией тычка при клике", "Fixed horizontal aim inversion on the 3D menu and replaced the laser with an extending 3D player arm wearing your skin with click-poke animation"],
+    ["3D-меню полностью переработано в стиль 2D-меню Starfall (цвета темы, Жидкое Стекло, левый сайдбар, карточки с описанием, тумблерами ON/OFF, ★ и ⚙) и получило полноценный редактор всех настроек модулей прямо в 3D", "Redesigned 3D Menu to closely match the 2D StarfallScreen (theme colors, Liquid Glass sheen, sidebar, rich cards with ON/OFF pills, ★, ⚙) plus full in-3D module settings editing"],
+    ["Управление меню друга теперь работает ТОЛЬКО пока у друга открыто меню: можно менять его модули и настройки прямо в его 3D-меню в мире ИЛИ нажать «Зайти» (или ПКМ), чтобы открыть полное 2D-окно его реальных настроек (закрывается само, когда друг закрывает меню)", "Friend menu editing now works ONLY while their menu is open: edit their real modules & settings directly in 3D or click Enter (or RMB) to open a full 2D editor that auto-closes when they close their menu"]]],
   ["Starfall 1.4.6.0 · лаунчер 1.5.8.0 — 3D-Меню в мире, Удалённое управление другом, Избранное, Компаньоны-мобы и Ядерный взрыв 3D", [
     ["Избранные функции везде в клиенте: звёздочка ★/☆ на каждой карточке и в настройках модуля, отдельная вкладка «★ Избранное», быстрая карточка избранного в меню паузы и раздел «★ Избр.» в 3D-меню", "Favorites everywhere: ★/☆ toggle on every module card & settings header, dedicated ★ Favorites tab, quick-toggle Pause Menu panel & ★ Fav tab in 3D World Menu"],
     ["5 вариантов расположения кнопок в меню клиента (Слева, Справа, Сверху, Снизу, Иконки слева) + быстрая кнопка переключения ⊞ прямо в шапке меню", "5 client menu button layouts (Left, Right, Top Tabs, Bottom Dock, Compact Icon Rail) + instant ⊞ layout switcher in the menu header"],
@@ -1263,7 +1268,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.8.0";
+const DISTRIBUTION_VERSION = "1.5.9.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

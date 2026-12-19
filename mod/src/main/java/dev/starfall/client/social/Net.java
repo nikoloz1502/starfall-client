@@ -55,6 +55,11 @@ public final class Net {
 			case "MSG" -> Friends.onMessage(from, data);
 			case "PING" -> dev.starfall.client.markers.Markers.onRemote(from, data);
 			case "BS_INV" -> Friends.onInvite(from);
+			case "ROOM" -> Presence.onRoomHint(from, data);
+			case "NUKE" -> FriendSync.onNetNuclear(from, data);
+			case "MCTRL" -> FriendSync.onNetControl(from, data);
+			case "MSNAP" -> FriendSync.onNetSnapshot(from, data);
+			case "M3D" -> FriendSync.onNetMenu3D(from, data);
 			default -> {
 				if (type.startsWith("BS_")) BattleNet.onMessage(from, type, data);
 			}

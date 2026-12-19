@@ -23,7 +23,8 @@ public class WorldMenu3DModule extends Module {
 	public final SliderSetting menuScale = add(new SliderSetting("menu_scale", "Размер 3D-меню", 0.5, 2.2, 0.1, 1.0, "x"));
 	public final BoolSetting showToFriends = add(new BoolSetting("show_friends", "Друзья видят моё 3D-меню и клики", true));
 	public final BoolSetting showVanillaToFriends = add(new BoolSetting("show_vanilla", "Друзья видят 3D-меню самого Minecraft", true));
-	public final BoolSetting allowFriendControl = add(new BoolSetting("friend_control", "Друг может управлять моим меню и клиентом", true));
+	public final BoolSetting allowFriendControl = add(new BoolSetting("friend_control", "Разрешить менять мои настройки (пока меню открыто)", true));
+	public final BoolSetting friendsOnlyControl = add(new BoolSetting("friends_only_ctrl", "Доступ к 3D-меню только друзьям Starfall", false));
 	public final ActionSetting toggleNow = add(new ActionSetting("open_now", "Открыть / закрыть 3D-меню сейчас", "Переключить", () -> {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world != null) {

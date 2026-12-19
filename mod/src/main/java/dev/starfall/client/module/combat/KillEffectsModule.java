@@ -452,16 +452,17 @@ public class KillEffectsModule extends Module {
       if (mc.world == null || !this.seeFriendsNuclear.on()) {
          return;
       }
+      this.effectWorld = mc.world;
       if (israelDrop) {
          if (this.israelFlights.size() >= 6) {
             this.israelFlights.removeFirst();
          }
          this.israelFlights.addLast(new IsraelDropKillFlight(null, pos, mc.player, scale, rnd().nextBoolean()));
-         this.sound(pos, SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.75F, 0.72F);
+         this.sound(pos, SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.85F, 0.72F);
       } else {
          NuclearExplosion3D.spawn(pos, scale);
          if (this.killSound.on()) {
-            KillFxAudio.play("nuke_boom", this.effectVolume.getFloat() / 100.0F, 1.55F);
+            KillFxAudio.play("nuke_boom", this.effectVolume.getFloat() / 100.0F, 1.65F);
          }
          this.sound(pos, (SoundEvent)SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 1.6F, 0.55F);
       }
