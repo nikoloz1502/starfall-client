@@ -9,8 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
@@ -30,6 +32,8 @@ public final class LauncherProfile {
    private static boolean slim;
    private static SkinTextures skin;
    private static int ticks;
+   private static final Map<UUID, SkinTextures> REMOTE_SKINS = new ConcurrentHashMap<>();
+   private static final Map<UUID, String> REMOTE_HASH = new ConcurrentHashMap<>();
 
    private LauncherProfile() {
    }
@@ -127,5 +131,63 @@ public final class LauncherProfile {
 
    public static SkinTextures skin() {
       return skin;
+   }
+
+   /** Encodes local offline launcher skin for MQTT sharing ("1|base64png" or "0|base64png"), or null if absent/too large. */
+   public static String encodeLocalSkin() {
+      if (skinData == null || skinData.isEmpty() || skinData.length() > 24000) return null;
+      return (slim ? "1|" : "0|") + skinData;
+   }
+
+   public static SkinTextures remoteSkin(UUID playerId) {
+      return playerId == null ? null : REMOTE_SKINS.get(playerId);
+   }
+
+   public static void clearRemoteSkins() {
+      MinecraftClient mc = MinecraftClient.getInstance();
+      if (mc != null) {
+         mc.execute(() -> {
+            for (UUID id : REMOTE_SKINS.keySet()) {
+               Identifier tid = Identifier.of("starfall", "dynamic/remote_skin_" + id.toString().replace("-", ""));
+               try { mc.getTextureManager().destroyTexture(tid); } catch (Throwable ignored) {}
+            }
+            REMOTE_SKINS.clear();
+            REMOTE_HASH.clear();
+         });
+      } else {
+         REMOTE_SKINS.clear();
+         REMOTE_HASH.clear();
+      }
+   }
+
+   public static void setRemoteSkin(UUID playerId, String payload) {
+      MinecraftClient mc = MinecraftClient.getInstance();
+      if (playerId == null || mc == null) return;
+      if (payload == null || payload.isEmpty()) {
+         REMOTE_SKINS.remove(playerId);
+         REMOTE_HASH.remove(playerId);
+         return;
+      }
+      int sep = payload.indexOf('|');
+      if (sep <= 0 || sep >= payload.length() - 1) return;
+      boolean isSlim = "1".equals(payload.substring(0, sep));
+      String pngB64 = payload.substring(sep + 1);
+      String key = (isSlim ? "1:" : "0:") + pngB64.hashCode() + ":" + pngB64.length();
+      if (key.equals(REMOTE_HASH.get(playerId))) return;
+      REMOTE_HASH.put(playerId, key);
+
+      mc.execute(() -> {
+         try {
+            byte[] bytes = Base64.getDecoder().decode(pngB64);
+            NativeImage image = NativeImage.read(bytes);
+            NativeImage normalized = PlayerSkinTextureInvoker.starfall$remap(image, "remote Starfall skin");
+            if (normalized == null) return;
+            Identifier tid = Identifier.of("starfall", "dynamic/remote_skin_" + playerId.toString().replace("-", ""));
+            mc.getTextureManager().registerTexture(tid, new NativeImageBackedTexture(() -> "Starfall friend skin", normalized));
+            TextureAsset asset = new TextureAssetInfo(tid, tid);
+            REMOTE_SKINS.put(playerId, SkinTextures.create(asset, null, null, isSlim ? PlayerSkinType.SLIM : PlayerSkinType.WIDE));
+         } catch (Throwable ignored) {
+         }
+      });
    }
 }

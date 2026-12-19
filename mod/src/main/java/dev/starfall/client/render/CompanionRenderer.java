@@ -8,7 +8,11 @@ import dev.starfall.client.util.Render;
 import dev.starfall.client.util.Theme;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerEntity;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
@@ -55,14 +59,72 @@ public final class CompanionRenderer {
 	private static boolean wasOnGround = true;
 	private static int ticks;
 
+	/** Synced remote companion state per friend UUID (rendered smoothly beside each friend in the world!). */
+	private static final class RemotePet {
+		int kind;
+		float scale = 1.0f;
+		int side = 0;
+		boolean israelFlag;
+		Vec3d pos, prevPos;
+		Vec3d vel = Vec3d.ZERO;
+		double smoothGroundY;
+		float yaw, prevYaw, pitch, prevPitch;
+		float walkPhase, prevWalkPhase, moveSpeed, prevMoveSpeed;
+	}
+
+	private static final Map<UUID, RemotePet> REMOTE_PETS = new ConcurrentHashMap<>();
+
 	private CompanionRenderer() {
+	}
+
+	public static void setRemote(UUID playerId, String encoded) {
+		if (playerId == null) return;
+		if (encoded == null || encoded.isEmpty()) {
+			REMOTE_PETS.remove(playerId);
+			return;
+		}
+		String[] p = encoded.split(",");
+		if (p.length < 4) {
+			REMOTE_PETS.remove(playerId);
+			return;
+		}
+		try {
+			int k = Math.max(0, Math.min(14, Integer.parseInt(p[0])));
+			float sc = Math.max(0.5f, Math.min(1.8f, Integer.parseInt(p[1]) / 100f));
+			int sd = Math.max(0, Math.min(2, Integer.parseInt(p[2])));
+			boolean isr = "1".equals(p[3]);
+			RemotePet rp = REMOTE_PETS.computeIfAbsent(playerId, u -> new RemotePet());
+			rp.kind = k;
+			rp.scale = sc;
+			rp.side = sd;
+			rp.israelFlag = isr;
+		} catch (NumberFormatException ignored) {
+		}
+	}
+
+	public static void clearRemote() {
+		REMOTE_PETS.clear();
 	}
 
 	public static void tick(MinecraftClient mc) {
 		CompanionModule m = ModuleManager.COMPANION;
 		ClientPlayerEntity p = mc.player;
 		ClientWorld w = mc.world;
-		if (m == null || !m.isEnabled() || p == null || w == null) {
+		if (w == null || p == null) {
+			pos = prevPos = null;
+			vel = Vec3d.ZERO;
+			REMOTE_PETS.clear();
+			CompanionAnthemAudio.stop();
+			return;
+		}
+		if (!mc.isPaused()) {
+			animTick += 1f;
+			ticks++;
+			if (m != null && m.showOthers.on() && !REMOTE_PETS.isEmpty()) {
+				tickRemotePets(mc, w);
+			}
+		}
+		if (m == null || !m.isEnabled()) {
 			pos = prevPos = null;
 			vel = Vec3d.ZERO;
 			CompanionAnthemAudio.stop();
@@ -76,8 +138,6 @@ public final class CompanionRenderer {
 		boolean israelOn = ModuleManager.INTERFACE.israelMode.on();
 		boolean singing = israelOn && effKind == 14 && m.singAnthem.on();
 		CompanionAnthemAudio.update(singing, m.anthemVolume.getFloat() / 100f);
-		ticks++;
-		animTick += 1f;
 
 		double rad = Math.toRadians(p.getYaw());
 		double fwdX = -Math.sin(rad);
@@ -262,35 +322,131 @@ public final class CompanionRenderer {
 		return current + delta * factor;
 	}
 
+	private static void tickRemotePets(MinecraftClient mc, ClientWorld w) {
+		for (AbstractClientPlayerEntity pl : w.getPlayers()) {
+			if (pl == mc.player) continue;
+			RemotePet rp = REMOTE_PETS.get(pl.getUuid());
+			if (rp == null) continue;
+
+			double rad = Math.toRadians(pl.getYaw());
+			double fwdX = -Math.sin(rad), fwdZ = Math.cos(rad);
+			double rightX = -fwdZ, rightZ = fwdX;
+			double dist = 1.25;
+			double tx, tz;
+			if (rp.side == 2) {
+				tx = pl.getX() - fwdX * dist;
+				tz = pl.getZ() - fwdZ * dist;
+			} else {
+				double s = rp.side == 0 ? 1.0 : -1.0;
+				tx = pl.getX() + rightX * (dist * 0.85) * s - fwdX * (dist * 0.45);
+				tz = pl.getZ() + rightZ * (dist * 0.85) * s - fwdZ * (dist * 0.45);
+			}
+			boolean groundPet = CompanionModule.walksOnGround(rp.kind) && !pl.isGliding() && !pl.isSubmergedInWater();
+			double ty = groundPet ? findGroundY(w, tx, pl.getY(), tz) : pl.getY() + 1.25;
+
+			if (rp.pos == null || rp.pos.squaredDistanceTo(tx, ty, tz) > 144.0) {
+				rp.pos = rp.prevPos = new Vec3d(tx, ty, tz);
+				rp.smoothGroundY = ty;
+				rp.vel = Vec3d.ZERO;
+				rp.yaw = rp.prevYaw = pl.getYaw();
+				rp.pitch = rp.prevPitch = 0f;
+				rp.walkPhase = rp.prevWalkPhase = 0f;
+				rp.moveSpeed = rp.prevMoveSpeed = 0f;
+				continue;
+			}
+
+			rp.prevPos = rp.pos;
+			rp.prevYaw = rp.yaw;
+			rp.prevPitch = rp.pitch;
+			rp.prevWalkPhase = rp.walkPhase;
+			rp.prevMoveSpeed = rp.moveSpeed;
+
+			if (groundPet) {
+				double dx = tx - rp.pos.x, dz = tz - rp.pos.z;
+				double hd = Math.hypot(dx, dz);
+				double tvx = hd > 0.18 ? (dx / hd) * Math.min(0.42, (hd - 0.14) * 0.24) : 0.0;
+				double tvz = hd > 0.18 ? (dz / hd) * Math.min(0.42, (hd - 0.14) * 0.24) : 0.0;
+				double vx = rp.vel.x + (tvx - rp.vel.x) * 0.26;
+				double vz = rp.vel.z + (tvz - rp.vel.z) * 0.26;
+				double nx = rp.pos.x + vx, nz = rp.pos.z + vz;
+				double sg = findGroundY(w, nx, rp.pos.y + 0.4, nz);
+				rp.smoothGroundY += (sg - rp.smoothGroundY) * 0.26;
+				rp.vel = new Vec3d(vx, rp.smoothGroundY - rp.pos.y, vz);
+				rp.pos = new Vec3d(nx, rp.smoothGroundY, nz);
+				double h = Math.hypot(vx, vz);
+				rp.moveSpeed += ((float) MathHelper.clamp(h * 5.8, 0.0, 1.0) - rp.moveSpeed) * 0.22f;
+				if (h > 0.004) rp.walkPhase += (float) Math.min(0.68, h * 3.15);
+				float dyaw = h > 0.018 ? (float) Math.toDegrees(Math.atan2(-vx, vz)) : pl.getYaw();
+				rp.yaw = approachAngle(rp.yaw, dyaw, 0.20f);
+				rp.pitch += ((float) MathHelper.clamp(-rp.vel.y * 16.0, -8.0, 8.0) - rp.pitch) * 0.18f;
+			} else {
+				Vec3d diff = new Vec3d(tx, ty, tz).subtract(rp.pos);
+				rp.vel = rp.vel.multiply(0.72).add(diff.multiply(0.13));
+				rp.pos = rp.pos.add(rp.vel);
+				double h = Math.hypot(rp.vel.x, rp.vel.z);
+				rp.moveSpeed += ((float) MathHelper.clamp(h * 4.8, 0.0, 1.0) - rp.moveSpeed) * 0.22f;
+				rp.walkPhase += (float) Math.min(0.9, h * 3.0 + 0.10);
+				float dyaw = h > 0.03 ? (float) Math.toDegrees(Math.atan2(-rp.vel.x, rp.vel.z)) : pl.getYaw();
+				rp.yaw = approachAngle(rp.yaw, dyaw, 0.18f);
+				rp.pitch += ((float) MathHelper.clamp(-rp.vel.y * 36.0, -22.0, 22.0) - rp.pitch) * 0.18f;
+			}
+		}
+	}
+
 	public static void render(WorldRenderContext context) {
 		CompanionModule m = ModuleManager.COMPANION;
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (m == null || !m.isEnabled() || mc.player == null || mc.world == null || pos == null || prevPos == null) return;
-		if (!m.showFirstPerson.on() && mc.options.getPerspective().isFirstPerson()) return;
+		if (m == null || mc.player == null || mc.world == null) return;
 
 		float partial = mc.getRenderTickCounter().getTickProgress(false);
 		Vec3d cam = context.worldState().cameraRenderState.pos;
-		Vec3d worldPos = prevPos.lerp(pos, partial);
-		Vec3d drawPos = worldPos.subtract(cam);
-		if (mc.options.getPerspective().isFirstPerson() && drawPos.lengthSquared() < 0.20) return;
-
 		float t = (animTick + partial) * 0.05f;
+
+		// 1. Render friends' synced companions!
+		if (m.showOthers.on() && !REMOTE_PETS.isEmpty()) {
+			for (AbstractClientPlayerEntity pl : mc.world.getPlayers()) {
+				if (pl == mc.player || pl.isInvisible()) continue;
+				RemotePet rp = REMOTE_PETS.get(pl.getUuid());
+				if (rp == null || rp.pos == null || rp.prevPos == null) continue;
+				Vec3d wp = rp.prevPos.lerp(rp.pos, partial);
+				if (wp.squaredDistanceTo(cam) > 4096.0) continue;
+				boolean gPet = CompanionModule.walksOnGround(rp.kind);
+				float curYaw = approachAngle(rp.prevYaw, rp.yaw, partial);
+				float curPitch = MathHelper.lerp(partial, rp.prevPitch, rp.pitch);
+				float curWalk = MathHelper.lerp(partial, rp.prevWalkPhase, rp.walkPhase);
+				float curSpeed = MathHelper.lerp(partial, rp.prevMoveSpeed, rp.moveSpeed);
+				renderPetModel(context, mc.world, pl, cam, wp, rp.kind, rp.scale, gPet, rp.israelFlag, t, curYaw, curPitch, curWalk, curSpeed, 0f);
+			}
+		}
+
+		// 2. Render local player's own companion
+		if (!m.isEnabled() || pos == null || prevPos == null) return;
+		if (!m.showFirstPerson.on() && mc.options.getPerspective().isFirstPerson()) return;
+
+		Vec3d worldPos = prevPos.lerp(pos, partial);
+		if (mc.options.getPerspective().isFirstPerson() && worldPos.subtract(cam).lengthSquared() < 0.20) return;
+
 		float curYaw = approachAngle(prevYaw, yaw, partial);
 		float curPitch = MathHelper.lerp(partial, prevPitch, pitch);
 		float curWalk = MathHelper.lerp(partial, prevWalkPhase, walkPhase);
 		float curSpeed = MathHelper.lerp(partial, prevMoveSpeed, moveSpeed);
 		float curSpin = MathHelper.lerp(partial, prevSpinTrick, spinTrick);
 		float trickSpin = curSpin > 0f ? (float) (Math.sin(curSpin * Math.PI) * Math.PI * 2.0) : 0f;
+		renderPetModel(context, mc.world, mc.player, cam, worldPos, m.effectiveKind(), m.size.getFloat(), m.walksOnGround(),
+			ModuleManager.INTERFACE.israelMode.on(), t, curYaw, curPitch, curWalk, curSpeed, trickSpin);
+	}
 
-		boolean groundPet = m.walksOnGround();
+	private static void renderPetModel(WorldRenderContext context, ClientWorld world, AbstractClientPlayerEntity owner,
+	                                   Vec3d cam, Vec3d worldPos, int kind, float scale, boolean groundPet, boolean israelFlag,
+	                                   float t, float curYaw, float curPitch, float curWalk, float curSpeed, float trickSpin) {
+		Vec3d drawPos = worldPos.subtract(cam);
 		float bob = groundPet
 			? (float) (Math.pow(Math.abs(Math.sin(curWalk)), 1.4) * 0.036 * curSpeed)
 			: (float) Math.sin(t * 2.3f) * 0.082f;
 		float walkRoll = groundPet ? (float) Math.sin(curWalk) * 0.042f * curSpeed : 0f;
-		float scale = m.size.getFloat();
 
 		BlockPos lightPos = BlockPos.ofFloored(worldPos.x, worldPos.y + 0.35, worldPos.z);
-		int light = WorldRenderer.getLightmapCoordinates(mc.world, lightPos);
+		int light = WorldRenderer.getLightmapCoordinates(world, lightPos);
 
 		MatrixStack matrices = context.matrices();
 		matrices.push();
@@ -302,11 +458,10 @@ public final class CompanionRenderer {
 				.rotateZ(walkRoll));
 			matrices.scale(scale, scale, scale);
 
-			int kind = m.effectiveKind();
 			VertexConsumer solid = context.consumers().getBuffer(RenderLayers.entityCutoutNoCull(Cosmetics.white()));
 			VertexConsumer trans = context.consumers().getBuffer(RenderLayers.entityTranslucent(Cosmetics.white()));
 			if (kind == 6) {
-				drawMiniMe(context, mc.player, matrices, t, curWalk, curSpeed, light);
+				drawMiniMe(context, owner, matrices, t, curWalk, curSpeed, light);
 			} else {
 				switch (kind) {
 					case 0 -> drawStarWisp(solid, trans, matrices, t, light);
@@ -326,8 +481,7 @@ public final class CompanionRenderer {
 					default -> drawMiniPulsar(solid, trans, matrices, t);
 				}
 			}
-			// In Israel Mode, EVERY pet carries a waving 3D Flag of Israel!
-			if (ModuleManager.INTERFACE.israelMode.on() && kind != 14) {
+			if (israelFlag && kind != 14) {
 				drawIsraelFlag(solid, matrices, t, groundPet ? 0.36f : 0.24f, light);
 			}
 		} finally {
@@ -753,7 +907,7 @@ public final class CompanionRenderer {
 	// =========================================================================
 	// 6. MINI ME — Adorable miniature player wearing YOUR OWN Minecraft skin (with 2nd layers!)
 	// =========================================================================
-	private static void drawMiniMe(WorldRenderContext ctx, ClientPlayerEntity player, MatrixStack ms, float t, float walk, float speed, int light) {
+	private static void drawMiniMe(WorldRenderContext ctx, AbstractClientPlayerEntity player, MatrixStack ms, float t, float walk, float speed, int light) {
 		var skin = player.getSkin();
 		Identifier texId = skin.body().texturePath();
 		boolean slim = skin.model() == PlayerSkinType.SLIM;

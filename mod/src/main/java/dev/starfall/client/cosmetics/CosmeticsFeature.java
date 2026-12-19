@@ -56,9 +56,9 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 
       PlayerEntityModel model = this.getContextModel();
 
-      // Wing skins drawn instead of the elytra
+      // Wing skins drawn instead of the elytra (local player + synced friends!)
       if (state instanceof dev.starfall.client.skins.WingFlap wf && wf.starfall$flap()) {
-         String ws = dev.starfall.client.skins.WeaponSkins.skinOf(player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST));
+         String ws = dev.starfall.client.skins.WeaponSkins.skinOf(player.getUuid(), player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST));
          if (ws != null) {
             dev.starfall.client.skins.SkinWings.render(
                matrices, queue, light, model.getRootPart(), model.body, ws,

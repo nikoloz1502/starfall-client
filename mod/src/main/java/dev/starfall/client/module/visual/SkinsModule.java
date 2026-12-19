@@ -28,10 +28,12 @@ public class SkinsModule extends Module {
 	private final BoolSetting hit = add(new BoolSetting("hit", "Эффекты при ударе", true));
 	private final BoolSetting aura = add(new BoolSetting("aura", "Аура брони", true));
 	private final BoolSetting trail = add(new BoolSetting("trail", "След от крыльев", true));
+	public final BoolSetting shareSkins = add(new BoolSetting("share_skins", "Показывать мои скины друзьям", true));
+	public final BoolSetting showOthers = add(new BoolSetting("show_others", "Видеть скины друзей", true));
 	private final ChoicesSetting store = add(new ChoicesSetting());
 
 	public SkinsModule() {
-		super("skins", "Скины оружия и брони", "Свой вид для оружия, инструментов, брони, крыльев и тотема. Видишь только ты", Category.VISUAL, true);
+		super("skins", "Скины оружия и брони", "Свой вид для оружия, инструментов, брони, крыльев и тотема — синхронизируется с друзьями!", Category.VISUAL, true);
 	}
 
 	public boolean hitEffects() {
@@ -64,6 +66,21 @@ public class SkinsModule extends Module {
 		if (material.equals("*")) choices.keySet().removeIf(k -> k.startsWith(kind.id + ":"));
 		choices.put(kind.id + ":" + material, skin);
 		if (kind == Kind.TOTEM) TotemSkin.refresh();
+		dev.starfall.client.social.Presence.notifyEmoteChanged();
+	}
+
+	/** Compact MQTT representation of all equipped weapon/armor/elytra skins: "kind:mat=skin;..." */
+	public String encodeLocal() {
+		if (!isEnabled() || !shareSkins.on() || choices.isEmpty()) return "";
+		StringBuilder sb = new StringBuilder();
+		for (var e : choices.entrySet()) {
+			String v = e.getValue();
+			if (v == null || v.isEmpty()) continue;
+			if (sb.length() > 0) sb.append(';');
+			sb.append(e.getKey()).append('=').append(v);
+			if (sb.length() > 500) break;
+		}
+		return sb.toString();
 	}
 
 	private final class ChoicesSetting extends Setting<Integer> {

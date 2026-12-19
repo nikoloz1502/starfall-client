@@ -8,11 +8,11 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 
 /**
- * Extracts Starfall's built-in ultra-optimized Iris/OptiFine shaderpack ("Starfall-Vanilla-Plus.zip")
- * straight into the Minecraft game directory's shaderpacks/ folder so Iris users can pick it immediately!
+ * Extracts & automatically refreshes Starfall's built-in ultra-optimized Iris/OptiFine shaderpack
+ * ("Starfall-Vanilla-Plus.zip") into <gameDir>/shaderpacks/ whenever the bundled shaderpack updates.
  */
 public final class VanillaShaderPackInstaller {
 	public static final String PACK_FILE = "Starfall-Vanilla-Plus.zip";
@@ -21,15 +21,27 @@ public final class VanillaShaderPackInstaller {
 	private VanillaShaderPackInstaller() {
 	}
 
-	/** Silently ensures Starfall-Vanilla-Plus.zip exists inside <gameDir>/shaderpacks/ on client start. */
+	/** Silently installs or updates Starfall-Vanilla-Plus.zip in <gameDir>/shaderpacks/ on client start. */
 	public static void ensureInstalledQuietly() {
 		try {
+			byte[] bundled = readBundled();
+			if (bundled == null) return;
 			Path target = shaderPackPath();
-			if (!Files.exists(target)) {
-				install(false);
+			if (Files.exists(target)) {
+				byte[] existing = Files.readAllBytes(target);
+				if (Arrays.equals(existing, bundled)) return;
 			}
+			Files.createDirectories(target.getParent());
+			Files.write(target, bundled);
+			StarfallClient.LOG.info("Updated Starfall Vanilla+ Iris shaderpack at {}", target);
 		} catch (Throwable t) {
 			StarfallClient.LOG.debug("Could not pre-install Starfall Vanilla+ shaderpack: {}", t.toString());
+		}
+	}
+
+	private static byte[] readBundled() throws Exception {
+		try (InputStream in = VanillaShaderPackInstaller.class.getResourceAsStream(RESOURCE_PATH)) {
+			return in == null ? null : in.readAllBytes();
 		}
 	}
 
@@ -37,18 +49,18 @@ public final class VanillaShaderPackInstaller {
 		return FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(PACK_FILE);
 	}
 
-	/** Copies (or refreshes) Starfall-Vanilla-Plus.zip into shaderpacks/ and optionally notifies the user. */
 	public static boolean install(boolean notify) {
-		try (InputStream in = VanillaShaderPackInstaller.class.getResourceAsStream(RESOURCE_PATH)) {
-			if (in == null) {
+		try {
+			byte[] bundled = readBundled();
+			if (bundled == null) {
 				if (notify) Toasts.push(L.t("Ванильный шейдер"), L.t("Встроенный архив шейдера не найден"));
 				return false;
 			}
 			Path target = shaderPackPath();
 			Files.createDirectories(target.getParent());
-			Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+			Files.write(target, bundled);
 			if (notify) {
-				Toasts.push(L.t("Ванильный шейдер"), L.t("Установлен в shaderpacks/") + PACK_FILE);
+				Toasts.push(L.t("Ванильный шейдер"), L.t("Обновлён в shaderpacks/") + PACK_FILE);
 			}
 			StarfallClient.LOG.info("Installed Starfall Vanilla+ Iris shaderpack to {}", target);
 			return true;

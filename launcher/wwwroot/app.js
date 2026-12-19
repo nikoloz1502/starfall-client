@@ -15,6 +15,20 @@ function api(method, args = {}) {
     HOST.postMessage({ id, method, args });
   });
 }
+function apiWithFiles(method, args, files) {
+  if (!HOST) return Promise.resolve({ added: [], skipped: [] });
+  return new Promise((resolve, reject) => {
+    const id = String(++seq);
+    pending.set(id, { resolve, reject });
+    if (typeof HOST.postMessageWithAdditionalObjects === "function") {
+      HOST.postMessageWithAdditionalObjects({ id, method, args }, files);
+    } else {
+      HOST.postMessage({ id, method, args });
+    }
+  });
+}
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
 if (HOST) HOST.addEventListener("message", e => {
   const m = e.data;
   if (m.event === "progress") return onProgress(m.text, m.value);
@@ -209,6 +223,12 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.9.0 · лаунчер 1.6.1.0 — Видимость скинов и питомцев друзей, Фикс шейдера Vanilla+ и Drag & Drop модов", [
+    ["Теперь видны питомцы (компаньоны) друзей! Все 15 3D-компаньонов (включая Mini Me со скином друга, Мини-Пульсар, мобов Minecraft, Израильского компаньона и флаги Израиля) плавно ходят и летают рядом с друзьями — синхронизация идёт только через внешний MQTT без команд в чат", "Friends' companions are now visible! All 15 animated 3D pets (including Mini Me wearing your friend's skin, Mini Pulsar, Minecraft mobs, Israel companion & flags) follow them live over external MQTT with zero server chat messages"],
+    ["Теперь видны скины оружия, брони, крыльев (элитр) И офлайн-скины персонажа друзей из лаунчера — с переключателями отправки и показа в модуле «Скины оружия и брони»", "Friends' weapon, armor, animated wing skins AND custom offline launcher player skins are now synced and visible live in multiplayer & LAN"],
+    ["Исправлен встроенный GPU-шейдер «Ванильный шейдер (Starfall Vanilla+)» — убран конфликт сэмплирования Depth-буфера на OpenGL/Blaze3D, теперь шейдер гарантированно работает на всех видеокартах в 1 быстрый проход без потери FPS", "Fixed the built-in Starfall Vanilla+ GPU shader by removing the Blaze3D depth-buffer sampling conflict — now runs reliably on all GPUs in a single fast pass"],
+    ["Исправлен и обновлён встроенный Iris-шейдерпак «Starfall-Vanilla-Plus.zip» (переведён на GLSL 330 compatibility, исправлен синтаксис профилей в shaders.properties и добавлены шейдеры руки/неба/линий + автоматическое обновление файла в shaderpacks/)", "Fixed & upgraded the bundled Starfall-Vanilla-Plus.zip Iris shaderpack (GLSL 330 compatibility, valid shaders.properties profiles, full hand/sky/basic passes & automatic updates in shaderpacks/)"],
+    ["В лаунчере добавлен Drag & Drop для сборок: просто перетащи .jar моды, .zip ресурспаки или шейдерпаки (и даже папки!) из Проводника прямо в список или на вкладку «Моды» / «Ресурспаки» / «Шейдеры» (плюс кнопка «+ Выбрать с ПК»)", "Added native Drag & Drop in the launcher: drag .jar mods, .zip resourcepacks, or shaderpacks (and folders) straight into a build's list or subtab, plus a quick Browse button"]]],
   ["Starfall 1.4.8.0 · лаунчер 1.6.0.0 — Оптимизированный ванильный шейдер Starfall Vanilla+ (встроенный + Iris-пак)", [
     ["Создан и встроен ультра-оптимизированный ванильный шейдер «Starfall Vanilla+» (Визуал → Ванильный шейдер): сохраняет подлинный вайб и чёткость ванильного Minecraft, добавляя мягкие контактные тени (Depth AO), воздушную перспективу, деликатное тёплое свечение факелов и лавы (Bloom), золотой час и мягкие солнечные лучи — работает прямо в клиенте БЕЗ Iris с минимальной нагрузкой на FPS!", "Added the ultra-optimized Starfall Vanilla+ built-in GPU shader (Visual -> Vanilla Shader): preserves authentic vanilla Minecraft aesthetics & crisp textures while adding soft contact AO, aerial depth haze, gentle warm torch/lava bloom, golden hour & soft sun shafts — runs in 1 pass with negligible FPS cost and no Iris required!"],
     ["4 пресета ванильного настроения (Ваниль+, Трейлер Minecraft, Тёплый уют, Макс. FPS), 3 уровня оптимизации, живой предпросмотр прямо в мире и авто-пауза при включении стороннего Iris-шейдера", "4 vanilla mood presets (Vanilla+, Minecraft Trailer, Warm Cozy, Max FPS), 3 optimization tiers, live in-world preview & auto-pause when an external Iris shaderpack is active"],
@@ -1275,7 +1295,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.6.0.0";
+const DISTRIBUTION_VERSION = "1.6.1.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
@@ -1394,7 +1414,19 @@ function renderBuildDetail() {
     </div>
     <div class="subtabs">${subs.map(([k, n, c]) => `<button class="subtab ${selSub === k ? "active" : ""}" data-k="${k}">${esc(T(n))}${c != null ? ` <span class="chip">${c}</span>` : ""}</button>`).join("")}</div>
     <div class="dbody" id="dbody"></div>`;
-  $$(".subtab", d).forEach(s => s.onclick = () => { selSub = s.dataset.k; renderBuildDetail(); });
+  $$(".subtab", d).forEach(s => {
+    s.onclick = () => { selSub = s.dataset.k; renderBuildDetail(); };
+    if (s.dataset.k !== "catalog") {
+      s.ondragover = e => { e.preventDefault(); e.stopPropagation(); s.classList.add("drag-over"); };
+      s.ondragleave = () => s.classList.remove("drag-over");
+      s.ondrop = async e => {
+        e.preventDefault(); e.stopPropagation(); s.classList.remove("drag-over");
+        const files = [...(e.dataTransfer?.files || [])];
+        if (!files.length) return;
+        await handleBuildDrop(b, s.dataset.k, files);
+      };
+    }
+  });
   $("#b-play").onclick = async () => {
     // make sure a build created after the launcher started is in the Play list before selecting it
     if (![...$("#pick-build").options].some(o => o.value === b.id)) await loadBuilds();
@@ -1450,18 +1482,77 @@ function renderBuildDetail() {
   selSub === "catalog" ? renderCatalog(b) : renderContent(b, selSub);
 }
 
+async function handleBuildDrop(b, kind, files) {
+  try {
+    const r = await apiWithFiles("builds.addFiles", { id: b.id, kind }, files);
+    const added = (r && r.added) || [];
+    const skipped = (r && r.skipped) || [];
+    if (added.length) {
+      toast(T("Добавлено") + ` (${added.length}): ` + added.slice(0, 3).join(", ") + (added.length > 3 ? "…" : ""));
+      await loadBuilds();
+      renderBuildList();
+      refreshDetailCounters();
+      if (selSub === kind && selBuild === b.id) renderContent(b, kind);
+    }
+    if (skipped.length) {
+      const extHint = kind === "mod" ? ".jar" : ".zip";
+      toast(T("Пропущено") + ` (${extHint}): ` + skipped.slice(0, 3).join(", "), true);
+    }
+  } catch (e) { fail(e); }
+}
+
 async function renderContent(b, kind) {
   const body = $("#dbody");
   let items = [];
   try { items = await api("builds.content", { id: b.id, kind }) || []; } catch (e) { fail(e); }
   if (selSub !== kind || selBuild !== b.id) return;
-  body.innerHTML = items.length ? items.map(it => `
+  const dropHint = kind === "mod"
+    ? T("Перетащите сюда .jar файлы модов")
+    : kind === "shader"
+      ? T("Перетащите сюда .zip шейдерпаки или папки")
+      : T("Перетащите сюда .zip ресурспаки или папки");
+  const rowsHtml = items.length ? items.map(it => `
     <div class="citem ${it.enabled ? "" : "off"}" data-file="${esc(it.file)}">
       <button class="switch ${it.enabled ? "on" : ""}"></button>
       <span class="cname" title="${esc(it.name)}">${esc(it.name)}</span>
-      <span class="bmeta">${(it.size / 1048576).toFixed(1)} MB</span>
+      <span class="bmeta">${it.size > 0 ? (it.size / 1048576).toFixed(1) + " MB" : T("папка")}</span>
       <button class="btn small danger x">✕</button>
-    </div>`).join("") : `<div class="empty">${esc(T("Пусто"))}</div>`;
+    </div>`).join("") : `<div class="empty">${esc(T("Пусто — перетащите файлы прямо сюда"))}</div>`;
+
+  body.innerHTML = `
+    <div class="dropzone" id="content-dropzone">
+      <span class="dz-text">⬇ ${esc(dropHint)}</span>
+      <button class="btn small" id="dz-pick">+ ${esc(T("Выбрать с ПК"))}</button>
+    </div>
+    ${rowsHtml}`;
+
+  $("#dz-pick", body).onclick = async () => {
+    try {
+      const r = await api("builds.pickFiles", { id: b.id, kind });
+      const added = (r && r.added) || [];
+      if (added.length) {
+        toast(T("Добавлено") + ` (${added.length}): ` + added.slice(0, 3).join(", ") + (added.length > 3 ? "…" : ""));
+        await loadBuilds();
+        renderBuildList();
+        refreshDetailCounters();
+        renderContent(b, kind);
+      }
+    } catch (e) { fail(e); }
+  };
+
+  let dragDepth = 0;
+  body.ondragenter = e => { e.preventDefault(); dragDepth++; body.classList.add("drag-over"); };
+  body.ondragover = e => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; body.classList.add("drag-over"); };
+  body.ondragleave = e => { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; body.classList.remove("drag-over"); } };
+  body.ondrop = async e => {
+    e.preventDefault(); e.stopPropagation();
+    dragDepth = 0;
+    body.classList.remove("drag-over");
+    const files = [...(e.dataTransfer?.files || [])];
+    if (!files.length) return;
+    await handleBuildDrop(b, kind, files);
+  };
+
   $$(".citem", body).forEach(row => {
     const file = row.dataset.file;
     $(".switch", row).onclick = async () => { try { await api("builds.toggle", { id: b.id, kind, file }); renderContent(b, kind); } catch (e) { fail(e); } };
@@ -1471,6 +1562,8 @@ async function renderContent(b, kind) {
 
 function renderCatalog(b) {
   const body = $("#dbody");
+  body.ondragenter = body.ondragover = body.ondragleave = body.ondrop = null;
+  body.classList.remove("drag-over");
   const kinds = [["mod", "Моды"], ["resourcepack", "Ресурспаки"], ["shader", "Шейдеры"], ["modpack", "Сборки (модпаки)"]];
   body.innerHTML = `
     <div class="catbar">

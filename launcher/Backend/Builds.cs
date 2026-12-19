@@ -400,22 +400,94 @@ public sealed class Builds
                 ["size"] = new FileInfo(f).Length,
             });
         }
+        if (kind is "resourcepack" or "shader")
+        {
+            foreach (string sub in Directory.GetDirectories(dir).OrderBy(Path.GetFileName))
+            {
+                string name = Path.GetFileName(sub);
+                bool disabled = name.EndsWith(".disabled");
+                arr.Add(new JsonObject
+                {
+                    ["file"] = name,
+                    ["name"] = (disabled ? name[..^".disabled".Length] : name) + " /",
+                    ["enabled"] = !disabled,
+                    ["size"] = 0L,
+                });
+            }
+        }
         return arr;
+    }
+
+    public JsonObject AddFiles(string id, string kind, IEnumerable<string> paths)
+    {
+        string dir = Path.Combine(GameDir(id), FolderFor(kind));
+        Directory.CreateDirectory(dir);
+        var added = new JsonArray();
+        var skipped = new JsonArray();
+        foreach (string raw in paths)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string src = raw.Trim();
+            string name = Path.GetFileName(src.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrWhiteSpace(name)) continue;
+
+            if (File.Exists(src))
+            {
+                string low = name.ToLowerInvariant();
+                bool ok = kind == "mod"
+                    ? (low.EndsWith(".jar") || low.EndsWith(".jar.disabled"))
+                    : (low.EndsWith(".zip") || low.EndsWith(".zip.disabled"));
+                if (!ok) { skipped.Add(name); continue; }
+                string dest = Path.Combine(dir, name);
+                if (!string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(src, dest, true);
+                added.Add(name);
+            }
+            else if (Directory.Exists(src) && kind is "resourcepack" or "shader")
+            {
+                string dest = Path.Combine(dir, name);
+                if (!string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
+                    CopyDirectory(src, dest);
+                added.Add(name);
+            }
+            else
+            {
+                skipped.Add(name);
+            }
+        }
+        return new JsonObject { ["added"] = added, ["skipped"] = skipped };
+    }
+
+    private static void CopyDirectory(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (string f in Directory.GetFiles(src))
+            File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true);
+        foreach (string d in Directory.GetDirectories(src))
+            CopyDirectory(d, Path.Combine(dst, Path.GetFileName(d)));
     }
 
     public void Toggle(string id, string kind, string file)
     {
         string dir = Path.Combine(GameDir(id), FolderFor(kind));
         string path = Path.Combine(dir, Path.GetFileName(file));
-        if (!File.Exists(path)) return;
-        string target = file.EndsWith(".disabled") ? path[..^".disabled".Length] : path + ".disabled";
-        File.Move(path, target);
+        if (File.Exists(path))
+        {
+            string target = file.EndsWith(".disabled") ? path[..^".disabled".Length] : path + ".disabled";
+            File.Move(path, target);
+        }
+        else if (Directory.Exists(path))
+        {
+            string target = file.EndsWith(".disabled") ? path[..^".disabled".Length] : path + ".disabled";
+            Directory.Move(path, target);
+        }
     }
 
     public void Remove(string id, string kind, string file)
     {
         string path = Path.Combine(GameDir(id), FolderFor(kind), Path.GetFileName(file));
         if (File.Exists(path)) FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        else if (Directory.Exists(path)) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
     }
 
     // ---------------------------------------------------------------- Starfall updates + launch

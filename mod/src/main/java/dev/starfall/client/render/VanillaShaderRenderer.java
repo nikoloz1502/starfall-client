@@ -17,7 +17,6 @@ import dev.starfall.client.sky.SkyShaderRenderer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
@@ -31,13 +30,13 @@ import java.util.OptionalInt;
 
 /**
  * Single-pass ultra-optimized Starfall Vanilla+ GPU shader renderer.
- * Reads world color + live depth buffer directly before HUD rendering with near-zero FPS overhead.
+ * Uses only a single colour copy texture (identical to ColorGradeRenderer / MotionBlurRenderer)
+ * so it runs reliably across all OpenGL 3.3+ GPUs without framebuffer depth-sampling conflicts.
  */
 public final class VanillaShaderRenderer {
 	private static final RenderPipeline PIPELINE = RenderPipeline.builder()
 		.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
 		.withSampler("InSampler")
-		.withSampler("DepthSampler")
 		.withLocation(Identifier.of(StarfallClient.MOD_ID, "pipeline/vanilla_plus"))
 		.withVertexShader(Identifier.of(StarfallClient.MOD_ID, "core/color_grade"))
 		.withFragmentShader(Identifier.of(StarfallClient.MOD_ID, "core/vanilla_plus"))
@@ -65,9 +64,6 @@ public final class VanillaShaderRenderer {
 		if (mc.world == null || mc.player == null) return;
 
 		Framebuffer fb = mc.getFramebuffer();
-		GpuTextureView depthView = fb.getDepthAttachmentView();
-		if (depthView == null) return;
-
 		try {
 			int w = fb.textureWidth, h = fb.textureHeight;
 			if (w <= 0 || h <= 0) return;
@@ -85,26 +81,24 @@ public final class VanillaShaderRenderer {
 			CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 			encoder.copyTextureToTexture(fb.getColorAttachment(), copy, 0, 0, 0, 0, 0, w, h);
 
-			// Compute celestial sun angle, golden hour & atmospheric sky color cheaply on CPU
+			// Time-of-day sun elevation, sunset/sunrise golden hour, rain & dimension
 			long dayTime = mc.world.getTimeOfDay() % 24000L;
-			double angle = ((dayTime - 6000.0) / 24000.0) * Math.PI * 2.0; // 0 at noon (6000)
-			float sunHeight = (float) Math.cos(angle); // +1 noon, 0 sunrise/sunset, -1 midnight
+			double angle = ((dayTime - 6000.0) / 24000.0) * Math.PI * 2.0;
+			float sunHeight = (float) Math.cos(angle);
 			float sunX = (float) -Math.sin(angle);
 			float dusk = (float) Math.exp(-Math.pow((dayTime - 12550.0) / 850.0, 2.0));
 			float dawn = (float) Math.exp(-Math.pow((dayTime - 23150.0) / 850.0, 2.0));
 			float sunset = Math.min(1f, dusk + dawn);
 			float rain = mc.world.getRainGradient(1.0f);
 
-			// Dimension classification (0 = Overworld, 1 = Nether, 2 = End)
 			float dimKind = 0f;
 			if (mc.world.getRegistryKey() == World.NETHER) dimKind = 1f;
 			else if (mc.world.getRegistryKey() == World.END) dimKind = 2f;
 
-			// Approximate vanilla horizon sky color for aerial haze
 			float dayF = MathHelper.clamp((sunHeight + 0.18f) / 0.42f, 0f, 1f);
-			float skyR = MathHelper.lerp(dayF, 0.045f, 0.56f);
-			float skyG = MathHelper.lerp(dayF, 0.060f, 0.73f);
-			float skyB = MathHelper.lerp(dayF, 0.135f, 0.96f);
+			float skyR = MathHelper.lerp(dayF, 0.055f, 0.56f);
+			float skyG = MathHelper.lerp(dayF, 0.072f, 0.74f);
+			float skyB = MathHelper.lerp(dayF, 0.155f, 0.96f);
 			if (rain > 0.01f) {
 				float g = (skyR + skyG + skyB) * 0.30f;
 				skyR = MathHelper.lerp(rain * 0.72f, skyR, g);
@@ -112,8 +106,7 @@ public final class VanillaShaderRenderer {
 				skyB = MathHelper.lerp(rain * 0.72f, skyB, g * 1.12f);
 			}
 
-			// Project sun direction onto screen UV [0..1] for soft light shafts
-			Camera cam = mc.gameRenderer.getCamera();
+			// Project sun direction onto screen UV [0..1]
 			float partial = mc.getRenderTickCounter().getTickProgress(false);
 			Vec3d look = mc.player.getRotationVec(partial).normalize();
 			Vec3d up = new Vec3d(0.0, 1.0, 0.0);
@@ -124,16 +117,15 @@ public final class VanillaShaderRenderer {
 
 			Vec3d sunDir = new Vec3d(sunX, sunHeight, 0.0).normalize();
 			float sunDot = (float) look.dotProduct(sunDir);
-			float sunFacing = (sunHeight > -0.15f && sunDot > 0.15f) ? MathHelper.clamp((sunDot - 0.15f) / 0.85f, 0f, 1f) : 0f;
+			float sunFacing = (sunHeight > -0.15f && sunDot > 0.12f) ? MathHelper.clamp((sunDot - 0.12f) / 0.88f, 0f, 1f) : 0f;
 			float sunScreenX = 0.5f + (float) (sunDir.dotProduct(right) / Math.max(0.35, sunDot)) * 0.45f;
 			float sunScreenY = 0.5f + (float) (sunDir.dotProduct(camUp) / Math.max(0.35, sunDot)) * 0.55f;
 
-			float farPlane = Math.max(64f, mc.options.getClampedViewDistance() * 16f);
 			float quality = m.preset.is(3) ? 0f : (float) m.quality.get();
 			float underWater = mc.player.isSubmergedInWater() ? 1f : 0f;
 
 			Matrix4f packed = new Matrix4f(
-				1f / w, 1f / h, 0.05f, farPlane,
+				1f / w, 1f / h, 0f, 0f,
 				skyR, skyG, skyB, dimKind,
 				sunScreenX, sunScreenY, sunFacing, quality,
 				(float) m.preset.get(), m.goldenHour.getFloat() / 100f, underWater, 0f
@@ -156,7 +148,6 @@ public final class VanillaShaderRenderer {
 				pass.setPipeline(PIPELINE);
 				pass.setUniform("DynamicTransforms", uniforms);
 				pass.bindTexture("InSampler", copyView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
-				pass.bindTexture("DepthSampler", depthView, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
 				pass.setVertexBuffer(0, FullscreenQuad.buffer());
 				pass.setIndexBuffer(indices.getIndexBuffer(FullscreenQuad.indexCount()), indices.getIndexType());
 				pass.drawIndexed(0, 0, FullscreenQuad.indexCount(), 1);

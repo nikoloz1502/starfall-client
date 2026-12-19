@@ -130,6 +130,28 @@ public sealed class Api
             case "builds.content": return builds.Content(S(a, "id"), S(a, "kind", "mod"));
             case "builds.toggle": builds.Toggle(S(a, "id"), S(a, "kind", "mod"), S(a, "file")); return null;
             case "builds.remove": builds.Remove(S(a, "id"), S(a, "kind", "mod"), S(a, "file")); return null;
+            case "builds.addFiles":
+            {
+                var paths = new List<string>();
+                if (a?["paths"] is JsonArray pa)
+                    foreach (var n in pa) if (n?.ToString() is { Length: > 0 } p) paths.Add(p);
+                return builds.AddFiles(S(a, "id"), S(a, "kind", "mod"), paths);
+            }
+            case "builds.pickFiles":
+            {
+                string k = S(a, "kind", "mod");
+                string filter = k == "mod"
+                    ? "Моды Minecraft (*.jar)|*.jar;*.jar.disabled"
+                    : (k == "shader" ? "Шейдерпаки (*.zip)|*.zip" : "Ресурспаки (*.zip)|*.zip");
+                string[]? files = form.Invoke(() =>
+                {
+                    using var dlg = new OpenFileDialog { Filter = filter, Multiselect = true };
+                    return dlg.ShowDialog(form) == DialogResult.OK ? dlg.FileNames : null;
+                });
+                return files == null || files.Length == 0
+                    ? new JsonObject { ["added"] = new JsonArray(), ["skipped"] = new JsonArray() }
+                    : builds.AddFiles(S(a, "id"), k, files);
+            }
             case "builds.setMain":
                 settings.MainBuild = S(a, "id");
                 settings.Save();

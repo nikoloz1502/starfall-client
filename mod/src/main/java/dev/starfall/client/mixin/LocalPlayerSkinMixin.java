@@ -1,6 +1,7 @@
 package dev.starfall.client.mixin;
 
 import dev.starfall.client.LauncherProfile;
+import dev.starfall.client.module.ModuleManager;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.entity.player.SkinTextures;
@@ -17,8 +18,18 @@ public abstract class LocalPlayerSkinMixin {
       cancellable = true
    )
    private void starfall$localSkin(CallbackInfoReturnable<SkinTextures> result) {
-      if ((Object)this == MinecraftClient.getInstance().player && LauncherProfile.skin() != null) {
-         result.setReturnValue(LauncherProfile.skin());
+      AbstractClientPlayerEntity self = (AbstractClientPlayerEntity)(Object)this;
+      if (self == MinecraftClient.getInstance().player) {
+         if (LauncherProfile.skin() != null) {
+            result.setReturnValue(LauncherProfile.skin());
+         }
+         return;
+      }
+      if (ModuleManager.SKINS != null && ModuleManager.SKINS.showOthers.on()) {
+         SkinTextures remote = LauncherProfile.remoteSkin(self.getUuid());
+         if (remote != null) {
+            result.setReturnValue(remote);
+         }
       }
    }
 }

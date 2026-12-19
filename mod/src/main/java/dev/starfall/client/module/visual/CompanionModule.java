@@ -22,6 +22,8 @@ public class CompanionModule extends Module {
 	public final BoolSetting particles = add(new BoolSetting("particles", "Частицы компаньона", true));
 	public final BoolSetting reactions = add(new BoolSetting("reactions", "Реакция на бой и прыжки", true));
 	public final BoolSetting showFirstPerson = add(new BoolSetting("first_person", "Видно от 1-го лица", true));
+	public final BoolSetting sharePet = add(new BoolSetting("share_pet", "Показывать моего питомца друзьям", true));
+	public final BoolSetting showOthers = add(new BoolSetting("show_others", "Видеть питомцев друзей", true));
 	public final BoolSetting singAnthem = add(new BoolSetting("israel_anthem", "Петь гимн Израиля (Израильский компаньон)", true))
 		.visibleWhen(() -> ModuleManager.INTERFACE.israelMode.on());
 	public final SliderSetting anthemVolume = add(new SliderSetting("anthem_volume", "Громкость гимна", 10, 100, 5, 55, "%"))
@@ -40,8 +42,21 @@ public class CompanionModule extends Module {
 
 	/** Walking ground companions vs flying companions. */
 	public boolean walksOnGround() {
-		int t = effectiveKind();
+		return walksOnGround(effectiveKind());
+	}
+
+	public static boolean walksOnGround(int t) {
 		return t == 2 || t == 5 || t == 6 || t == 8 || t == 9 || t == 10 || t == 11 || t == 13 || t == 14;
+	}
+
+	/** Compact MQTT payload describing our active pet for friends: "kind,scalePct,side,israelFlag". */
+	public String encodeLocal() {
+		if (!isEnabled() || !sharePet.on()) return "";
+		int k = effectiveKind();
+		int sc = Math.max(50, Math.min(180, Math.round(size.getFloat() * 100f)));
+		int sd = side.get();
+		int isr = ModuleManager.INTERFACE.israelMode.on() ? 1 : 0;
+		return k + "," + sc + "," + sd + "," + isr;
 	}
 
 	@Override

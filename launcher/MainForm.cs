@@ -104,10 +104,29 @@ public sealed class MainForm : Form
         }
         string id = msg?["id"]?.ToString() ?? "";
         string method = msg?["method"]?.ToString() ?? "";
+        var argsNode = msg?["args"];
+        try
+        {
+            var extras = e.AdditionalObjects;
+            if (extras != null && extras.Count > 0)
+            {
+                var objArgs = argsNode as JsonObject ?? new JsonObject();
+                var paths = new JsonArray();
+                foreach (var item in extras)
+                {
+                    if (item is CoreWebView2File wf && !string.IsNullOrWhiteSpace(wf.Path))
+                        paths.Add(wf.Path);
+                }
+                if (paths.Count > 0) objArgs["paths"] = paths;
+                argsNode = objArgs;
+            }
+        }
+        catch { /* AdditionalObjects unsupported on very old runtimes */ }
+
         var reply = new JsonObject { ["id"] = id };
         try
         {
-            var result = await Task.Run(() => api.Call(method, msg?["args"]));
+            var result = await Task.Run(() => api.Call(method, argsNode));
             reply["result"] = result;
         }
         catch (Exception ex)

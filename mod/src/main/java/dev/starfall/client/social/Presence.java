@@ -46,13 +46,16 @@ public final class Presence {
 	/** Topic prefix for the server we are on, or null (single player, menus, sharing off). */
 	private static volatile String wantBase;
 	private static volatile String payload;
+	private static volatile String skinPayload;
 	private static volatile UUID me;
 	private static volatile boolean publishNow;
+	private static volatile boolean publishSkinNow;
 	private static volatile OutputStream out;
 	private static volatile Socket socket;
 	private static final java.util.concurrent.ConcurrentLinkedQueue<String[]> EVENTS = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private static Thread thread;
 	private static String lastPayload;
+	private static String lastSkinPayload;
 	private static long lastPublishRequest;
 
 	private Presence() {
@@ -135,11 +138,15 @@ public final class Presence {
 		var emo = ModuleManager.EMOTES;
 		var m3d = ModuleManager.WORLD_MENU_3D;
 		var kfx = ModuleManager.KILL_EFFECTS;
+		var pet = ModuleManager.COMPANION;
+		var skn = ModuleManager.SKINS;
 		boolean cosOn = cos.isEnabled() && (cos.shareAll.on() || cos.showAll.on());
 		boolean emoOn = emo != null && emo.isEnabled() && (emo.shareEmotes.on() || emo.showOthers.on());
 		boolean m3dOn = m3d != null && (m3d.showToFriends.on() || m3d.showVanillaToFriends.on() || m3d.allowFriendControl.on());
 		boolean nukeOn = kfx != null && (kfx.shareNuclear.on() || kfx.seeFriendsNuclear.on());
-		boolean on = cosOn || emoOn || m3dOn || nukeOn;
+		boolean petOn = pet != null && (pet.sharePet.on() || pet.showOthers.on());
+		boolean sknOn = skn != null && (skn.shareSkins.on() || skn.showOthers.on());
+		boolean on = cosOn || emoOn || m3dOn || nukeOn || petOn || sknOn;
 
 		boolean lanHost = mc.isInSingleplayer() && mc.getServer() != null && mc.getServer().isRemote();
 		ServerInfo server = mc.getCurrentServerEntry();
@@ -161,18 +168,24 @@ public final class Presence {
 			wantBase = base;
 			USERS.clear();
 			dev.starfall.client.emotes.Emotes.clearRemote();
+			dev.starfall.client.render.CompanionRenderer.clearRemote();
+			dev.starfall.client.skins.WeaponSkins.clearRemote();
+			dev.starfall.client.LauncherProfile.clearRemoteSkins();
 			lastPayload = null;
+			lastSkinPayload = null;
 			closeSocket(); // the worker reconnects to the new topic (or stays idle)
 		}
 		if (base == null) return;
 		me = mc.player.getUuid();
 		boolean shareCos = cos.isEnabled() && cos.shareAll.on();
 		boolean shareEmo = emo != null && emo.isEnabled() && emo.shareEmotes.on();
+		String petStr = pet != null ? pet.encodeLocal() : "";
+		String wskStr = skn != null ? skn.encodeLocal() : "";
 		String now = null;
-		if (shareCos || shareEmo) {
+		if (shareCos || shareEmo || !petStr.isEmpty() || !wskStr.isEmpty()) {
 			String cosStr = shareCos ? Cosmetics.encode(Cosmetics.mine()) : "0,0,0";
 			String emoStr = shareEmo ? dev.starfall.client.emotes.Emotes.encodeLocal() : "";
-			now = emoStr.isEmpty() ? cosStr : (cosStr + "|" + emoStr);
+			now = cosStr + "|" + emoStr + "|" + petStr + "|" + wskStr;
 		}
 		long t = System.currentTimeMillis();
 		if (!java.util.Objects.equals(now, lastPayload) || t - lastPublishRequest > REFRESH_MS) {
@@ -180,6 +193,12 @@ public final class Presence {
 			lastPublishRequest = t;
 			payload = now;
 			publishNow = true;
+		}
+		String nextSkin = (skn != null && skn.shareSkins.on()) ? dev.starfall.client.LauncherProfile.encodeLocalSkin() : null;
+		if (!java.util.Objects.equals(nextSkin, lastSkinPayload)) {
+			lastSkinPayload = nextSkin;
+			skinPayload = nextSkin;
+			publishSkinNow = true;
 		}
 		if (thread == null || !thread.isAlive()) {
 			thread = new Thread(Presence::run, "Starfall presence");
@@ -260,7 +279,12 @@ public final class Presence {
 		body.write(0);
 		str(body, base + "/ev/+");
 		body.write(0);
+		str(body, base + "/sk/+");
+		body.write(0);
 		send(0x82, body.toByteArray());
+
+		String mySkinTopic = base + "/sk/" + id.toString().replace("-", "");
+		if (skinPayload != null) publishSkinNow = true;
 
 		long lastPing = System.currentTimeMillis();
 		while (base.equals(wantBase)) {
@@ -268,6 +292,11 @@ public final class Presence {
 				publishNow = false;
 				String p = payload;
 				publish(myTopic, p == null ? new byte[0] : ("1|" + System.currentTimeMillis() / 1000 + "|" + p).getBytes(StandardCharsets.UTF_8));
+			}
+			if (publishSkinNow) {
+				publishSkinNow = false;
+				String sp = skinPayload;
+				publish(mySkinTopic, sp == null ? new byte[0] : sp.getBytes(StandardCharsets.UTF_8));
 			}
 			String[] ev;
 			while ((ev = EVENTS.poll()) != null) {
@@ -288,6 +317,7 @@ public final class Presence {
 		}
 		// left the server: remove our entry, then say goodbye
 		publish(myTopic, new byte[0]);
+		publish(mySkinTopic, new byte[0]);
 		send(0xE0, new byte[0]);
 	}
 
@@ -307,6 +337,22 @@ public final class Presence {
 			}
 			return;
 		}
+		if (sub.startsWith("sk/")) {
+			String hex = sub.substring(3);
+			if (hex.length() != 32) return;
+			try {
+				UUID id = new UUID(Long.parseUnsignedLong(hex.substring(0, 16), 16), Long.parseUnsignedLong(hex.substring(16), 16));
+				if (id.equals(me)) return;
+				int len = data.length - pos;
+				if (len <= 0) {
+					dev.starfall.client.LauncherProfile.setRemoteSkin(id, null);
+				} else if (len <= 28000) {
+					dev.starfall.client.LauncherProfile.setRemoteSkin(id, new String(data, pos, len, StandardCharsets.UTF_8));
+				}
+			} catch (Exception ignored) {
+			}
+			return;
+		}
 		String hex = sub;
 		if (hex.length() != 32) return;
 		UUID id;
@@ -319,10 +365,12 @@ public final class Presence {
 		if (len <= 0) {
 			USERS.remove(id);
 			dev.starfall.client.emotes.Emotes.setRemote(id, null);
+			dev.starfall.client.render.CompanionRenderer.setRemote(id, null);
+			dev.starfall.client.skins.WeaponSkins.setRemote(id, null);
 			return;
 		}
-		if (len > 256) return;
-		String[] parts = new String(data, pos, len, StandardCharsets.UTF_8).split("\\|");
+		if (len > 1536) return;
+		String[] parts = new String(data, pos, len, StandardCharsets.UTF_8).split("\\|", -1);
 		if (parts.length < 3 || !parts[0].equals("1")) return;
 		try {
 			long seen = Long.parseLong(parts[1]);
@@ -330,6 +378,8 @@ public final class Presence {
 			if (USERS.size() >= MAX_USERS && !USERS.containsKey(id)) return;
 			USERS.put(id, new Entry(Cosmetics.decode(parts[2]), seen));
 			dev.starfall.client.emotes.Emotes.setRemote(id, parts.length >= 4 ? parts[3] : null);
+			dev.starfall.client.render.CompanionRenderer.setRemote(id, parts.length >= 5 ? parts[4] : null);
+			dev.starfall.client.skins.WeaponSkins.setRemote(id, parts.length >= 6 ? parts[5] : null);
 		} catch (NumberFormatException ignored) {
 		}
 	}

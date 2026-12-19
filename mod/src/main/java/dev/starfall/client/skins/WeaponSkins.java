@@ -5,6 +5,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -17,7 +18,10 @@ import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Skins for weapons, tools, armor, wings and the totem. Only you see them: the game is told to draw another model for
@@ -88,7 +92,31 @@ public final class WeaponSkins {
 	/** True while the skins screen draws its previews: items are drawn exactly as asked. */
 	public static boolean preview;
 
+	/** Synced weapon, armor & wing skin choices of other Starfall players on the same server/LAN. */
+	private static final Map<UUID, Map<String, String>> REMOTE = new ConcurrentHashMap<>();
+
 	private WeaponSkins() {
+	}
+
+	public static void setRemote(UUID playerId, @Nullable String encoded) {
+		if (playerId == null) return;
+		if (encoded == null || encoded.isEmpty()) {
+			REMOTE.remove(playerId);
+			return;
+		}
+		Map<String, String> map = new ConcurrentHashMap<>();
+		for (String entry : encoded.split(";")) {
+			int eq = entry.indexOf('=');
+			if (eq > 0 && eq < entry.length() - 1) {
+				map.put(entry.substring(0, eq), entry.substring(eq + 1));
+			}
+		}
+		if (map.isEmpty()) REMOTE.remove(playerId);
+		else REMOTE.put(playerId, map);
+	}
+
+	public static void clearRemote() {
+		REMOTE.clear();
 	}
 
 	@Nullable
@@ -119,12 +147,27 @@ public final class WeaponSkins {
 		return i > 0 ? path.substring(0, i) : path;
 	}
 
-	/** Chosen skin id for this kind and material, or null. */
+	/** Chosen skin id for this kind and material, or null (local player). */
 	@Nullable
 	public static String chosen(Kind kind, String material) {
 		if (!ModuleManager.SKINS.isEnabled()) return null;
 		String s = ModuleManager.SKINS.choice(kind, material);
 		return s == null || s.isEmpty() ? null : s;
+	}
+
+	/** Chosen skin id for any player (local or remote friend synced via MQTT). */
+	@Nullable
+	public static String chosenFor(@Nullable UUID playerId, Kind kind, String material) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (playerId == null || (mc.player != null && playerId.equals(mc.player.getUuid()))) {
+			return chosen(kind, material);
+		}
+		if (ModuleManager.SKINS == null || !ModuleManager.SKINS.showOthers.on()) return null;
+		Map<String, String> map = REMOTE.get(playerId);
+		if (map == null) return null;
+		String own = map.get(kind.id + ":" + material);
+		String res = own != null ? own : map.get(kind.id + ":*");
+		return res == null || res.isEmpty() ? null : res;
 	}
 
 	@Nullable
@@ -133,26 +176,49 @@ public final class WeaponSkins {
 		return k == null ? null : chosen(k, materialOf(stack, k));
 	}
 
-	/** The model to draw instead of the item's own, or null. Other players' items are left alone. */
+	@Nullable
+	public static String skinOf(@Nullable UUID playerId, ItemStack stack) {
+		Kind k = kindOf(stack);
+		return k == null ? null : chosenFor(playerId, k, materialOf(stack, k));
+	}
+
+	/** The model to draw instead of the item's own (supports both local player AND friends!). */
 	@Nullable
 	public static Identifier modelFor(ItemStack stack, @Nullable HeldItemContext holder) {
 		if (preview || stack == null || stack.isEmpty()) return null;
 		LivingEntity e = holder == null ? null : holder.getEntity();
-		if (e != null && e != MinecraftClient.getInstance().player) return null;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		UUID ownerId = null;
+		if (e != null && e != mc.player) {
+			if (e instanceof PlayerEntity pl) {
+				ownerId = pl.getUuid();
+			} else {
+				return null;
+			}
+		}
 		Kind k = kindOf(stack);
 		if (k == null || k == Kind.ARMOR) return null; // armor keeps its icon, the look changes on the body
-		String s = chosen(k, materialOf(stack, k));
+		String s = chosenFor(ownerId, k, materialOf(stack, k));
 		if (s == null) return null;
-		if (k == Kind.TOTEM && "self".equals(s) && TotemSkin.slim()) return k.model("self_slim");
+		// Personal "self" totem texture belongs to local player only
+		if (k == Kind.TOTEM && "self".equals(s)) {
+			if (ownerId != null) return null;
+			if (TotemSkin.slim()) return k.model("self_slim");
+		}
 		return k.model(s);
 	}
 
-	/** A copy of a worn armor piece or elytra that points at the chosen skin (the original is not touched). */
+	/** A copy of a worn armor piece or elytra for local player. */
 	public static ItemStack worn(ItemStack stack) {
+		return wornFor(stack, null);
+	}
+
+	/** A copy of a worn armor piece or elytra for local player OR a synced friend. */
+	public static ItemStack wornFor(ItemStack stack, @Nullable UUID playerId) {
 		if (stack == null || stack.isEmpty()) return stack;
 		Kind k = kindOf(stack);
 		if (k != Kind.ARMOR && k != Kind.ELYTRA) return stack;
-		String s = chosen(k, materialOf(stack, k));
+		String s = chosenFor(playerId, k, materialOf(stack, k));
 		if (s == null) return stack;
 		EquippableComponent eq = stack.get(DataComponentTypes.EQUIPPABLE);
 		if (eq == null || eq.assetId().isEmpty()) return stack;

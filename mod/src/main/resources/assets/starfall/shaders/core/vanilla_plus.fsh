@@ -2,31 +2,25 @@
 
 #moj_import <minecraft:dynamictransforms.glsl>
 
-// Starfall Vanilla+ Optimized Single-Pass World Shader
-// Uniform packing via DynamicTransforms (zero custom UBO overhead!):
-//   ColorModulator: x = strength, y = bloom, z = fog, w = ao
+// Starfall Vanilla+ Ultra-Optimized Single-Pass World Shader (100% OpenGL 3.3 / Blaze3D safe — single InSampler!)
+// Uniform packing via DynamicTransforms:
+//   ColorModulator: x = strength, y = bloom, z = fog/atmosphere, w = ao/contrast
 //   ModelOffset:    x = sunHeight (-1..1), y = sunset (0..1), z = rain (0..1)
-//   ModelViewMat[0]: (texelX, texelY, nearPlane, farPlane)
+//   ModelViewMat[0]: (texelX, texelY, 0.0, 0.0)
 //   ModelViewMat[1]: (skyR, skyG, skyB, dimKind [0=overworld,1=nether,2=end])
 //   ModelViewMat[2]: (sunScreenX, sunScreenY, sunFacing, quality [0=ultraFPS,1=balanced,2=rich])
-//   ModelViewMat[3]: (preset [0=vanilla+,1=trailer,2=cozy,3=crisp], goldenHour, underWater, 0)
+//   ModelViewMat[3]: (preset [0=vanilla+,1=trailer,2=cozy,3=crisp], goldenHour, underWater, 0.0)
 
 uniform sampler2D InSampler;
-uniform sampler2D DepthSampler;
 
 in vec2 uv;
 out vec4 fragColor;
 
-float linearDepth(float d, float nearP, float farP) {
-    float z = d * 2.0 - 1.0;
-    return (2.0 * nearP * farP) / max(0.0001, farP + nearP - z * (farP - nearP));
-}
-
 vec3 vanillaFilmic(vec3 x) {
-    // Gentle highlight compression that preserves true vanilla Minecraft hues
-    vec3 a = x * (2.25 * x + 0.14);
-    vec3 b = x * (2.10 * x + 0.60) + 0.055;
-    return clamp(mix(x, a / b, 0.36), 0.0, 1.0);
+    // Gentle highlight roll-off preserving iconic vanilla Minecraft colours
+    vec3 a = x * (2.35 * x + 0.12);
+    vec3 b = x * (2.15 * x + 0.56) + 0.05;
+    return clamp(mix(x, a / b, 0.42), 0.0, 1.0);
 }
 
 void main() {
@@ -46,9 +40,6 @@ void main() {
     float rain       = ModelOffset.z;
 
     vec2 texel       = ModelViewMat[0].xy;
-    float nearP      = ModelViewMat[0].z;
-    float farP       = ModelViewMat[0].w;
-
     vec3 skyCol      = ModelViewMat[1].rgb;
     float dimKind    = ModelViewMat[1].w;
 
@@ -60,125 +51,123 @@ void main() {
     float goldenAmt  = ModelViewMat[3].y;
     float underWater = ModelViewMat[3].z;
 
-    float rawD = texture(DepthSampler, uv).r;
-    bool isSky = rawD >= 0.9994;
-    float dist = isSky ? farP : linearDepth(rawD, nearP, farP);
-
     vec3 col = base;
+    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
-    // 1. Fast Contact Ambient Occlusion (4 depth taps, skipped on sky / distant blocks / Ultra-FPS!)
-    if (!isSky && quality >= 0.5 && aoAmt > 0.01 && dist < 38.0) {
-        float radius = clamp(2.4 / max(1.0, dist * 0.28), 1.0, 3.0);
-        vec2 o = texel * radius;
-        float d0 = linearDepth(texture(DepthSampler, uv + vec2( o.x,  o.y)).r, nearP, farP);
-        float d1 = linearDepth(texture(DepthSampler, uv + vec2(-o.x,  o.y)).r, nearP, farP);
-        float d2 = linearDepth(texture(DepthSampler, uv + vec2( o.x, -o.y)).r, nearP, farP);
-        float d3 = linearDepth(texture(DepthSampler, uv + vec2(-o.x, -o.y)).r, nearP, farP);
+    // 1. Local Shadow Depth & Soft Vanilla Contrast (4 fast taps, disabled in Ultra-FPS)
+    vec3 nAvg = base;
+    if (quality >= 0.5 && (aoAmt > 0.01 || bloomAmt > 0.01)) {
+        vec2 o1 = texel * 2.2;
+        vec3 s0 = texture(InSampler, clamp(uv + vec2( o1.x,  o1.y), vec2(0.001), vec2(0.999))).rgb;
+        vec3 s1 = texture(InSampler, clamp(uv + vec2(-o1.x,  o1.y), vec2(0.001), vec2(0.999))).rgb;
+        vec3 s2 = texture(InSampler, clamp(uv + vec2( o1.x, -o1.y), vec2(0.001), vec2(0.999))).rgb;
+        vec3 s3 = texture(InSampler, clamp(uv + vec2(-o1.x, -o1.y), vec2(0.001), vec2(0.999))).rgb;
+        nAvg = (s0 + s1 + s2 + s3) * 0.25;
 
-        float occ = 0.0;
-        float range = 0.95;
-        float bias = 0.045;
-        occ += smoothstep(bias, range, dist - d0) * step(dist - d0, 2.2);
-        occ += smoothstep(bias, range, dist - d1) * step(dist - d1, 2.2);
-        occ += smoothstep(bias, range, dist - d2) * step(dist - d2, 2.2);
-        occ += smoothstep(bias, range, dist - d3) * step(dist - d3, 2.2);
-
-        float fade = 1.0 - smoothstep(22.0, 38.0, dist);
-        float ao = 1.0 - clamp(occ * 0.145 * aoAmt * fade, 0.0, 0.36);
-        // Slightly cool shadow tint in crevices — pure Minecraft Trailer look!
-        col *= mix(vec3(0.92, 0.95, 1.04) * ao, vec3(1.0), ao);
+        if (aoAmt > 0.01) {
+            float nLum = dot(nAvg, vec3(0.2126, 0.7152, 0.0722));
+            // Pixels darker than local neighbourhood sit in block crevices -> gentle cool-tinted shadow depth
+            float crevice = clamp((nLum - lum) * 2.4, 0.0, 0.45);
+            float highlight = clamp((lum - nLum) * 1.15, 0.0, 0.22);
+            float shadowMul = 1.0 - crevice * 0.52 * aoAmt;
+            col *= mix(vec3(0.90, 0.94, 1.06) * shadowMul, vec3(1.0), shadowMul);
+            col += col * highlight * 0.26 * aoAmt;
+        }
     }
 
-    // 2. Vanilla-Preserving Time-of-Day & Warm Torch Grading
-    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    // 2. Vanilla-Preserving Sunlight, Golden Hour & Warm Torch Glow
     if (dimKind < 0.5) {
-        // Overworld: crisp daylight, warm golden hour, cozy twilight
-        float day = smoothstep(-0.15, 0.25, sunHeight);
-        float warmLight = smoothstep(0.55, 0.95, col.r) * smoothstep(0.15, 0.65, col.r - col.b);
-        vec3 dayTint = mix(vec3(0.95, 0.97, 1.04), vec3(1.03, 1.015, 0.985), day);
-        vec3 goldTint = vec3(1.12, 0.97, 0.84);
-        vec3 worldTint = mix(dayTint, goldTint, sunset * goldenAmt * (1.0 - rain * 0.75) * 0.65);
+        float day = smoothstep(-0.18, 0.25, sunHeight);
+        // Detect warm light sources (torches, lanterns, fire, lava, sunset clouds)
+        float warmLight = smoothstep(0.42, 0.92, col.r) * smoothstep(0.08, 0.52, col.r - col.b);
 
+        // Cool blue shadow lift + warm sunlit highlights (signature Minecraft Trailer palette)
+        vec3 coolShadow = mix(vec3(0.88, 0.93, 1.08), vec3(0.94, 0.97, 1.05), day);
+        vec3 warmSun    = mix(vec3(0.94, 0.96, 1.06), vec3(1.07, 1.03, 0.95), day);
+        vec3 goldTint   = vec3(1.18, 0.95, 0.74);
+        warmSun = mix(warmSun, goldTint, sunset * goldenAmt * (1.0 - rain * 0.75) * 0.72);
+
+        vec3 grade = mix(coolShadow, warmSun, smoothstep(0.16, 0.72, lum));
         if (preset > 1.5 && preset < 2.5) {
             // Warm Cozy preset
-            worldTint *= vec3(1.05, 1.00, 0.93);
+            grade *= vec3(1.07, 1.01, 0.90);
         } else if (preset > 0.5 && preset < 1.5) {
-            // Minecraft Trailer preset: crisp light & cool shade contrast
-            worldTint *= mix(vec3(0.96, 0.98, 1.03), vec3(1.04, 1.02, 0.98), smoothstep(0.25, 0.75, lum));
+            // Minecraft Trailer preset: richer shadow-light separation
+            grade *= mix(vec3(0.93, 0.96, 1.06), vec3(1.08, 1.04, 0.96), smoothstep(0.22, 0.78, lum));
         }
-        col *= isSky ? mix(vec3(1.0), worldTint, 0.45) : worldTint;
-        // Subtle cozy glow tint on torches / lanterns / fire
-        col += vec3(0.055, 0.026, 0.004) * warmLight * (0.45 + 0.55 * (1.0 - day));
+        col *= grade;
+
+        // Cozy amber torch / lantern radiance
+        col += vec3(0.11, 0.052, 0.008) * warmLight * (0.45 + 0.65 * (1.0 - day));
     } else if (dimKind < 1.5) {
-        // Nether: warm atmospheric amber embers
-        col *= vec3(1.05, 0.97, 0.93);
+        // Nether: warm ember glow & rich crimson shadows
+        col *= mix(vec3(0.96, 0.88, 0.88), vec3(1.12, 0.98, 0.86), smoothstep(0.2, 0.8, lum));
     } else {
-        // The End: crisp starry violet-indigo clarity
-        col *= vec3(0.99, 0.97, 1.05);
+        // The End: luminous violet-cyan clarity
+        col *= mix(vec3(0.92, 0.90, 1.08), vec3(1.06, 1.02, 1.12), smoothstep(0.2, 0.8, lum));
     }
 
-    // 3. Soft Atmospheric Aerial Perspective (Depth Haze)
-    if (!isSky && fogAmt > 0.01) {
-        float fogDist = underWater > 0.5 ? 28.0 : max(68.0, farP * 0.92);
-        float fogFrac = clamp(pow(dist / fogDist, 1.9) * 0.52 * fogAmt, 0.0, 0.78);
-        vec3 hazeCol = skyCol;
+    // 3. Soft Atmospheric Horizon Haze & Underwater Tint
+    if (fogAmt > 0.01) {
         if (underWater > 0.5) {
-            hazeCol = vec3(0.14, 0.42, 0.64);
+            float depthFade = smoothstep(0.15, 0.95, abs(uv.y - 0.45) + 0.25);
+            col = mix(col * vec3(0.88, 1.02, 1.09), vec3(0.12, 0.44, 0.68), 0.16 * fogAmt * depthFade);
         } else if (dimKind < 0.5) {
-            vec3 sunHaze = vec3(1.02, 0.70, 0.46);
-            hazeCol = mix(skyCol, sunHaze, sunset * goldenAmt * (1.0 - rain * 0.75) * 0.58);
-        } else if (dimKind < 1.5) {
-            hazeCol = vec3(0.32, 0.11, 0.07);
-        } else {
-            hazeCol = vec3(0.11, 0.08, 0.19);
+            float horizonBand = exp(-pow((uv.y - 0.52) / 0.28, 2.0));
+            float brightMask = smoothstep(0.32, 0.85, lum);
+            vec3 sunHaze = vec3(1.06, 0.68, 0.40);
+            vec3 hazeCol = mix(skyCol, sunHaze, sunset * goldenAmt * (1.0 - rain * 0.75) * 0.68);
+            col = mix(col, hazeCol, horizonBand * brightMask * 0.22 * fogAmt);
         }
-        col = mix(col, hazeCol, fogFrac);
     }
 
-    // 4. Fast 4-Tap Warm Vanilla Bloom (highlights torches, lava, lanterns & sun without blurring blocks)
+    // 4. Warm Vanilla Bloom (4-tap in Ultra-FPS / Balanced, 8-tap wide halo in Rich!)
     if (bloomAmt > 0.01) {
-        vec2 off = texel * (quality > 1.5 ? 3.2 : 2.3);
-        vec3 b0 = texture(InSampler, uv + vec2( off.x,  off.y)).rgb;
-        vec3 b1 = texture(InSampler, uv + vec2(-off.x,  off.y)).rgb;
-        vec3 b2 = texture(InSampler, uv + vec2( off.x, -off.y)).rgb;
-        vec3 b3 = texture(InSampler, uv + vec2(-off.x, -off.y)).rgb;
-        vec3 avg = (b0 + b1 + b2 + b3) * 0.25;
-        float bLum = dot(avg, vec3(0.2126, 0.7152, 0.0722));
-        float hi = smoothstep(0.74, 1.12, bLum);
-        col += avg * hi * bloomAmt * 0.52;
+        vec3 glowAcc = vec3(0.0);
+        if (quality < 0.5) {
+            vec2 o = texel * 3.0;
+            vec3 b0 = texture(InSampler, clamp(uv + vec2( o.x,  o.y), vec2(0.001), vec2(0.999))).rgb;
+            vec3 b1 = texture(InSampler, clamp(uv + vec2(-o.x,  o.y), vec2(0.001), vec2(0.999))).rgb;
+            vec3 b2 = texture(InSampler, clamp(uv + vec2( o.x, -o.y), vec2(0.001), vec2(0.999))).rgb;
+            vec3 b3 = texture(InSampler, clamp(uv + vec2(-o.x, -o.y), vec2(0.001), vec2(0.999))).rgb;
+            glowAcc = (b0 + b1 + b2 + b3) * 0.25;
+        } else {
+            // Wide soft ring (4 taps) combined with tight ring (nAvg) for silky bloom!
+            vec2 o2 = texel * (quality > 1.5 ? 6.5 : 4.8);
+            vec3 w0 = texture(InSampler, clamp(uv + vec2( o2.x,  0.0), vec2(0.001), vec2(0.999))).rgb;
+            vec3 w1 = texture(InSampler, clamp(uv + vec2(-o2.x,  0.0), vec2(0.001), vec2(0.999))).rgb;
+            vec3 w2 = texture(InSampler, clamp(uv + vec2( 0.0,  o2.y), vec2(0.001), vec2(0.999))).rgb;
+            vec3 w3 = texture(InSampler, clamp(uv + vec2( 0.0, -o2.y), vec2(0.001), vec2(0.999))).rgb;
+            vec3 wide = (w0 + w1 + w2 + w3) * 0.25;
+            glowAcc = mix(nAvg, wide, 0.58);
+        }
+        float bLum = dot(glowAcc, vec3(0.2126, 0.7152, 0.0722));
+        float hi = smoothstep(0.66, 1.05, bLum);
+        col += glowAcc * hi * bloomAmt * 0.62;
     }
 
-    // 5. Soft Volumetric Sun Halo & Light Shafts (4 fast radial depth taps in Balanced/Rich)
+    // 5. Soft Golden-Hour Sun Atmospheric Halo (masked by bright sky pixels so it never bleeds over dark interiors!)
     if (dimKind < 0.5 && underWater < 0.5 && sunFacing > 0.02 && rain < 0.85 && goldenAmt > 0.01) {
         vec2 toSun = sunPos - uv;
-        float sunDist = length(toSun * vec2(1.6, 1.0));
-        float halo = exp(-sunDist * 3.1) * sunFacing * (1.0 - rain) * (0.35 + 0.65 * sunset);
-        float shaft = 1.0;
-        if (quality >= 0.5) {
-            float skyHits = 0.0;
-            for (int i = 1; i <= 4; i++) {
-                vec2 su = uv + toSun * (float(i) * 0.18);
-                if (su.x >= 0.0 && su.x <= 1.0 && su.y >= 0.0 && su.y <= 1.0) {
-                    float sd = texture(DepthSampler, su).r;
-                    skyHits += step(0.9990, sd);
-                }
-            }
-            shaft = 0.25 + 0.75 * (skyHits * 0.25);
-        }
-        vec3 sunCol = mix(vec3(1.0, 0.95, 0.84), vec3(1.0, 0.64, 0.34), sunset);
-        col += sunCol * halo * shaft * 0.32 * goldenAmt;
+        float sunDist = length(toSun * vec2(1.55, 1.0));
+        float halo = exp(-sunDist * 2.8) * sunFacing * (1.0 - rain) * (0.42 + 0.58 * sunset);
+        float skyMask = smoothstep(0.30, 0.72, lum);
+        vec3 sunCol = mix(vec3(1.0, 0.94, 0.80), vec3(1.0, 0.60, 0.28), sunset);
+        col += sunCol * halo * (0.35 + 0.65 * skyMask) * 0.36 * goldenAmt;
     }
 
     // 6. Clean Vanilla+ Vibrance & Soft Filmic Tone Balance
     float l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float mx = max(col.r, max(col.g, col.b));
     float mn = min(col.r, min(col.g, col.b));
-    float vibTarget = (preset > 0.5 && preset < 1.5) ? 1.13 : (preset > 2.5 ? 1.04 : 1.08);
+    float vibTarget = (preset > 0.5 && preset < 1.5) ? 1.22 : (preset > 2.5 ? 1.08 : 1.15);
     float vib = mix(1.0, vibTarget, 1.0 - (mx - mn));
     col = mix(vec3(l2), col, vib);
     col = vanillaFilmic(col);
 
-    // Subtle crispness blend controlled by user strength slider
+    // Subtle soft contrast boost for crisp vanilla blocks
+    col = clamp((col - 0.5) * 1.05 + 0.5, 0.0, 1.0);
+
     vec3 outCol = mix(base, col, clamp(strength, 0.0, 1.0));
     fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
 }
