@@ -114,6 +114,7 @@ public class StarfallScreen extends Screen {
          && (
             this.page == ModuleManager.HANDS
                || this.page == ModuleManager.SKY
+               || this.page == ModuleManager.VANILLA_SHADER
                || this.page == ModuleManager.CROSSHAIR
                || this.page == ModuleManager.COLOR_GRADE
                || this.page == ModuleManager.BLOCK_OUTLINE

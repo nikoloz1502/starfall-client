@@ -77,6 +77,7 @@ public final class ModuleManager {
    public static final CrosshairModule CROSSHAIR = add(new CrosshairModule());
    public static final HandModule HANDS = add(new HandModule());
    public static final SkyModule SKY = add(new SkyModule());
+   public static final dev.starfall.client.module.visual.VanillaShaderModule VANILLA_SHADER = add(new dev.starfall.client.module.visual.VanillaShaderModule());
    public static final BlockOutlineModule BLOCK_OUTLINE = add(new BlockOutlineModule());
    public static final ColorGradeModule COLOR_GRADE = add(new ColorGradeModule());
    public static final dev.starfall.client.module.visual.MotionBlurModule MOTION_BLUR = add(new dev.starfall.client.module.visual.MotionBlurModule());

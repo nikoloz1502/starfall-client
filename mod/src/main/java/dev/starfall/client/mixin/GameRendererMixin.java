@@ -36,6 +36,7 @@ public abstract class GameRendererMixin {
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlinesFramebuffer()V", shift = At.Shift.AFTER), require = 0)
 	private void starfall$colorGrade(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
 		dev.starfall.client.sky.SkyShaderRenderer.renderPostShader();
+		dev.starfall.client.render.VanillaShaderRenderer.render();
 		dev.starfall.client.render.MotionBlurRenderer.render();
 		ColorGradeRenderer.render();
 	}

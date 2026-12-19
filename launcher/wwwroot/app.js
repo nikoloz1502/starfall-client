@@ -209,6 +209,10 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.4.8.0 · лаунчер 1.6.0.0 — Оптимизированный ванильный шейдер Starfall Vanilla+ (встроенный + Iris-пак)", [
+    ["Создан и встроен ультра-оптимизированный ванильный шейдер «Starfall Vanilla+» (Визуал → Ванильный шейдер): сохраняет подлинный вайб и чёткость ванильного Minecraft, добавляя мягкие контактные тени (Depth AO), воздушную перспективу, деликатное тёплое свечение факелов и лавы (Bloom), золотой час и мягкие солнечные лучи — работает прямо в клиенте БЕЗ Iris с минимальной нагрузкой на FPS!", "Added the ultra-optimized Starfall Vanilla+ built-in GPU shader (Visual -> Vanilla Shader): preserves authentic vanilla Minecraft aesthetics & crisp textures while adding soft contact AO, aerial depth haze, gentle warm torch/lava bloom, golden hour & soft sun shafts — runs in 1 pass with negligible FPS cost and no Iris required!"],
+    ["4 пресета ванильного настроения (Ваниль+, Трейлер Minecraft, Тёплый уют, Макс. FPS), 3 уровня оптимизации, живой предпросмотр прямо в мире и авто-пауза при включении стороннего Iris-шейдера", "4 vanilla mood presets (Vanilla+, Minecraft Trailer, Warm Cozy, Max FPS), 3 optimization tiers, live in-world preview & auto-pause when an external Iris shaderpack is active"],
+    ["В клиент также встроен полноценный ультра-быстрый Iris/OptiFine шейдерпак «Starfall-Vanilla-Plus.zip» (с колыханием листвы и травы, живой прозрачной ванильной водой с бликами и отражением неба, тёплым светом факелов и высоким FPS без тяжёлых shadow map) — он автоматически устанавливается в папку shaderpacks/", "Also bundles & auto-installs the full high-FPS Iris/OptiFine shaderpack Starfall-Vanilla-Plus.zip into shaderpacks/ with gentle waving foliage, enhanced transparent vanilla water with sky reflections & sun speculars, warm torches & fast profiles"]]],
   ["Starfall 1.4.7.1 · лаунчер 1.5.9.1 — Срочный фикс антиспама серверов + Смена аккаунта по нику в главном меню", [
     ["Срочно убраны все автоматические /msg-команды из синхронизации 3D-меню и ядерных взрывов (которые на серверах с антирекламой могли вызывать автобан за рекламу) — вся синхронизация (включая LAN и публичные серверы) теперь работает исключительно через внешний MQTT мимо чата сервера", "Urgent server-safety fix: removed all automatic /msg commands from 3D menu & nuclear sync (which could trigger server anti-advertising auto-bans) — all sync now runs purely over external MQTT with zero server chat traffic"],
     ["В главном меню Minecraft (как в кастомном Starfall, так и в классическом) добавлена быстрая смена аккаунта: нажми на кнопку с ником в верхнем левом углу, введи любой ник (3–16 символов) и нажми Enter — сессия переключится мгновенно, с историей недавних ников и кнопкой возврата исходного аккаунта", "Added an instant nickname Account Switcher directly in the Minecraft Title Screen (both custom Starfall and vanilla): click your nickname badge at top-left, type any valid nickname and press Enter to switch immediately, with recent nicknames and 1-click restore"]]],
@@ -1271,7 +1275,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.5.9.1";
+const DISTRIBUTION_VERSION = "1.6.0.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

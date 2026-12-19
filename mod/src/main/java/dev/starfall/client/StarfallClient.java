@@ -75,6 +75,7 @@ public class StarfallClient implements ClientModInitializer {
       ModuleManager.REPLAY.keyBinding = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.starfall.replay_clip", Type.KEYSYM, 297, category));
       Config.load();
       ConfigProfiles.init();
+      dev.starfall.client.render.VanillaShaderPackInstaller.ensureInstalledQuietly();
       CombatTracker.register();
       WorldOverlays.register();
       HotbarTheme.register();
