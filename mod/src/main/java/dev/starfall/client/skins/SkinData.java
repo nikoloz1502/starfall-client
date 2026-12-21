@@ -7,23 +7,41 @@ final class SkinData {
 
 	/** kind -> skin ids, in display order. */
 	static final java.util.Map<String, String[]> IDS = java.util.Map.ofEntries(
-		java.util.Map.entry("sword", new String[]{"apogee", "gaia_blade", "prism_cat", "supernova_fury", "shadow_fang", "plasma_pulse", "colossus", "pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "katana", "claymore", "dagger", "starfall", "nebula", "emerald", "jungle", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
-		java.util.Map.entry("axe", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "jarl", "norse", "storm", "flame", "magma", "frost", "emerald", "shadow", "solar", "crimson", "knight"}),
-		java.util.Map.entry("pickaxe", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "starfall", "emerald", "flame", "magma", "frost", "shadow", "solar", "storm", "knight"}),
-		java.util.Map.entry("shovel", new String[]{"pulsar", "starfall", "emerald", "flame", "frost", "shadow", "solar", "knight"}),
-		java.util.Map.entry("hoe", new String[]{"pulsar", "starfall", "emerald", "jungle", "flame", "frost", "shadow", "solar"}),
-		java.util.Map.entry("spear", new String[]{"pulsar", "cyber", "royal", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson", "knight"}),
-		java.util.Map.entry("mace", new String[]{"mjolnir", "infernal_maul", "void_crusher", "celestial_scepter", "colossus", "pulsar", "cyber", "amethyst", "royal", "toxic", "thunder", "morning", "storm", "norse", "magma", "frost", "solar", "shadow", "crimson", "void"}),
-		java.util.Map.entry("trident", new String[]{"zeus", "pulsar", "amethyst", "coral", "thunder", "ocean", "storm", "frost", "solar", "shadow", "emerald"}),
-		java.util.Map.entry("bow", new String[]{"pulsar", "sakura", "amethyst", "toxic", "longbow", "bone", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson"}),
-		java.util.Map.entry("crossbow", new String[]{"pulsar", "cyber", "toxic", "living", "scope", "knight", "flame", "frost", "shadow", "solar", "storm", "void"}),
-		java.util.Map.entry("shield", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "knight", "starfall", "emerald", "flame", "frost", "shadow", "solar", "norse", "crimson"}),
-		java.util.Map.entry("armor", new String[]{"pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "starfall", "nebula", "emerald", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
-		java.util.Map.entry("elytra", new String[]{"demon", "angel", "dragon", "phoenix", "void", "frost", "starfall"}),
-		java.util.Map.entry("totem", new String[]{"self"}));
+		java.util.Map.entry("sword", new String[]{"newyear", "apogee", "gaia_blade", "prism_cat", "supernova_fury", "shadow_fang", "plasma_pulse", "colossus", "pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "katana", "claymore", "dagger", "starfall", "nebula", "emerald", "jungle", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
+		java.util.Map.entry("axe", new String[]{"newyear", "pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "jarl", "norse", "storm", "flame", "magma", "frost", "emerald", "shadow", "solar", "crimson", "knight"}),
+		java.util.Map.entry("pickaxe", new String[]{"newyear", "pulsar", "cyber", "sakura", "amethyst", "royal", "starfall", "emerald", "flame", "magma", "frost", "shadow", "solar", "storm", "knight"}),
+		java.util.Map.entry("shovel", new String[]{"newyear", "pulsar", "starfall", "emerald", "flame", "frost", "shadow", "solar", "knight"}),
+		java.util.Map.entry("hoe", new String[]{"newyear", "pulsar", "starfall", "emerald", "jungle", "flame", "frost", "shadow", "solar"}),
+		java.util.Map.entry("spear", new String[]{"newyear", "pulsar", "cyber", "royal", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson", "knight"}),
+		java.util.Map.entry("mace", new String[]{"newyear", "mjolnir", "infernal_maul", "void_crusher", "celestial_scepter", "colossus", "pulsar", "cyber", "amethyst", "royal", "toxic", "thunder", "morning", "storm", "norse", "magma", "frost", "solar", "shadow", "crimson", "void"}),
+		java.util.Map.entry("trident", new String[]{"newyear", "zeus", "pulsar", "amethyst", "coral", "thunder", "ocean", "storm", "frost", "solar", "shadow", "emerald"}),
+		java.util.Map.entry("bow", new String[]{"newyear", "pulsar", "sakura", "amethyst", "toxic", "longbow", "bone", "starfall", "emerald", "flame", "frost", "shadow", "solar", "storm", "crimson"}),
+		java.util.Map.entry("crossbow", new String[]{"newyear", "pulsar", "cyber", "toxic", "living", "scope", "knight", "flame", "frost", "shadow", "solar", "storm", "void"}),
+		java.util.Map.entry("shield", new String[]{"custom", "newyear", "pulsar", "cyber", "sakura", "amethyst", "royal", "knight", "starfall", "emerald", "flame", "frost", "shadow", "solar", "norse", "crimson"}),
+		java.util.Map.entry("armor", new String[]{"newyear", "pulsar", "cyber", "sakura", "amethyst", "royal", "toxic", "starfall", "nebula", "emerald", "flame", "magma", "frost", "glacier", "shadow", "void", "solar", "storm", "crimson", "knight"}),
+		java.util.Map.entry("elytra", new String[]{"newyear", "demon", "angel", "dragon", "phoenix", "void", "frost", "starfall"}),
+		java.util.Map.entry("totem", new String[]{"self", "newyear", "snowman", "pulsar", "amethyst", "phoenix", "cyber", "dragon", "frost_heart"}));
 
 	/** "kind/id" or "id" -> Russian name (translated through L.t). */
 	static final java.util.Map<String, String> NAMES = java.util.Map.ofEntries(
+		java.util.Map.entry("custom", "Свой щит"),
+		java.util.Map.entry("newyear", "Новогодний ❄"),
+		java.util.Map.entry("sword/newyear", "Леденец Мороза"),
+		java.util.Map.entry("axe/newyear", "Зимняя секира"),
+		java.util.Map.entry("pickaxe/newyear", "Новогодняя кирка"),
+		java.util.Map.entry("shovel/newyear", "Снежная лопата"),
+		java.util.Map.entry("hoe/newyear", "Морозная мотыга"),
+		java.util.Map.entry("spear/newyear", "Ледяная сосулька"),
+		java.util.Map.entry("mace/newyear", "Новогодний молот"),
+		java.util.Map.entry("trident/newyear", "Трезубец Мороза"),
+		java.util.Map.entry("bow/newyear", "Снежный лук"),
+		java.util.Map.entry("crossbow/newyear", "Зимний арбалет"),
+		java.util.Map.entry("shield/newyear", "Новогодний щит"),
+		java.util.Map.entry("armor/newyear", "Зимняя броня"),
+		java.util.Map.entry("elytra/newyear", "Снежные крылья"),
+		java.util.Map.entry("totem/newyear", "Санта ❄"),
+		java.util.Map.entry("snowman", "Снеговик ☃"),
+		java.util.Map.entry("frost_heart", "Ледяное сердце"),
 		java.util.Map.entry("mjolnir", "Мьёльнир Титана"),
 		java.util.Map.entry("infernal_maul", "Молот Инферно"),
 		java.util.Map.entry("void_crusher", "Сокрушитель Бездны"),
@@ -85,6 +103,9 @@ final class SkinData {
 
 	/** id -> effect name (SkinEffects.Effect). */
 	static final java.util.Map<String, String> EFFECTS = java.util.Map.ofEntries(
+		java.util.Map.entry("newyear", "ICE"),
+		java.util.Map.entry("snowman", "ICE"),
+		java.util.Map.entry("frost_heart", "ICE"),
 		java.util.Map.entry("mjolnir", "STORM"),
 		java.util.Map.entry("infernal_maul", "LAVA"),
 		java.util.Map.entry("void_crusher", "VOID"),

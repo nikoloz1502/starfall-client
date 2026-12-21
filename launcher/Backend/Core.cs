@@ -24,6 +24,8 @@ public sealed class Settings
     public string StarfallVersion { get; set; } = "latest";
     public string Wallpaper { get; set; } = "space";       // space | sunset | aurora | stars | nebula
     public string Style { get; set; } = "smooth";          // smooth | pixel (like the client's two looks)
+    public string SmoothFont { get; set; } = "inter";      // inter | segoe | calibri | trebuchet | verdana | georgia | consolas | custom
+    public string CustomFontName { get; set; } = "";       // display filename of imported custom font
     public double AnimSpeed { get; set; } = 1.0;           // background animation speed
     public int Particles { get; set; } = 2;                // 0 few … 3 many stars and particles
     public int PanelOpacity { get; set; } = 85;            // % for panels over the background

@@ -85,6 +85,7 @@ public class StarfallClient implements ClientModInitializer {
       ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.waypoints.Waypoints::tick);
       ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.skins.SkinEffects::tick);
       ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.skins.TotemSkin::tick);
+      ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.skins.CustomShieldSkin::tick);
       ClientTickEvents.END_CLIENT_TICK.register(dev.starfall.client.render.CompanionRenderer::tick);
       LivingEntityFeatureRendererRegistrationCallback.EVENT.register((LivingEntityFeatureRendererRegistrationCallback)(type, renderer, helper, ctx) -> {
          if (renderer instanceof PlayerEntityRenderer<?> pr) {
@@ -165,6 +166,18 @@ public class StarfallClient implements ClientModInitializer {
                            .dimensions(82, 4, accW, 20)
                            .build()
                      );
+                  int unr = Friends.totalUnread();
+                  String chatTxt = "💬 " + dev.starfall.client.util.L.t("Чат") + (unr > 0 ? " (" + unr + ")" : "");
+                  int chatW = Math.max(66, client.textRenderer.getWidth(chatTxt) + 16);
+                  Screens.getButtons(screen)
+                     .add(
+                        ButtonWidget.builder(
+                              Text.literal(chatTxt),
+                              b -> client.setScreen(new dev.starfall.client.social.FriendsScreen(screen))
+                           )
+                           .dimensions(86 + accW, 4, chatW, 20)
+                           .build()
+                     );
                }
                if (screen instanceof PackScreen) {
                   Screens.getButtons(screen)
@@ -177,12 +190,14 @@ public class StarfallClient implements ClientModInitializer {
                            .build()
                      );
                }
+               ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> dev.starfall.client.render.ScreenPetRenderer.render(ctx, true));
             }
          );
       ClientLifecycleEvents.CLIENT_STARTED.register(LauncherProfile::init);
       ClientLifecycleEvents.CLIENT_STOPPING.register((ClientStopping)client -> {
          LocalMusic.stop();
          dev.starfall.client.render.CompanionAnthemAudio.stop();
+         dev.starfall.client.social.GlobalChat.stop();
          Config.save();
       });
       DevSelfTest.register();
@@ -198,6 +213,9 @@ public class StarfallClient implements ClientModInitializer {
             if (m != islandWidget && m.isEnabled() && m.shouldRender()) {
                m.renderAt(ctx, false);
             }
+         }
+         if (mc.currentScreen == null) {
+            dev.starfall.client.render.ScreenPetRenderer.render(ctx, false);
          }
 
          ModuleManager.SATURATION.renderOverlay(ctx);

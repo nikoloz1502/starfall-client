@@ -87,6 +87,7 @@ public final class ModuleManager {
    public static final dev.starfall.client.module.visual.SkinsModule SKINS = add(new dev.starfall.client.module.visual.SkinsModule());
    public static final dev.starfall.client.module.visual.GlintModule GLINT = add(new dev.starfall.client.module.visual.GlintModule());
    public static final dev.starfall.client.module.visual.CompanionModule COMPANION = add(new dev.starfall.client.module.visual.CompanionModule());
+   public static final dev.starfall.client.module.visual.ScreenPetModule SCREEN_PET = add(new dev.starfall.client.module.visual.ScreenPetModule());
    public static final dev.starfall.client.module.visual.ItemPhysicsModule ITEM_PHYSICS = add(new dev.starfall.client.module.visual.ItemPhysicsModule());
    public static final dev.starfall.client.module.visual.WorldMenu3DModule WORLD_MENU_3D = add(new dev.starfall.client.module.visual.WorldMenu3DModule());
    public static final NametagsModule NAMETAGS = add(new NametagsModule());

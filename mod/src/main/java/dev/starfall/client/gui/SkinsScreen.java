@@ -151,7 +151,13 @@ public class SkinsScreen extends StarfallWindow {
 			if (!material.equals("*") && mod().exact(kind, material) == null) label += "  ·  " + L.t("как у «Все»");
 			ctx.drawText(textRenderer, label, gridX() + 2, matY() + MAT + 5, Render.mulAlpha(Theme.SUBTEXT, a), false);
 		} else {
-			ctx.drawText(textRenderer, L.t(kind.title) + "  ·  " + L.t("видишь только ты"), gridX() + 2, contentY() + 2, Render.mulAlpha(Theme.SUBTEXT, a), false);
+			ctx.drawText(textRenderer, L.t(kind.title) + "  ·  " + L.t("видишь ты и друзья"), gridX() + 2, contentY() + 2, Render.mulAlpha(Theme.SUBTEXT, a), false);
+			if (kind == Kind.SHIELD) {
+				int bw = 148, bh = 16, bx = gridX() + gridW() - bw, by = contentY() - 2;
+				boolean bHov = Render.inside(mx, my, bx, by, bw, bh);
+				Render.round(ctx, bx, by, bw, bh, Render.mulAlpha(bHov ? Theme.accent : Render.withAlpha(Theme.accent, 185), a), 4);
+				ctx.drawCenteredTextWithShadow(textRenderer, "✎ " + L.t("Нарисовать свой щит"), bx + bw / 2, by + 4, Render.mulAlpha(0xFFFFFFFF, a));
+			}
 		}
 
 		String cur = current();
@@ -230,6 +236,14 @@ public class SkinsScreen extends StarfallWindow {
 					material = tabs[i];
 					return true;
 				}
+			}
+		}
+		if (kind == Kind.SHIELD) {
+			int bw = 148, bh = 16, bx = gridX() + gridW() - bw, by = contentY() - 2;
+			if (Render.inside(mx, my, bx, by, bw, bh)) {
+				click();
+				if (client != null) client.setScreen(new ShieldPainterScreen(this));
+				return true;
 			}
 		}
 		if (my < gridTop() - 2 || my >= gridBottom()) return false;

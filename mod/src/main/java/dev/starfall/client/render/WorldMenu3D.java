@@ -1210,6 +1210,30 @@ public final class WorldMenu3D {
 		float h = BASE_H * scale;
 		float pxScale = w / VW;
 
+		// Mode 0: True 2D-look 3D menu (smooth anti-aliased Liquid Glass rounded cards rendered to a crisp 2x GPU texture!)
+		if (ModuleManager.WORLD_MENU_3D == null || ModuleManager.WORLD_MENU_3D.menuStyle.is(0)) {
+			List<Module> list = currentModules(activeTab, remote);
+			Module activeMod = activeModId.isEmpty() ? null : FriendSync.findModule(activeModId);
+			List<Setting<?>> sets = activeMod != null ? visibleSettings(activeMod) : List.of();
+			Identifier texId = WorldMenu2DRaster.renderToTexture(
+				mc, TAB_NAMES, activeTab, activePage, activeModId, activeSetPage, scale,
+				cu, cv, clkU, clkV, clkMs, list, sets, remote
+			);
+			VertexConsumer texVc = consumers.getBuffer(RenderLayers.entityTranslucent(texId));
+			ms.push();
+			try {
+				ms.translate(worldPos.x - cam.x, worldPos.y - cam.y, worldPos.z - cam.z);
+				ms.multiply(new Quaternionf().rotateY((float) Math.toRadians(-yawDeg)));
+				ms.translate(-w * 0.5f, h * 0.5f, 0.0f);
+				ms.scale(pxScale, -pxScale, pxScale);
+				Entry e = ms.peek();
+				rect(texVc, e, 0, 0, VW, VH, 0.0f, Render.mulAlpha(0xFFFFFFFF, alpha));
+			} finally {
+				ms.pop();
+			}
+			return;
+		}
+
 		ms.push();
 		try {
 			ms.translate(worldPos.x - cam.x, worldPos.y - cam.y, worldPos.z - cam.z);

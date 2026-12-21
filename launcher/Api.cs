@@ -121,6 +121,36 @@ public sealed class Api
                 Directory.CreateDirectory(Settings.Dir);
                 Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Settings.Dir + "\"") { UseShellExecute = true });
                 return null;
+            case "settings.pickFont":
+            {
+                string? file = form.Invoke(() =>
+                {
+                    using var dlg = new OpenFileDialog
+                    {
+                        Title = "Выберите шрифт (.ttf, .otf, .woff2, .woff)",
+                        Filter = "Шрифты (*.ttf;*.otf;*.woff2;*.woff)|*.ttf;*.otf;*.woff2;*.woff"
+                    };
+                    return dlg.ShowDialog(form) == DialogResult.OK ? dlg.FileName : null;
+                });
+                if (file == null || !File.Exists(file)) return null;
+                string ext = Path.GetExtension(file).ToLowerInvariant();
+                if (ext is not (".ttf" or ".otf" or ".woff2" or ".woff")) throw new Exception("Выберите файл шрифта (.ttf, .otf, .woff2 или .woff)");
+                Directory.CreateDirectory(Settings.Dir);
+                foreach (var old in Directory.GetFiles(Settings.Dir, "custom-font.*"))
+                    try { File.Delete(old); } catch { }
+                string dst = Path.Combine(Settings.Dir, "custom-font" + ext);
+                File.Copy(file, dst, true);
+                settings.SmoothFont = "custom";
+                settings.CustomFontName = Path.GetFileName(file);
+                settings.Save();
+                return ReadCustomFontJson(dst, settings.CustomFontName);
+            }
+            case "settings.customFontData":
+            {
+                if (!Directory.Exists(Settings.Dir)) return null;
+                string? found = Directory.GetFiles(Settings.Dir, "custom-font.*").FirstOrDefault();
+                return found == null ? null : ReadCustomFontJson(found, string.IsNullOrWhiteSpace(settings.CustomFontName) ? Path.GetFileName(found) : settings.CustomFontName);
+            }
 
             // ---- builds
             case "builds.list": return builds.List();
@@ -347,5 +377,23 @@ public sealed class Api
         }
         await EnsureReplayMod(id);
         return id;
+    }
+
+    private static JsonObject ReadCustomFontJson(string path, string displayName)
+    {
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        string mime = ext switch
+        {
+            ".otf" => "font/otf",
+            ".woff2" => "font/woff2",
+            ".woff" => "font/woff",
+            _ => "font/ttf"
+        };
+        string b64 = Convert.ToBase64String(File.ReadAllBytes(path));
+        return new JsonObject
+        {
+            ["name"] = displayName,
+            ["dataUrl"] = $"data:{mime};base64,{b64}"
+        };
     }
 }

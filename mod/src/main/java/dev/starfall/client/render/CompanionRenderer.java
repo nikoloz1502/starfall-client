@@ -471,12 +471,12 @@ public final class CompanionRenderer {
 					case 4 -> drawLuminousFairy(solid, trans, matrices, t, light);
 					case 5 -> drawAstralFox(solid, matrices, t, curWalk, curSpeed, light);
 					case 7 -> drawMiniPulsar(solid, trans, matrices, t);
-					case 8 -> drawCreeper(solid, matrices, t, curWalk, curSpeed, light);
-					case 9 -> drawWolf(solid, matrices, t, curWalk, curSpeed, light);
-					case 10 -> drawEnderman(solid, matrices, t, curWalk, curSpeed, light);
-					case 11 -> drawIronGolem(solid, matrices, t, curWalk, curSpeed, light);
-					case 12 -> drawBee(solid, trans, matrices, t, light);
-					case 13 -> drawAxolotl(solid, matrices, t, curWalk, curSpeed, light);
+					case 8 -> drawCreeper(context, matrices, t, curWalk, curSpeed, light);
+					case 9 -> drawWolf(context, matrices, t, curWalk, curSpeed, light);
+					case 10 -> drawEnderman(context, matrices, t, curWalk, curSpeed, light);
+					case 11 -> drawIronGolem(context, matrices, t, curWalk, curSpeed, light);
+					case 12 -> drawBee(context, matrices, t, light);
+					case 13 -> drawAxolotl(context, matrices, t, curWalk, curSpeed, light);
 					case 14 -> drawIsraelCompanion(solid, matrices, t, curWalk, curSpeed, light);
 					default -> drawMiniPulsar(solid, trans, matrices, t);
 				}
@@ -1047,178 +1047,222 @@ public final class CompanionRenderer {
 	}
 
 	// =========================================================================
-	// STANDARD MINECRAFT 64x64 PLAYER SKIN BOX UV HELPER (for Mini Me)
-	// =========================================================================
-	// =========================================================================
-	// 8..13: CLASSIC MINECRAFT MOB COMPANIONS + 14: ISRAEL COMPANION & 3D FLAG
+	// 8..13: VANILLA-EXACT MINECRAFT MOB COMPANIONS (using REAL vanilla textures & UVs!)
 	// =========================================================================
 
-	private static void drawCreeper(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
-		int g1 = 0xFF53B848, g2 = 0xFF3E9635, g3 = 0xFF6CD65F, blk = 0xFF141814;
-		float legSwing = (float) Math.sin(walk) * 0.55f * spd;
-		for (int sx = -1; sx <= 1; sx += 2) {
-			for (int sz = -1; sz <= 1; sz += 2) {
-				ms.push();
-				ms.translate(sx * 0.065f, 0.14f, sz * 0.075f);
-				ms.multiply(new Quaternionf().rotateX((sx * sz > 0 ? legSwing : -legSwing)));
-				box(q, ms.peek(), -0.045f, -0.14f, -0.045f, 0.045f, 0f, 0.045f, g2, light);
-				ms.pop();
-			}
-		}
-		box(q, ms.peek(), -0.09f, 0.14f, -0.055f, 0.09f, 0.42f, 0.055f, g1, light);
-		box(q, ms.peek(), -0.06f, 0.22f, -0.058f, 0.02f, 0.30f, 0.058f, g3, light);
-		box(q, ms.peek(), 0.01f, 0.30f, -0.058f, 0.08f, 0.38f, 0.058f, g2, light);
-		ms.push();
-		ms.translate(0f, 0.42f, 0f);
-		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.4f) * 0.18f));
-		box(q, ms.peek(), -0.11f, 0f, -0.11f, 0.11f, 0.22f, 0.11f, g1, light);
-		box(q, ms.peek(), -0.075f, 0.11f, 0.105f, -0.025f, 0.16f, 0.116f, blk, light);
-		box(q, ms.peek(), 0.025f, 0.11f, 0.105f, 0.075f, 0.16f, 0.116f, blk, light);
-		box(q, ms.peek(), -0.028f, 0.06f, 0.105f, 0.028f, 0.115f, 0.116f, blk, light);
-		box(q, ms.peek(), -0.055f, 0.03f, 0.105f, 0.055f, 0.085f, 0.116f, blk, light);
-		box(q, ms.peek(), -0.055f, 0.01f, 0.105f, -0.025f, 0.045f, 0.116f, blk, light);
-		box(q, ms.peek(), 0.025f, 0.01f, 0.105f, 0.055f, 0.045f, 0.116f, blk, light);
-		ms.pop();
-	}
+	private static final Identifier TEX_CREEPER = Identifier.ofVanilla("textures/entity/creeper/creeper.png");
+	private static final Identifier TEX_WOLF = Identifier.ofVanilla("textures/entity/wolf/wolf.png");
+	private static final Identifier TEX_WOLF_COLLAR = Identifier.ofVanilla("textures/entity/wolf/wolf_collar.png");
+	private static final Identifier TEX_ENDERMAN = Identifier.ofVanilla("textures/entity/enderman/enderman.png");
+	private static final Identifier TEX_ENDERMAN_EYES = Identifier.ofVanilla("textures/entity/enderman/enderman_eyes.png");
+	private static final Identifier TEX_IRON_GOLEM = Identifier.ofVanilla("textures/entity/iron_golem/iron_golem.png");
+	private static final Identifier TEX_BEE = Identifier.ofVanilla("textures/entity/bee/bee.png");
+	private static final Identifier TEX_AXOLOTL = Identifier.ofVanilla("textures/entity/axolotl/axolotl_lucy.png");
 
-	private static void drawWolf(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
-		int fur = 0xFFE2E0DB, mane = 0xFFC7C4BE, dark = 0xFF282628, collar = 0xFFE03838, nose = 0xFF1A1A1E;
+	private static void drawCreeper(WorldRenderContext ctx, MatrixStack ms, float t, float walk, float spd, int light) {
+		VertexConsumer q = ctx.consumers().getBuffer(RenderLayers.entityCutoutNoCull(TEX_CREEPER));
+		float u = 0.026f; // exact Minecraft Creeper proportions (64x32 texture)
 		float legSwing = (float) Math.sin(walk) * 0.65f * spd;
+		// 4 legs (4x6x4, UV 0,16)
 		for (int sx = -1; sx <= 1; sx += 2) {
 			for (int sz = -1; sz <= 1; sz += 2) {
 				ms.push();
-				ms.translate(sx * 0.065f, 0.15f, sz * 0.13f);
+				ms.translate(sx * 2f * u, 6f * u, sz * 4f * u);
 				ms.multiply(new Quaternionf().rotateX((sx * sz > 0 ? legSwing : -legSwing)));
-				box(q, ms.peek(), -0.032f, -0.15f, -0.032f, 0.032f, 0f, 0.032f, fur, light);
+				texBox(q, ms.peek(), -2f * u, -6f * u, -2f * u, 4f * u, 6f * u, 4f * u, 64f, 32f, 0, 16, 4, 6, 4, light);
 				ms.pop();
 			}
 		}
-		box(q, ms.peek(), -0.095f, 0.14f, -0.18f, 0.095f, 0.30f, 0.07f, fur, light);
-		box(q, ms.peek(), -0.115f, 0.13f, 0.04f, 0.115f, 0.32f, 0.18f, mane, light);
-		box(q, ms.peek(), -0.102f, 0.14f, 0.16f, 0.102f, 0.30f, 0.21f, collar, light);
+		// Torso (8x12x4, UV 16,16)
+		texBox(q, ms.peek(), -4f * u, 6f * u, -2f * u, 8f * u, 12f * u, 4f * u, 64f, 32f, 16, 16, 8, 12, 4, light);
+		// Head (8x8x8, UV 0,0)
 		ms.push();
-		ms.translate(0f, 0.24f, -0.18f);
-		ms.multiply(new Quaternionf().rotateX(-0.55f).rotateY((float) Math.sin(t * 7.5f) * 0.45f));
-		box(q, ms.peek(), -0.035f, -0.035f, -0.20f, 0.035f, 0.035f, 0f, mane, light);
-		ms.pop();
-		ms.push();
-		ms.translate(0f, 0.24f, 0.22f);
-		ms.multiply(new Quaternionf().rotateZ((float) Math.sin(t * 1.6f) * 0.14f));
-		box(q, ms.peek(), -0.09f, -0.08f, -0.04f, 0.09f, 0.09f, 0.11f, fur, light);
-		box(q, ms.peek(), -0.045f, -0.075f, 0.10f, 0.045f, -0.01f, 0.19f, fur, light);
-		box(q, ms.peek(), -0.024f, -0.04f, 0.185f, 0.024f, -0.012f, 0.20f, nose, light);
-		box(q, ms.peek(), -0.085f, 0.09f, 0.0f, -0.04f, 0.15f, 0.04f, mane, light);
-		box(q, ms.peek(), 0.04f, 0.09f, 0.0f, 0.085f, 0.15f, 0.04f, mane, light);
-		box(q, ms.peek(), -0.068f, 0.01f, 0.108f, -0.035f, 0.04f, 0.118f, dark, light);
-		box(q, ms.peek(), 0.035f, 0.01f, 0.108f, 0.068f, 0.04f, 0.118f, dark, light);
+		ms.translate(0f, 18f * u, 0f);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.3f) * 0.18f));
+		texBox(q, ms.peek(), -4f * u, 0f, -4f * u, 8f * u, 8f * u, 8f * u, 64f, 32f, 0, 0, 8, 8, 8, light);
 		ms.pop();
 	}
 
-	private static void drawEnderman(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
-		int blk = 0xFF141418, dark = 0xFF1F1F26, eye = 0xFFE66BFF, eyeCore = 0xFFFFCCFF;
+	private static void drawWolf(WorldRenderContext ctx, MatrixStack ms, float t, float walk, float spd, int light) {
+		VertexConsumer q = ctx.consumers().getBuffer(RenderLayers.entityCutoutNoCull(TEX_WOLF));
+		float u = 0.028f; // exact Minecraft Wolf proportions (64x32 texture)
+		float legSwing = (float) Math.sin(walk) * 0.68f * spd;
+		// 4 legs (2x8x2, UV 0,18)
+		float[] lx = {-2f, 2f, -2f, 2f};
+		float[] lz = {-6f, -6f, 4f, 4f};
+		for (int i = 0; i < 4; i++) {
+			ms.push();
+			ms.translate(lx[i] * u, 8f * u, lz[i] * u);
+			ms.multiply(new Quaternionf().rotateX((i == 0 || i == 3 ? legSwing : -legSwing)));
+			texBox(q, ms.peek(), -1f * u, -8f * u, -1f * u, 2f * u, 8f * u, 2f * u, 64f, 32f, 0, 18, 2, 8, 2, light);
+			ms.pop();
+		}
+		// Back body (6x9x6 rotated 90deg along Z, UV 18,14)
+		ms.push();
+		ms.translate(0f, 10f * u, -2f * u);
+		ms.multiply(new Quaternionf().rotateX((float) (Math.PI * 0.5)));
+		texBox(q, ms.peek(), -3f * u, -4.5f * u, -3f * u, 6f * u, 9f * u, 6f * u, 64f, 32f, 18, 14, 6, 9, 6, light);
+		ms.pop();
+		// Upper mane (8x6x7 rotated 90deg along Z, UV 21,0)
+		ms.push();
+		ms.translate(0f, 10f * u, 4.5f * u);
+		ms.multiply(new Quaternionf().rotateX((float) (Math.PI * 0.5)));
+		texBox(q, ms.peek(), -4f * u, -3f * u, -3.5f * u, 8f * u, 6f * u, 7f * u, 64f, 32f, 21, 0, 8, 6, 7, light);
+		ms.pop();
+		// Red tamed collar overlay!
+		VertexConsumer colVc = ctx.consumers().getBuffer(RenderLayers.entityTranslucent(TEX_WOLF_COLLAR));
+		ms.push();
+		ms.translate(0f, 10f * u, 4.5f * u);
+		ms.multiply(new Quaternionf().rotateX((float) (Math.PI * 0.5)));
+		texBoxColor(colVc, ms.peek(), -4.12f * u, -3.12f * u, -3.62f * u, 8.24f * u, 6.24f * u, 7.24f * u, 64f, 32f, 21, 0, 8, 6, 7, 0xFFE63939, light);
+		ms.pop();
+		// Wagging tail (2x8x2, UV 9,18)
+		ms.push();
+		ms.translate(0f, 11f * u, -6.5f * u);
+		ms.multiply(new Quaternionf().rotateX(-1.15f).rotateY((float) Math.sin(t * 7.2f) * 0.42f));
+		texBox(q, ms.peek(), -1f * u, -8f * u, -1f * u, 2f * u, 8f * u, 2f * u, 64f, 32f, 9, 18, 2, 8, 2, light);
+		ms.pop();
+		// Head (6x6x4, UV 0,0) + snout (3x3x4, UV 0,10) + ears (2x2x1, UV 16,14)
+		ms.push();
+		ms.translate(0f, 10.5f * u, 8f * u);
+		ms.multiply(new Quaternionf().rotateZ((float) Math.sin(t * 1.5f) * 0.14f));
+		texBox(q, ms.peek(), -3f * u, -3f * u, -1f * u, 6f * u, 6f * u, 4f * u, 64f, 32f, 0, 0, 6, 6, 4, light);
+		texBox(q, ms.peek(), -1.5f * u, -3f * u, 3f * u, 3f * u, 3f * u, 4f * u, 64f, 32f, 0, 10, 3, 3, 4, light);
+		texBox(q, ms.peek(), -3f * u, 3f * u, 0f, 2f * u, 2f * u, 1f * u, 64f, 32f, 16, 14, 2, 2, 1, light);
+		texBox(q, ms.peek(), 1f * u, 3f * u, 0f, 2f * u, 2f * u, 1f * u, 64f, 32f, 16, 14, 2, 2, 1, light);
+		ms.pop();
+	}
+
+	private static void drawEnderman(WorldRenderContext ctx, MatrixStack ms, float t, float walk, float spd, int light) {
+		VertexConsumer q = ctx.consumers().getBuffer(RenderLayers.entityCutoutNoCull(TEX_ENDERMAN));
+		VertexConsumer eyes = ctx.consumers().getBuffer(RenderLayers.entityTranslucent(TEX_ENDERMAN_EYES));
+		float u = 0.0175f; // exact tall Minecraft Enderman proportions (64x32 texture)
 		float legSwing = (float) Math.sin(walk) * 0.55f * spd;
+		// Long legs (2x30x2, UV 56,0)
 		for (int s = -1; s <= 1; s += 2) {
 			ms.push();
-			ms.translate(s * 0.055f, 0.42f, 0f);
+			ms.translate(s * 2f * u, 30f * u, 0f);
 			ms.multiply(new Quaternionf().rotateX(s * legSwing));
-			box(q, ms.peek(), -0.026f, -0.42f, -0.026f, 0.026f, 0f, 0.026f, blk, light);
+			texBox(q, ms.peek(), -1f * u, -30f * u, -1f * u, 2f * u, 30f * u, 2f * u, 64f, 32f, 56, 0, 2, 30, 2, light);
 			ms.pop();
 		}
-		box(q, ms.peek(), -0.09f, 0.42f, -0.045f, 0.09f, 0.66f, 0.045f, blk, light);
+		// Torso (8x12x4, UV 32,16)
+		texBox(q, ms.peek(), -4f * u, 30f * u, -2f * u, 8f * u, 12f * u, 4f * u, 64f, 32f, 32, 16, 8, 12, 4, light);
+		// Long arms (2x30x2, UV 56,0)
 		for (int s = -1; s <= 1; s += 2) {
 			ms.push();
-			ms.translate(s * 0.115f, 0.63f, 0f);
-			ms.multiply(new Quaternionf().rotateX(-0.55f + (float) Math.sin(t * 2f) * 0.06f));
-			box(q, ms.peek(), -0.022f, -0.34f, -0.022f, 0.022f, 0f, 0.022f, blk, light);
+			ms.translate(s * 5f * u, 40f * u, 0f);
+			ms.multiply(new Quaternionf().rotateX(-s * legSwing * 0.7f));
+			texBox(q, ms.peek(), -1f * u, -28f * u, -1f * u, 2f * u, 30f * u, 2f * u, 64f, 32f, 56, 0, 2, 30, 2, light);
 			ms.pop();
 		}
-		box(q, ms.peek(), -0.08f, 0.34f, 0.14f, 0.08f, 0.46f, 0.30f, 0xFF7D583A, light);
-		box(q, ms.peek(), -0.082f, 0.45f, 0.138f, 0.082f, 0.50f, 0.302f, 0xFF56A842, light);
+		// Head (8x8x8, UV 0,0) + glowing vanilla Enderman eyes overlay!
 		ms.push();
-		ms.translate(0f, 0.66f, 0f);
+		ms.translate(0f, 42f * u, 0f);
 		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.2f) * 0.16f));
-		box(q, ms.peek(), -0.105f, 0f, -0.105f, 0.105f, 0.21f, 0.105f, dark, light);
-		box(q, ms.peek(), -0.09f, 0.075f, 0.102f, -0.02f, 0.105f, 0.112f, eye, FULL_BRIGHT);
-		box(q, ms.peek(), 0.02f, 0.075f, 0.102f, 0.09f, 0.105f, 0.112f, eye, FULL_BRIGHT);
-		box(q, ms.peek(), -0.065f, 0.08f, 0.108f, -0.042f, 0.10f, 0.116f, eyeCore, FULL_BRIGHT);
-		box(q, ms.peek(), 0.042f, 0.08f, 0.108f, 0.065f, 0.10f, 0.116f, eyeCore, FULL_BRIGHT);
+		texBox(q, ms.peek(), -4f * u, 0f, -4f * u, 8f * u, 8f * u, 8f * u, 64f, 32f, 0, 0, 8, 8, 8, light);
+		texBox(eyes, ms.peek(), -4.08f * u, -0.08f * u, -4.08f * u, 8.16f * u, 8.16f * u, 8.16f * u, 64f, 32f, 0, 0, 8, 8, 8, FULL_BRIGHT);
 		ms.pop();
 	}
 
-	private static void drawIronGolem(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
-		int iron = 0xFFDAD4CC, dark = 0xFFB0AAA0, vine = 0xFF4C8A3D, eye = 0xFFC82A2A;
+	private static void drawIronGolem(WorldRenderContext ctx, MatrixStack ms, float t, float walk, float spd, int light) {
+		VertexConsumer q = ctx.consumers().getBuffer(RenderLayers.entityCutoutNoCull(TEX_IRON_GOLEM));
+		float u = 0.0185f; // exact Minecraft Iron Golem proportions (128x128 texture)
 		float legSwing = (float) Math.sin(walk) * 0.48f * spd;
-		for (int s = -1; s <= 1; s += 2) {
-			ms.push();
-			ms.translate(s * 0.095f, 0.26f, 0f);
-			ms.multiply(new Quaternionf().rotateX(s * legSwing));
-			box(q, ms.peek(), -0.06f, -0.26f, -0.06f, 0.06f, 0f, 0.06f, dark, light);
-			ms.pop();
-		}
-		box(q, ms.peek(), -0.11f, 0.26f, -0.07f, 0.11f, 0.36f, 0.07f, dark, light);
-		box(q, ms.peek(), -0.19f, 0.36f, -0.11f, 0.19f, 0.62f, 0.11f, iron, light);
-		box(q, ms.peek(), -0.18f, 0.48f, 0.106f, -0.06f, 0.61f, 0.116f, vine, light);
-		for (int s = -1; s <= 1; s += 2) {
-			ms.push();
-			ms.translate(s * 0.235f, 0.59f, 0f);
-			ms.multiply(new Quaternionf().rotateX(s == 1 ? -0.62f : -legSwing * 0.7f));
-			box(q, ms.peek(), -0.052f, -0.34f, -0.055f, 0.052f, 0.02f, 0.055f, iron, light);
-			if (s == 1) {
-				box(q, ms.peek(), -0.012f, -0.35f, 0.05f, 0.012f, -0.24f, 0.074f, vine, light);
-				box(q, ms.peek(), -0.038f, -0.26f, 0.03f, 0.038f, -0.19f, 0.095f, 0xFFE82E3A, light);
-			}
-			ms.pop();
-		}
-		box(q, ms.peek(), -0.095f, 0.62f, -0.09f, 0.095f, 0.80f, 0.11f, iron, light);
-		box(q, ms.peek(), -0.025f, 0.62f, 0.11f, 0.025f, 0.70f, 0.15f, dark, light);
-		box(q, ms.peek(), -0.07f, 0.72f, 0.108f, -0.035f, 0.745f, 0.118f, eye, FULL_BRIGHT);
-		box(q, ms.peek(), 0.035f, 0.72f, 0.108f, 0.07f, 0.745f, 0.118f, eye, FULL_BRIGHT);
+		// Left & Right legs (6x16x5, UV 37,0 and 60,0)
+		ms.push();
+		ms.translate(-4.5f * u, 16f * u, 0f);
+		ms.multiply(new Quaternionf().rotateX(legSwing));
+		texBox(q, ms.peek(), -3f * u, -16f * u, -2.5f * u, 6f * u, 16f * u, 5f * u, 128f, 128f, 37, 0, 6, 16, 5, light);
+		ms.pop();
+		ms.push();
+		ms.translate(4.5f * u, 16f * u, 0f);
+		ms.multiply(new Quaternionf().rotateX(-legSwing));
+		texBox(q, ms.peek(), -3f * u, -16f * u, -2.5f * u, 6f * u, 16f * u, 5f * u, 128f, 128f, 60, 0, 6, 16, 5, light);
+		ms.pop();
+		// Waist (9x5x6, UV 0,70) + Massive Chest with vines (18x12x11, UV 0,40)
+		texBox(q, ms.peek(), -4.5f * u, 16f * u, -3f * u, 9f * u, 5f * u, 6f * u, 128f, 128f, 0, 70, 9, 5, 6, light);
+		texBox(q, ms.peek(), -9f * u, 21f * u, -5.5f * u, 18f * u, 12f * u, 11f * u, 128f, 128f, 0, 40, 18, 12, 11, light);
+		// Long Iron Arms (4x30x6, UV 60,21 & 60,58)
+		ms.push();
+		ms.translate(-11f * u, 31f * u, 0f);
+		ms.multiply(new Quaternionf().rotateX(-legSwing * 0.7f));
+		texBox(q, ms.peek(), -2f * u, -28f * u, -3f * u, 4f * u, 30f * u, 6f * u, 128f, 128f, 60, 21, 4, 30, 6, light);
+		ms.pop();
+		ms.push();
+		ms.translate(11f * u, 31f * u, 0f);
+		ms.multiply(new Quaternionf().rotateX(legSwing * 0.7f));
+		texBox(q, ms.peek(), -2f * u, -28f * u, -3f * u, 4f * u, 30f * u, 6f * u, 128f, 128f, 60, 58, 4, 30, 6, light);
+		ms.pop();
+		// Head (8x10x8, UV 0,0) + Nose (2x4x2, UV 24,0)
+		ms.push();
+		ms.translate(0f, 33f * u, 2f * u);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.1f) * 0.14f));
+		texBox(q, ms.peek(), -4f * u, 0f, -4f * u, 8f * u, 10f * u, 8f * u, 128f, 128f, 0, 0, 8, 10, 8, light);
+		texBox(q, ms.peek(), -1f * u, -2f * u, 4f * u, 2f * u, 4f * u, 2f * u, 128f, 128f, 24, 0, 2, 4, 2, light);
+		ms.pop();
 	}
 
-	private static void drawBee(VertexConsumer q, VertexConsumer trans, MatrixStack ms, float t, int light) {
-		int yel = 0xFFF5C431, brn = 0xFF3A2416, eye = 0xFF1A1A22, wing = 0xB8EAF6FF;
-		box(q, ms.peek(), -0.11f, -0.09f, -0.16f, 0.11f, 0.10f, 0.16f, yel, light);
-		box(q, ms.peek(), -0.114f, -0.094f, -0.03f, 0.114f, 0.104f, 0.04f, brn, light);
-		box(q, ms.peek(), -0.114f, -0.094f, -0.14f, 0.114f, 0.104f, -0.08f, brn, light);
-		box(q, ms.peek(), -0.112f, -0.092f, -0.162f, 0.112f, 0.102f, -0.13f, brn, light);
-		box(q, ms.peek(), -0.09f, -0.01f, 0.156f, -0.045f, 0.055f, 0.168f, eye, light);
-		box(q, ms.peek(), 0.045f, -0.01f, 0.156f, 0.09f, 0.055f, 0.168f, eye, light);
-		box(q, ms.peek(), -0.06f, 0.04f, 0.16f, -0.04f, 0.07f, 0.24f, brn, light);
-		box(q, ms.peek(), 0.04f, 0.04f, 0.16f, 0.06f, 0.07f, 0.24f, brn, light);
-		float flap = (float) Math.sin(t * 32f) * 0.65f;
-		for (int s = -1; s <= 1; s += 2) {
-			ms.push();
-			ms.translate(s * 0.06f, 0.105f, 0.02f);
-			ms.multiply(new Quaternionf().rotateZ(s * (0.25f + flap)));
-			box(trans, ms.peek(), 0f, -0.006f, -0.09f, s * 0.22f, 0.006f, 0.07f, wing, FULL_BRIGHT);
-			ms.pop();
+	private static void drawBee(WorldRenderContext ctx, MatrixStack ms, float t, int light) {
+		VertexConsumer q = ctx.consumers().getBuffer(RenderLayers.entityCutoutNoCull(TEX_BEE));
+		VertexConsumer tr = ctx.consumers().getBuffer(RenderLayers.entityTranslucent(TEX_BEE));
+		float u = 0.032f; // exact Minecraft Bee proportions (64x64 texture)
+		// Body (7x7x10, UV 0,0)
+		texBox(q, ms.peek(), -3.5f * u, -3.5f * u, -5f * u, 7f * u, 7f * u, 10f * u, 64f, 64f, 0, 0, 7, 7, 10, light);
+		// Antennae (1x2x3, UV 2,0 & 2,3)
+		texBox(q, ms.peek(), -2.5f * u, 1.5f * u, 5f * u, 1f * u, 2f * u, 3f * u, 64f, 64f, 2, 0, 1, 2, 3, light);
+		texBox(q, ms.peek(), 1.5f * u, 1.5f * u, 5f * u, 1f * u, 2f * u, 3f * u, 64f, 64f, 2, 3, 1, 2, 3, light);
+		// 3 pairs of little legs under body
+		for (int i = -1; i <= 1; i++) {
+			texBox(q, ms.peek(), -2.5f * u, -5.5f * u, (i * 2.5f) * u, 5f * u, 2f * u, 0.5f * u, 64f, 64f, 26, 1 + (i + 1) * 2, 5, 2, 1, light);
 		}
+		// Translucent flapping vanilla Bee wings!
+		float flap = (float) Math.sin(t * 34f) * 0.62f;
+		ms.push();
+		ms.translate(-1.5f * u, 3.6f * u, 1.5f * u);
+		ms.multiply(new Quaternionf().rotateZ(-(0.20f + flap)));
+		texBox(tr, ms.peek(), -9f * u, 0f, -3f * u, 9f * u, 0.2f * u, 6f * u, 64f, 64f, 0, 18, 9, 0.2f, 6, light);
+		ms.pop();
+		ms.push();
+		ms.translate(1.5f * u, 3.6f * u, 1.5f * u);
+		ms.multiply(new Quaternionf().rotateZ(0.20f + flap));
+		texBox(tr, ms.peek(), 0f, 0f, -3f * u, 9f * u, 0.2f * u, 6f * u, 64f, 64f, 0, 18, 9, 0.2f, 6, light);
+		ms.pop();
 	}
 
-	private static void drawAxolotl(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
-		int pink = 0xFFFFB2DC, deep = 0xFFE36AA8, eye = 0xFF1F1624;
-		float w = (float) Math.sin(walk) * 0.5f * spd;
-		box(q, ms.peek(), -0.095f, 0.04f, -0.15f, 0.095f, 0.14f, 0.12f, pink, light);
+	private static void drawAxolotl(WorldRenderContext ctx, MatrixStack ms, float t, float walk, float spd, int light) {
+		VertexConsumer q = ctx.consumers().getBuffer(RenderLayers.entityCutoutNoCull(TEX_AXOLOTL));
+		float u = 0.025f; // exact Minecraft Axolotl proportions (64x64 texture)
+		float w = (float) Math.sin(walk) * 0.55f * spd;
+		// Body (8x4x10, UV 0,11)
+		texBox(q, ms.peek(), -4f * u, 2f * u, -5f * u, 8f * u, 4f * u, 10f * u, 64f, 64f, 0, 11, 8, 4, 10, light);
+		// Dorsal fin (0.3x4x9, UV 2,17)
+		texBox(q, ms.peek(), -0.15f * u, 6f * u, -4.5f * u, 0.3f * u, 3f * u, 9f * u, 64f, 64f, 2, 17, 0.3f, 3, 9, light);
+		// 4 legs (3x5x0.5, UV 2,13)
 		for (int sx = -1; sx <= 1; sx += 2) {
 			for (int sz = -1; sz <= 1; sz += 2) {
 				ms.push();
-				ms.translate(sx * 0.09f, 0.06f, sz * 0.09f);
+				ms.translate(sx * 4f * u, 2.5f * u, sz * 3.5f * u);
 				ms.multiply(new Quaternionf().rotateY(sx * sz * w));
-				box(q, ms.peek(), 0f, -0.06f, -0.024f, sx * 0.07f, 0.01f, 0.024f, deep, light);
+				texBox(q, ms.peek(), sx > 0 ? 0f : -3f * u, -2.5f * u, -0.5f * u, 3f * u, 2.5f * u, 1f * u, 64f, 64f, 2, 13, 3, 5, 1, light);
 				ms.pop();
 			}
 		}
+		// Tail fin (0.3x5x12, UV 2,19)
 		ms.push();
-		ms.translate(0f, 0.09f, -0.15f);
-		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 6.5f) * 0.35f));
-		box(q, ms.peek(), -0.014f, -0.055f, -0.24f, 0.014f, 0.065f, 0f, deep, light);
+		ms.translate(0f, 4f * u, -5f * u);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 6.5f) * 0.34f));
+		texBox(q, ms.peek(), -0.15f * u, -2.5f * u, -12f * u, 0.3f * u, 5f * u, 12f * u, 64f, 64f, 2, 19, 0.3f, 5, 12, light);
 		ms.pop();
-		box(q, ms.peek(), -0.12f, 0.04f, 0.11f, 0.12f, 0.165f, 0.26f, pink, light);
-		box(q, ms.peek(), -0.085f, 0.08f, 0.256f, -0.05f, 0.115f, 0.266f, eye, light);
-		box(q, ms.peek(), 0.05f, 0.08f, 0.256f, 0.085f, 0.115f, 0.266f, eye, light);
-		box(q, ms.peek(), -0.20f, 0.05f, 0.15f, -0.12f, 0.17f, 0.18f, deep, light);
-		box(q, ms.peek(), 0.12f, 0.05f, 0.15f, 0.20f, 0.17f, 0.18f, deep, light);
-		box(q, ms.peek(), -0.10f, 0.165f, 0.15f, 0.10f, 0.22f, 0.18f, deep, light);
+		// Head (8x5x5, UV 0,1) + Top/Left/Right feathery gills (UV 3,37 / 0,40 / 11,40)
+		ms.push();
+		ms.translate(0f, 4f * u, 5f * u);
+		ms.multiply(new Quaternionf().rotateY((float) Math.sin(t * 1.6f) * 0.14f));
+		texBox(q, ms.peek(), -4f * u, -2.2f * u, 0f, 8f * u, 5f * u, 5f * u, 64f, 64f, 0, 1, 8, 5, 5, light);
+		texBox(q, ms.peek(), -4f * u, 2.8f * u, 1.5f * u, 8f * u, 3f * u, 0.3f * u, 64f, 64f, 3, 37, 8, 3, 0.3f, light);
+		texBox(q, ms.peek(), -7f * u, -2.2f * u, 1.5f * u, 3f * u, 7f * u, 0.3f * u, 64f, 64f, 0, 40, 3, 7, 0.3f, light);
+		texBox(q, ms.peek(), 4f * u, -2.2f * u, 1.5f * u, 3f * u, 7f * u, 0.3f * u, 64f, 64f, 11, 40, 3, 7, 0.3f, light);
+		ms.pop();
 	}
 
 	private static void drawIsraelCompanion(VertexConsumer q, MatrixStack ms, float t, float walk, float spd, int light) {
@@ -1331,6 +1375,49 @@ public final class CompanionRenderer {
 			x1, y1, z1, (u + ud + uw) / S, v / S,
 			x2, y1, z1, (u + ud + uw + uw) / S, v / S,
 			x2, y1, z2, (u + ud + uw + uw) / S, (v + ud) / S);
+	}
+
+	private static void texBox(VertexConsumer q, Entry e, float x, float y, float z, float w, float h, float d,
+	                           float tw, float th, float u, float v, float uw, float uh, float ud, int light) {
+		texBoxColor(q, e, x, y, z, w, h, d, tw, th, u, v, uw, uh, ud, 0xFFFFFFFF, light);
+	}
+
+	private static void texBoxColor(VertexConsumer q, Entry e, float x, float y, float z, float w, float h, float d,
+	                                float tw, float th, float u, float v, float uw, float uh, float ud, int tint, int light) {
+		float x1 = x, y1 = y, z1 = z, x2 = x + w, y2 = y + h, z2 = z + d;
+		int frontC = tint;
+		int sideC = shade(tint, 0.88f);
+		int botC = shade(tint, 0.78f);
+		uvQuad(q, e, frontC, light, 0, 0, 1,
+			x1, y2, z2, (u + ud) / tw, (v + ud) / th,
+			x1, y1, z2, (u + ud) / tw, (v + ud + uh) / th,
+			x2, y1, z2, (u + ud + uw) / tw, (v + ud + uh) / th,
+			x2, y2, z2, (u + ud + uw) / tw, (v + ud) / th);
+		uvQuad(q, e, sideC, light, 0, 0, -1,
+			x2, y2, z1, (u + ud + uw + ud) / tw, (v + ud) / th,
+			x2, y1, z1, (u + ud + uw + ud) / tw, (v + ud + uh) / th,
+			x1, y1, z1, (u + ud + uw + ud + uw) / tw, (v + ud + uh) / th,
+			x1, y2, z1, (u + ud + uw + ud + uw) / tw, (v + ud) / th);
+		uvQuad(q, e, sideC, light, -1, 0, 0,
+			x1, y2, z1, u / tw, (v + ud) / th,
+			x1, y1, z1, u / tw, (v + ud + uh) / th,
+			x1, y1, z2, (u + ud) / tw, (v + ud + uh) / th,
+			x1, y2, z2, (u + ud) / tw, (v + ud) / th);
+		uvQuad(q, e, sideC, light, 1, 0, 0,
+			x2, y2, z2, (u + ud + uw) / tw, (v + ud) / th,
+			x2, y1, z2, (u + ud + uw) / tw, (v + ud + uh) / th,
+			x2, y1, z1, (u + ud + uw + ud) / tw, (v + ud + uh) / th,
+			x2, y2, z1, (u + ud + uw + ud) / tw, (v + ud) / th);
+		uvQuad(q, e, frontC, light, 0, 1, 0,
+			x1, y2, z1, (u + ud) / tw, v / th,
+			x1, y2, z2, (u + ud) / tw, (v + ud) / th,
+			x2, y2, z2, (u + ud + uw) / tw, (v + ud) / th,
+			x2, y2, z1, (u + ud + uw) / tw, v / th);
+		uvQuad(q, e, botC, light, 0, -1, 0,
+			x1, y1, z2, (u + ud + uw) / tw, (v + ud) / th,
+			x1, y1, z1, (u + ud + uw) / tw, v / th,
+			x2, y1, z1, (u + ud + uw + uw) / tw, v / th,
+			x2, y1, z2, (u + ud + uw + uw) / tw, (v + ud) / th);
 	}
 
 	private static void uvQuad(VertexConsumer q, Entry e, int c, int light, float nx, float ny, float nz,

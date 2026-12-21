@@ -76,6 +76,14 @@ public class InterfaceModule extends Module {
    public final BoolSetting liquidGlass = this.add(new BoolSetting("liquid_glass", "Жидкое стекло (Liquid Glass) на всех темах", true))
       .visibleWhen(() -> this.smoothShapes.on() && !this.legacyCollection());
    public final BoolSetting smoothFont = this.add(new BoolSetting("smooth_font", "Гладкий шрифт во всей игре", true)).visibleWhen(() -> this.smoothShapes.on());
+   public final ModeSetting smoothFontVariant = this.add(
+         new ModeSetting("smooth_font_variant", "Шрифт (только в стиле Гладкий)", 0, dev.starfall.client.util.CustomSmoothFont.VARIANT_NAMES)
+      )
+      .visibleWhen(this::smoothFontActive);
+   public final ActionSetting customFontPick = this.add(
+         new ActionSetting("custom_font_pick", "Загрузить свой шрифт (.ttf / .otf)", "Выбрать из Проводника", dev.starfall.client.util.CustomSmoothFont::chooseCustom)
+      )
+      .visibleWhen(this::smoothFontActive);
    public final BoolSetting glow = this.add(new BoolSetting("glow", "Свечение акцента", true));
    public final ModeSetting corners = this.add(new ModeSetting("corners", "Углы", 2, "Острые", "Мягкие", "Круглые"));
    public final SliderSetting panelOpacity = this.add(new SliderSetting("panel_opacity", "Непрозрачность панели", 60.0, 100.0, 1.0, 96.0, "%"));

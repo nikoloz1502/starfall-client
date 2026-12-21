@@ -25,6 +25,10 @@ public class SkinsModule extends Module {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		mc.setScreen(new SkinsScreen(mc.currentScreen));
 	}));
+	private final ActionSetting paintShield = add(new ActionSetting("paint_shield", "Нарисовать свой щит (пиксели)", "Редактор щита", () -> {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		mc.setScreen(new dev.starfall.client.gui.ShieldPainterScreen(mc.currentScreen));
+	}));
 	private final BoolSetting hit = add(new BoolSetting("hit", "Эффекты при ударе", true));
 	private final BoolSetting aura = add(new BoolSetting("aura", "Аура брони", true));
 	private final BoolSetting trail = add(new BoolSetting("trail", "След от крыльев", true));
@@ -66,6 +70,7 @@ public class SkinsModule extends Module {
 		if (material.equals("*")) choices.keySet().removeIf(k -> k.startsWith(kind.id + ":"));
 		choices.put(kind.id + ":" + material, skin);
 		if (kind == Kind.TOTEM) TotemSkin.refresh();
+		if (kind == Kind.SHIELD) dev.starfall.client.skins.CustomShieldSkin.refresh();
 		dev.starfall.client.social.Presence.notifyEmoteChanged();
 	}
 

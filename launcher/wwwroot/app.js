@@ -122,6 +122,38 @@ function themePatch(theme) {
     ? {LegacyTheme:theme, LegacyWallpaper:LEGACY_ACCENTS[theme] ? theme : "space"}
     : {Theme:theme, Wallpaper:THEME_WALLPAPER[theme] || "space"};
 }
+const SMOOTH_FONTS = {
+  inter: 'Inter, "Segoe UI", system-ui, -apple-system, sans-serif',
+  segoe: '"Segoe UI", system-ui, -apple-system, sans-serif',
+  calibri: '"Calibri", "Segoe UI", system-ui, sans-serif',
+  trebuchet: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
+  verdana: '"Verdana", "Segoe UI", system-ui, sans-serif',
+  georgia: '"Georgia", Cambria, serif',
+  consolas: '"Consolas", "Cascadia Mono", monospace',
+  custom: '"StarfallCustomFont", Inter, "Segoe UI", system-ui, sans-serif'
+};
+let customFontLoaded = false;
+function applyCustomFontFace(dataUrl) {
+  let st = $("#sf-custom-font-style");
+  if (!st) {
+    st = document.createElement("style");
+    st.id = "sf-custom-font-style";
+    document.head.appendChild(st);
+  }
+  st.textContent = dataUrl ? `@font-face { font-family: "StarfallCustomFont"; src: url("${dataUrl}"); font-display: swap; }` : "";
+  customFontLoaded = !!dataUrl;
+}
+async function ensureCustomFontLoaded() {
+  if (customFontLoaded) return;
+  try {
+    const info = await api("settings.customFontData");
+    if (info && info.dataUrl) {
+      applyCustomFontFace(info.dataUrl);
+      if (info.name && !S.CustomFontName) S.CustomFontName = info.name;
+    }
+  } catch {}
+}
+
 function applyLook() {
   const lang = S.Language === "auto" ? browserLanguage(navigator.language) : S.Language;
   LANG = lang;
@@ -133,6 +165,11 @@ function applyLook() {
   root.dataset.themePack = legacyCollection() ? "legacy" : "modern";
   root.dataset.themeArtwork = legacyArtwork ? "legacy" : "modern";
   root.dataset.style = S.Style === "pixel" ? "pixel" : "smooth";
+  if (S.Style !== "pixel") {
+    const sfKey = S.SmoothFont || "inter";
+    root.style.setProperty("--font-smooth", SMOOTH_FONTS[sfKey] || SMOOTH_FONTS.inter);
+    if (sfKey === "custom") ensureCustomFontLoaded();
+  }
   root.dataset.liquidGlass = (S.Style !== "pixel" && !legacyCollection() && (theme === "glass" || S.LiquidGlass !== false)) ? "on" : "off";
   root.dataset.nav = S.NavLayout === "top" ? "top" : "side";
   root.dataset.motion = S.ReduceMotion ? "reduce" : "full";
@@ -223,6 +260,14 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.5.0.0 · лаунчер 1.7.0.0 — 2D-вид 3D-меню, Редактор щита, Шрифты, Экранный питомец, Новогодние скины и Глобальный чат с группами", [
+    ["Новый вид 3D-меню «Как 2D-меню (Гладкое)»: теперь 3D-меню в мире рендерится как настоящее гладкое 2D-меню Starfall (скруглённые карточки, Liquid Glass, антиалиасинг 2× — переключаемо с классическим 3D-видом)", "New 2D-look 3D World Menu style: renders the exact sleek rounded-card & Liquid Glass 2D StarfallScreen on a crisp 2x anti-aliased 3D panel (toggleable with Classic 3D)"],
+    ["Уменьшен 3D-кристалл в эффекте убийства «Раскол кристалла 3D», а все 6 классических питомцев-мобов (Крипер, Волк, Эндермен, Железный голем, Пчела, Аксолотль) теперь выглядят точь-в-точь как в игре с ванильными текстурами Minecraft", "Shrunk the 3D crystal in Crystal Shatter kill effect and rebuilt all 6 classic Minecraft mob companions (Creeper, Wolf, Enderman, Iron Golem, Bee, Axolotl) with exact vanilla textures & proportions"],
+    ["Выбор гладкого шрифта (8 вариантов + загрузка собственного .ttf / .otf из Проводника без перезапуска!) добавлен и в клиенте, и в лаунчере — доступно только в стиле «Гладкий»", "Added Smooth Font selector (8 curated fonts + load any custom .ttf/.otf from Windows Explorer with live hot-swap!) in both Client and Launcher — strictly when Smooth style is enabled"],
+    ["Пиксельный редактор щита (Скины → Щит → «Нарисовать свой щит»): рисуй из пикселей 12×22 что угодно (кисть, заливка, пипетка, зеркало X, отмена Ctrl+Z, RGB, шаблоны) и сразу надевай в игре", "Added an in-game 12x22 Pixel Shield Painter (Skins -> Shield -> Draw Your Shield) with pencil, flood fill, eyedropper, Mirror-X, Undo, RGB sliders, templates & instant 1-click equip"],
+    ["Мини-питомец на экран (HUD → «Мини-питомец на экран»): 6 видов (Котёнок, Лисичка, Аксолотль, Панда, Пингвин, Мини-Крипер), которые гуляют по экрану, сидят, сворачиваются спать с Zzz и хрустят попкорном с крошками!", "Added an animated Screen Mini-Pet HUD with 6 cute variations (Kitten, Fox, Axolotl, Panda, Penguin, Mini Creeper) that walks, sits, curls up sleeping (Zzz), and eats popcorn with flying crumbs"],
+    ["8 новых скинов на тотемы (Санта, Снеговик, Пульсар, Аметист, Феникс, Кибер, Дракон, Ледяное сердце) + полный новогодний зимний набор скинов на ВСЁ (мечи, топоры, кирки, лопаты, мотыги, копья, булава, трезубец, лук, арбалет, щит, броня, элитры и тотемы)", "Added 8 brand-new Totem skins plus a full Festive New Year / Winter skin set across ALL 14 item, weapon, tool, armor, shield & elytra categories"],
+    ["Глобальный чат с друзьями и Групповые чаты (MQTT без /msg!): переписывайся с друзьями КОГДА УГОДНО (из главного меню, одиночки или между разными серверами), создавай группы с кодом SF-XXXX, приглашай друзей и общайся без ограничений", "Added always-on Global Friend Chat & Group Chats (pure MQTT, zero server /msg): chat anytime from Title Screen, Singleplayer, or across different servers, create groups with SF-XXXX codes, join by code & invite friends"]]],
   ["Starfall 1.4.9.0 · лаунчер 1.6.1.0 — Видимость скинов и питомцев друзей, Фикс шейдера Vanilla+ и Drag & Drop модов", [
     ["Теперь видны питомцы (компаньоны) друзей! Все 15 3D-компаньонов (включая Mini Me со скином друга, Мини-Пульсар, мобов Minecraft, Израильского компаньона и флаги Израиля) плавно ходят и летают рядом с друзьями — синхронизация идёт только через внешний MQTT без команд в чат", "Friends' companions are now visible! All 15 animated 3D pets (including Mini Me wearing your friend's skin, Mini Pulsar, Minecraft mobs, Israel companion & flags) follow them live over external MQTT with zero server chat messages"],
     ["Теперь видны скины оружия, брони, крыльев (элитр) И офлайн-скины персонажа друзей из лаунчера — с переключателями отправки и показа в модуле «Скины оружия и брони»", "Friends' weapon, armor, animated wing skins AND custom offline launcher player skins are now synced and visible live in multiplayer & LAN"],
@@ -1295,7 +1340,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.6.1.0";
+const DISTRIBUTION_VERSION = "1.7.0.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
@@ -1854,6 +1899,17 @@ function renderSettings() {
       ${row("Акцент", `<div class="swatches">${ACCENTS.map(c => `<button data-acc="${c}" class="${(S.Accent || "").toUpperCase() === c ? "sel" : ""}" style="background:${c}"></button>`).join("")}<label class="picker ${custom ? "sel" : ""}" title="${esc(T("Свой цвет"))}"><input type="color" id="acc-custom" value="${esc(S.Accent || "#5B8CFF")}"></label></div>`)}
       `}
       ${row("Стиль", seg("Style", [["smooth", "Гладкий"], ["pixel", "Пиксельный"]]), esc(T("Как в клиенте: плавные формы или пиксели")))}
+      ${S.Style === "pixel" ? "" : row("Шрифт (Гладкий)", sel("SmoothFont", [
+        ["inter", "Inter (Стандарт)"],
+        ["segoe", "Segoe UI (Чистый)"],
+        ["calibri", "Calibri (Мягкий)"],
+        ["trebuchet", "Trebuchet MS (Чёткий)"],
+        ["verdana", "Verdana (Широкий)"],
+        ["georgia", "Georgia (Книжный)"],
+        ["consolas", "Consolas (Техно)"],
+        ["custom", "Свой шрифт (.ttf / .otf)"]
+      ]), esc(T("Доступно только в стиле «Гладкий»")))}
+      ${S.Style === "pixel" ? "" : row("Свой шрифт из Проводника", `<button type="button" class="btn small" id="pick-custom-font">${esc(T("Загрузить (.ttf / .otf)…"))}</button>`, esc(S.CustomFontName ? (T("Загружен: ") + S.CustomFontName) : T("Выберите любой файл .ttf, .otf, .woff2 или .woff")))}
       ${S.Style === "pixel" || legacy ? "" : row("Жидкое стекло (Liquid Glass)", sw("LiquidGlass"), esc(T("Преломление iOS 26 и перетекающие кнопки на всех темах")))}
       ${row("Расположение кнопок", seg("NavLayout", [["side", "Сбоку"], ["top", "Сверху (как раньше)"]]), esc(T("Боковая панель или верхняя полоса навигации")))}
       ${row("Прозрачность панелей", range("PanelOpacity", 30, 100, 5, v => v + "%"))}
@@ -1985,6 +2041,19 @@ function renderSettings() {
   $("#pick-upd").onclick = async () => {
     const p = await api("settings.pickFolder", { start: S.UpdateFolder }).catch(fail);
     if (p) { await saveSettings({ UpdateFolder: p }); renderSettings(); }
+  };
+  if ($("#pick-custom-font")) $("#pick-custom-font").onclick = async () => {
+    try {
+      const res = await api("settings.pickFont");
+      if (res && res.dataUrl) {
+        applyCustomFontFace(res.dataUrl);
+        S.SmoothFont = "custom";
+        S.CustomFontName = res.name || "custom-font";
+        applyLook();
+        renderSettings();
+        toast(T("Шрифт загружен: ") + S.CustomFontName);
+      }
+    } catch (e) { fail(e); }
   };
   $("#upd-now").onclick = () => checkUpdates(false);
   $("#cf-link").onclick = () => api("open.url", { url: "https://console.curseforge.com/" });

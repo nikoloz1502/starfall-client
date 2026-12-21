@@ -588,27 +588,27 @@ public final class CustomEffectsRenderer {
 	}
 
 	// =========================================================================
-	// KILL 3: 3D CRYSTAL PRISM SHATTER
+	// KILL 3: 3D CRYSTAL PRISM SHATTER (compact, crisp proportions)
 	// =========================================================================
 	private static final class KillCrystalShatter extends VfxInstance {
 		final int col;
 		final List<Shard> shards;
 
 		KillCrystalShatter(Vec3d origin, float scale, int col) {
-			super(origin, scale, 1.35F);
+			super(origin, scale, 1.25F);
 			this.col = col;
-			this.shards = makeShards(32, 1.8F, 5.2F, 2.4F, 0.065F, 0.155F, col, 0xFFE8FAFF);
+			this.shards = makeShards(26, 1.15F, 3.2F, 1.55F, 0.036F, 0.082F, col, 0xFFE8FAFF);
 		}
 
 		@Override
 		void render(VertexConsumer solid, VertexConsumer trans, MatrixStack ms, float age, float t) {
 			if (t < 0.24F) {
-				// Rapidly crystallizing floating diamond octahedron before shatter
+				// Compact crystallizing diamond prism before shatter
 				float p = t / 0.24F;
-				float h = (0.95F * p) * scale;
-				float w = (0.48F * p) * scale;
+				float h = (0.48F * p) * scale;
+				float w = (0.24F * p) * scale;
 				ms.push();
-				ms.translate(0, 0.95F, 0);
+				ms.translate(0, 0.72F, 0);
 				ms.multiply(new Quaternionf().rotateY(age * 9f));
 				box(trans, ms.peek(), -w, -h, -w, w, h, w, Render.withAlpha(col, 175));
 				box(trans, ms.peek(), -w * 0.55F, -h * 1.15F, -w * 0.55F, w * 0.55F, h * 1.15F, w * 0.55F, Render.withAlpha(0xFFFFFFFF, 225));
@@ -617,7 +617,7 @@ public final class CustomEffectsRenderer {
 				float st = (t - 0.24F) / 0.76F;
 				float sage = age - 0.24F * duration;
 				float fade = 1f - st * st;
-				ring3D(trans, ms.peek(), 22, (0.4F + st * 2.6F) * scale, 0.11F * fade * scale, 0.85F, Render.withAlpha(col, Math.round(fade * 215)));
+				ring3D(trans, ms.peek(), 22, (0.22F + st * 1.45F) * scale, 0.065F * fade * scale, 0.72F, Render.withAlpha(col, Math.round(fade * 215)));
 				for (Shard sh : shards) {
 					float x = sh.vx * sage * scale;
 					float rawY = 0.95F + (sh.vy * sage - 6.4F * sage * sage) * scale;
