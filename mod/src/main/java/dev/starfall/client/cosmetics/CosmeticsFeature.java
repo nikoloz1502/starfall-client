@@ -75,8 +75,6 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
       RenderLayer transLayer = RenderLayers.entityTranslucent(Cosmetics.white());
       float time = (float)(System.currentTimeMillis() % 3600000L) / 1000.0F;
 
-      boolean smoothRender = set.style() == 1;
-
       // 1. Hat
       if (set.hat() != 0) {
          matrices.push();
@@ -85,11 +83,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          int hat = set.hat();
          int lt = (hat == 3 || hat == 11 || hat == 13) ? FULL_BRIGHT : light;
          float hatTime = hat == 11 ? time + (e.getId() % 97) * 1.37F : time;
-         RenderLayer hatLayer = (smoothRender || hat == 8 || hat == 11 || hat == 13) ? transLayer : solidLayer;
-         queue.submitCustom(matrices, hatLayer, (entry, vc) -> {
-            if (smoothRender) SmoothCosmeticsRenderer.renderHat(vc, entry, hat, lt, hatTime);
-            else hat(vc, entry, hat, lt, hatTime);
-         });
+         RenderLayer hatLayer = (hat == 8 || hat == 11 || hat == 13) ? transLayer : solidLayer;
+         queue.submitCustom(matrices, hatLayer, (entry, vc) -> hat(vc, entry, hat, lt, hatTime));
          matrices.pop();
       }
 
@@ -100,10 +95,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          int seed = e.getId();
          matrices.push();
          model.getRootPart().applyTransform(matrices);
-         queue.submitCustom(matrices, transLayer, (entry, vc) -> {
-            if (smoothRender) SmoothCosmeticsRenderer.renderAura(vc, entry, aura, density, seed, light, time);
-            else aura(vc, entry, aura, density, seed, light, time);
-         });
+         queue.submitCustom(matrices, transLayer, (entry, vc) -> aura(vc, entry, aura, density, seed, light, time));
          matrices.pop();
       }
 
@@ -112,7 +104,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          == dev.starfall.client.skins.WeaponSkins.Kind.ELYTRA;
       if (set.wings() != 0 && !elytra) {
          int wings = set.wings();
-         boolean translucentWing = (smoothRender || wings == 5 || wings == 7);
+         boolean translucentWing = (wings == 5 || wings == 7);
          RenderLayer wingLayer = translucentWing ? transLayer : solidLayer;
          boolean flying = player.isGliding() || player.getAbilities().flying;
          float phase = time * (flying ? 6.0F : 2.1F) + (e.getId() & 31) * 0.37F;
@@ -129,18 +121,6 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
          matrices.push();
          model.getRootPart().applyTransform(matrices);
          model.body.applyTransform(matrices);
-
-         if (smoothRender) {
-            queue.submitCustom(matrices, transLayer, (entry, vc) -> {
-               MatrixStack tmp = new MatrixStack();
-               tmp.peek().getPositionMatrix().set(entry.getPositionMatrix());
-               tmp.peek().getNormalMatrix().set(entry.getNormalMatrix());
-               SmoothCosmeticsRenderer.renderWingSide(tmp, vc, wings, -1, rootSweep, rootLift, midBend, tipBend, light, time);
-               SmoothCosmeticsRenderer.renderWingSide(tmp, vc, wings, 1, rootSweep, rootLift, midBend, tipBend, light, time);
-            });
-            matrices.pop();
-            return;
-         }
 
          for (int side = -1; side <= 1; side += 2) {
             final int s = side;
