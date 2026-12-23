@@ -37,7 +37,7 @@ public class WorldMenu3DModule extends Module {
 	}));
 
 	public WorldMenu3DModule() {
-		super("menu_3d", "3D-меню в мире", "Открывает меню Starfall прямо в 3D-мире (управление рукой, видно друзьям, масштаб, удалённое управление)", Category.VISUAL, true);
+		super("menu_3d", "3D-меню в мире", "Открывает меню Starfall прямо в 3D-мире (управление рукой, видно друзьям, масштаб, удалённое управление)", Category.CLIENT, true);
 	}
 
 	@Override

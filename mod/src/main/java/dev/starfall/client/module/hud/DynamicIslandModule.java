@@ -50,15 +50,49 @@ public final class DynamicIslandModule extends Module {
                int y = atEdge ? 0 : 6;
                int radius = ModuleManager.INTERFACE.smoothShapes.on() ? height / 2 : 0;
                int face = 0xF2080B14;
-               Render.shadow(ctx, x, y, width, height, radius, 0.9F);
-               if (dev.starfall.client.util.Theme.glow) {
-                  Render.glow(ctx, x, y, width, height, dev.starfall.client.util.Theme.accent, 0.28F);
+               int outlineCol = Render.withAlpha(dev.starfall.client.util.Theme.accent, 118);
+               if (atEdge) {
+                  // Attached notch at top edge: flat top, rounded bottom, matching U-outline & clean downward shadow!
+                  ctx.enableScissor(0, 0, sw, sh);
+                  try {
+                     // Soft bottom-only drop shadow (never bleeds above y=0 or clips unevenly!)
+                     int shPad = 3;
+                     for (int s = shPad; s >= 1; s--) {
+                        int sa = (int) (34 * (1.0f - (s - 1f) / (shPad + 1f)));
+                        int col = (sa << 24);
+                        Render.round(ctx, x - s, 0, width + s * 2, height + s + 1, col, Math.max(0, radius + s));
+                        if (radius > 0) ctx.fill(x - s, 0, x + width + s, Math.max(1, radius), col);
+                     }
+                     if (dev.starfall.client.util.Theme.glow) {
+                        Render.glow(ctx, x, 1, width, height, dev.starfall.client.util.Theme.accent, 0.22F);
+                     }
+                     // Body: flat top + rounded bottom
+                     Render.round(ctx, x, 0, width, height, face, radius);
+                     if (radius > 0) {
+                        ctx.fill(x, 0, x + width, radius, face);
+                     }
+                     // Exact U-shaped outline matching flat top + rounded bottom corners!
+                     int flatH = Math.max(1, height - radius);
+                     ctx.fill(x, 0, x + 1, flatH, outlineCol);
+                     ctx.fill(x + width - 1, 0, x + width, flatH, outlineCol);
+                  } finally {
+                     ctx.disableScissor();
+                  }
+                  // Lower rounded arc + bottom border clipped cleanly below flatH
+                  ctx.enableScissor(x - 1, Math.max(0, height - radius), x + width + 1, height + 2);
+                  try {
+                     Render.roundOutline(ctx, x, 0, width, height, outlineCol, radius);
+                  } finally {
+                     ctx.disableScissor();
+                  }
+               } else {
+                  Render.shadow(ctx, x, y, width, height, radius, 0.72F);
+                  if (dev.starfall.client.util.Theme.glow) {
+                     Render.glow(ctx, x, y, width, height, dev.starfall.client.util.Theme.accent, 0.28F);
+                  }
+                  Render.round(ctx, x, y, width, height, face, radius);
+                  Render.roundOutline(ctx, x, y, width, height, outlineCol, radius);
                }
-               Render.round(ctx, x, y, width, height, face, radius);
-               if (atEdge && radius > 0) {
-                  ctx.fill(x, y, x + width, y + radius, face);
-               }
-               Render.roundOutline(ctx, x, y, width, height, Render.withAlpha(dev.starfall.client.util.Theme.accent, 92), radius);
 
                TextRenderer font = MinecraftClient.getInstance().textRenderer;
                float pulse = 0.78F + 0.22F * (float)Math.sin(System.currentTimeMillis() / 420.0);

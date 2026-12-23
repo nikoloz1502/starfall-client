@@ -299,6 +299,13 @@ public final class Friends {
 		}
 		String text = GlobalChat.unb64(data);
 		if (text.isEmpty()) return;
+		List<Message> existing = chat(from);
+		if (!existing.isEmpty()) {
+			Message last = existing.get(existing.size() - 1);
+			if (!last.mine() && text.equals(last.text()) && Math.abs(System.currentTimeMillis() - last.time()) < 60_000L) {
+				return;
+			}
+		}
 		add(from, new Message(false, text, System.currentTimeMillis()));
 		boolean openNow = MinecraftClient.getInstance().currentScreen instanceof FriendsScreen fs && fs.isChatOpenWith(from);
 		if (!openNow) {

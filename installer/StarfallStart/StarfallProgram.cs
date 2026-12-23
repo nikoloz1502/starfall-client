@@ -1,11 +1,14 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -33,6 +36,7 @@ internal static class StarfallProgram
 	private static int Main(string[] args)
 	{
 		Application.EnableVisualStyles();
+		Application.SetCompatibleTextRenderingDefault(false);
 		ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 		string text = args.FirstOrDefault((string s) => s.StartsWith("--profile-dir=", StringComparison.Ordinal));
 		string profile = ((text == null) ? ExistingClient.DefaultProfile() : Path.GetFullPath(text.Substring(14)));
@@ -171,7 +175,7 @@ internal static class StarfallProgram
 		string text = Path.Combine(fullName, Guid.NewGuid().ToString("N") + ".exe");
 		try
 		{
-			Download(asset, text);
+			DownloadWithWindow(asset, text, "Обновление Starfall Launcher до " + newest);
 			ProcessStartInfo processStartInfo = new ProcessStartInfo(text, "--silent --launch --wait-pid=" + Process.GetCurrentProcess().Id + " " + QuotePathArgument("--target=", root) + " " + QuotePathArgument("--profile-dir=", profile));
 			processStartInfo.WorkingDirectory = fullName;
 			processStartInfo.UseShellExecute = false;
@@ -223,7 +227,7 @@ internal static class StarfallProgram
 		string text2 = Path.Combine(fullName, ".starfall-download-" + Guid.NewGuid().ToString("N"));
 		try
 		{
-			Download(asset, text2);
+			DownloadWithWindow(asset, text2, "Обновление Starfall Client до " + newest);
 			if (ExistingClient.Meta(text2) != newest)
 			{
 				throw new InvalidDataException("Версия клиента не совпадает с релизом.");
@@ -243,19 +247,136 @@ internal static class StarfallProgram
 		}
 	}
 
-	private static void Download(Asset asset, string file)
+	/// <summary>Shows a sleek dark Starfall progress window while downloading and verifying an automatic update.</summary>
+	private static void DownloadWithWindow(Asset asset, string file, string title)
 	{
+		Exception error = null;
+		using UpdateProgressForm dlg = new UpdateProgressForm(title);
+		dlg.Shown += (_, _) =>
+		{
+			Thread t = new Thread(() =>
+			{
+				try
+				{
+					Download(asset, file, (done, total, status) => dlg.SetProgress(done, total, status));
+				}
+				catch (Exception ex)
+				{
+					error = ex;
+				}
+				finally
+				{
+					try { dlg.BeginInvoke(new Action(dlg.Close)); } catch { }
+				}
+			}) { IsBackground = true };
+			t.Start();
+		};
+		Application.Run(dlg);
+		if (error != null) throw error;
+	}
+
+	private static void Download(Asset asset, string file, Action<long, long, string> progress)
+	{
+		progress?.Invoke(0, 0, "Подключение к серверу обновлений…");
 		using (WebResponse webResponse = Request(asset.browser_download_url, 15000).GetResponse())
 		{
+			long total = webResponse.ContentLength;
+			using Stream input = webResponse.GetResponseStream();
 			using FileStream destination = new FileStream(file, FileMode.CreateNew);
-			webResponse.GetResponseStream().CopyTo(destination);
+			byte[] buf = new byte[65536];
+			long done = 0;
+			int n;
+			long lastTick = 0;
+			while ((n = input.Read(buf, 0, buf.Length)) > 0)
+			{
+				destination.Write(buf, 0, n);
+				done += n;
+				long now = Environment.TickCount;
+				if (now - lastTick >= 60 || done == total)
+				{
+					lastTick = now;
+					string mbDone = (done / 1048576.0).ToString("0.0");
+					string status = total > 0
+						? $"Скачивание: {mbDone} / {(total / 1048576.0):0.0} МБ ({Math.Min(100, (int)(done * 100L / total))}%)"
+						: $"Скачивание: {mbDone} МБ…";
+					progress?.Invoke(done, total, status);
+				}
+			}
 		}
+		progress?.Invoke(1, 1, "Проверка целостности файла…");
 		using SHA256 sHA = SHA256.Create();
 		using FileStream inputStream = File.OpenRead(file);
 		string text = BitConverter.ToString(sHA.ComputeHash(inputStream)).Replace("-", "");
 		if (!text.Equals(asset.digest.Substring(7), StringComparison.OrdinalIgnoreCase))
 		{
 			throw new InvalidDataException("Контрольная сумма файла не совпадает.");
+		}
+		progress?.Invoke(1, 1, "Запуск обновления…");
+	}
+
+	private sealed class UpdateProgressForm : Form
+	{
+		private string statusText = "Подготовка к обновлению…";
+		private float fraction = 0f;
+		private readonly string heading;
+
+		public UpdateProgressForm(string heading)
+		{
+			this.heading = heading;
+			Text = "Starfall · Обновление";
+			FormBorderStyle = FormBorderStyle.None;
+			StartPosition = FormStartPosition.CenterScreen;
+			Size = new Size(420, 142);
+			BackColor = Color.FromArgb(11, 15, 25);
+			DoubleBuffered = true;
+			TopMost = true;
+			try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+		}
+
+		public void SetProgress(long done, long total, string status)
+		{
+			if (IsDisposed) return;
+			try
+			{
+				BeginInvoke(new Action(() =>
+				{
+					statusText = status;
+					fraction = total > 0 ? Math.Max(0f, Math.Min(1f, (float)done / total)) : 0f;
+					Invalidate();
+				}));
+			}
+			catch { }
+		}
+
+		protected override void OnPaint(PaintEventArgs e)
+		{
+			Graphics g = e.Graphics;
+			g.SmoothingMode = SmoothingMode.AntiAlias;
+			Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+			using (LinearGradientBrush bg = new LinearGradientBrush(r, Color.FromArgb(14, 20, 34), Color.FromArgb(9, 12, 20), 45f))
+				g.FillRectangle(bg, r);
+			using (Pen border = new Pen(Color.FromArgb(90, 124, 156, 255), 1.5f))
+				g.DrawRectangle(border, 1, 1, Width - 3, Height - 3);
+
+			using Font fBrand = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+			using Font fTitle = new Font("Segoe UI", 11.5f, FontStyle.Bold);
+			using Font fSub = new Font("Segoe UI", 9.2f, FontStyle.Regular);
+			using SolidBrush bAcc = new SolidBrush(Color.FromArgb(124, 156, 255));
+			using SolidBrush bTxt = new SolidBrush(Color.FromArgb(242, 245, 252));
+			using SolidBrush bSub = new SolidBrush(Color.FromArgb(156, 168, 196));
+
+			g.DrawString("✦ STARFALL UPDATER", fBrand, bAcc, 22, 18);
+			g.DrawString(heading, fTitle, bTxt, 22, 42);
+			g.DrawString(statusText, fSub, bSub, 22, 72);
+
+			// Progress track + smooth glowing gradient fill
+			Rectangle track = new Rectangle(22, 102, Width - 44, 12);
+			using (SolidBrush tb = new SolidBrush(Color.FromArgb(30, 38, 58)))
+				g.FillRectangle(tb, track);
+			int fillW = Math.Max(8, (int)(track.Width * fraction));
+			Rectangle fill = new Rectangle(track.X, track.Y, Math.Min(track.Width, fillW), track.Height);
+			using (LinearGradientBrush fb = new LinearGradientBrush(track, Color.FromArgb(92, 148, 255), Color.FromArgb(178, 124, 255), 0f))
+				g.FillRectangle(fb, fill);
 		}
 	}
 }

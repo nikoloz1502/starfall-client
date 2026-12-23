@@ -3,17 +3,34 @@ package dev.starfall.client.render;
 import dev.starfall.client.module.ModuleManager;
 import dev.starfall.client.module.visual.ScreenPetModule;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.util.Identifier;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.Polygon;
+import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
 /**
- * Renders the animated 2D Screen Mini-Pet on the HUD and menus.
- * Features 6 cute variations (Kitten, Fox, Axolotl, Panda, Penguin, Mini Creeper) and 4 full animated states:
- * WALK, SIT, SLEEP (curled up + floating Zzz), and POPCORN (striped popcorn bucket, hand-to-mouth chewing + crumbs!).
+ * High-resolution anti-aliased cute 2D Screen Mini-Pet renderer!
+ * Uses a 2x supersampled Graphics2D -> NativeImageBackedTexture canvas (168x124)
+ * for smooth cartoon outlines, soft shading, rosy cheeks, sparkly eyes, wagging fluffy tails,
+ * cozy sleeping curls with floating Zzz, and a detailed cinema popcorn bucket with flying crumbs!
  */
 public final class ScreenPetRenderer {
 	private static final int STATE_WALK = 0;
@@ -21,9 +38,17 @@ public final class ScreenPetRenderer {
 	private static final int STATE_SLEEP = 2;
 	private static final int STATE_POPCORN = 3;
 
+	private static final int TEX_W = 168;
+	private static final int TEX_H = 124;
+	private static final Identifier TEX_ID = Identifier.of("starfall", "dynamic/screen_pet_hd");
+
+	private static NativeImageBackedTexture texture;
+	private static BufferedImage canvas;
+	private static long lastDrawMs = 0L;
+
 	private static final Random RNG = new Random();
 	private static float petX = -1f;
-	private static int facing = 1; // +1 right, -1 left
+	private static int facing = 1;
 	private static int autoState = STATE_WALK;
 	private static float stateTimer = 5.5f;
 	private static float animTime = 0f;
@@ -31,8 +56,8 @@ public final class ScreenPetRenderer {
 	private static long lastNs = 0L;
 
 	private static final class Crumb {
-		float x, y, vx, vy, age, life;
-		int color;
+		float x, y, vx, vy, age, life, size;
+		Color col;
 	}
 
 	private static final List<Crumb> CRUMBS = new ArrayList<>();
@@ -50,19 +75,17 @@ public final class ScreenPetRenderer {
 		int sh = ctx.getScaledWindowHeight();
 		if (sw < 100 || sh < 80) return;
 
-		long now = System.nanoTime();
-		float dt = lastNs == 0L ? 0.016f : Math.min(0.05f, Math.max(0.001f, (now - lastNs) / 1e9f));
-		lastNs = now;
+		long nowNs = System.nanoTime();
+		float dt = lastNs == 0L ? 0.016f : Math.min(0.05f, Math.max(0.001f, (nowNs - lastNs) / 1e9f));
+		lastNs = nowNs;
 		animTime += dt;
 
 		float scale = mod.size.getFloat();
-		float unit = 2.0f * scale;
-		float margin = 28f * scale;
-		if (petX < 0f || petX > sw - margin) {
-			petX = sw * 0.24f;
-		}
+		float drawW = 72f * scale;
+		float drawH = drawW * (TEX_H / (float) TEX_W);
+		float margin = drawW * 0.45f;
+		if (petX < 0f || petX > sw - margin) petX = sw * 0.25f;
 
-		// Determine active state (auto cycle or user locked)
 		int beh = mod.behavior.get();
 		int state;
 		if (beh == 0) {
@@ -71,7 +94,7 @@ public final class ScreenPetRenderer {
 				int pick = RNG.nextInt(10);
 				if (pick < 4) {
 					autoState = STATE_WALK;
-					stateTimer = 4.5f + RNG.nextFloat() * 5.0f;
+					stateTimer = 4.5f + RNG.nextFloat() * 4.5f;
 					if (RNG.nextBoolean()) facing = -facing;
 				} else if (pick < 6) {
 					autoState = STATE_SIT;
@@ -86,12 +109,11 @@ public final class ScreenPetRenderer {
 			}
 			state = autoState;
 		} else {
-			state = beh - 1; // 1->WALK, 2->SIT, 3->SLEEP, 4->POPCORN
+			state = beh - 1;
 		}
 
-		// Update walk movement
 		if (state == STATE_WALK) {
-			float spd = 34f * mod.walkSpeed.getFloat() * scale;
+			float spd = 36f * mod.walkSpeed.getFloat() * scale;
 			petX += facing * spd * dt;
 			if (petX < margin) {
 				petX = margin;
@@ -102,26 +124,23 @@ public final class ScreenPetRenderer {
 			}
 		}
 
-		float groundY = sh - mod.bottomOffset.getFloat() - 6f;
-
-		// Spawn popcorn crumbs while eating popcorn!
+		// Update popcorn crumbs in local sprite space
 		if (state == STATE_POPCORN) {
 			crumbCooldown -= dt;
 			if (crumbCooldown <= 0f) {
-				crumbCooldown = 0.24f + RNG.nextFloat() * 0.22f;
+				crumbCooldown = 0.22f + RNG.nextFloat() * 0.20f;
 				Crumb c = new Crumb();
-				c.x = petX + facing * (3.5f * unit);
-				c.y = groundY - 8.5f * unit;
-				c.vx = (facing * (8f + RNG.nextFloat() * 14f) + (RNG.nextFloat() - 0.5f) * 14f) * scale;
-				c.vy = -(22f + RNG.nextFloat() * 18f) * scale;
+				c.x = 92f;
+				c.y = 66f;
+				c.vx = 18f + RNG.nextFloat() * 34f;
+				c.vy = -(48f + RNG.nextFloat() * 34f);
 				c.life = 0.65f + RNG.nextFloat() * 0.35f;
-				c.color = RNG.nextBoolean() ? 0xFFFFE57F : 0xFFFFF8D6;
+				c.size = 3.2f + RNG.nextFloat() * 2.2f;
+				c.col = RNG.nextBoolean() ? new Color(255, 232, 128) : new Color(255, 249, 214);
 				CRUMBS.add(c);
-				if (CRUMBS.size() > 16) CRUMBS.remove(0);
+				if (CRUMBS.size() > 14) CRUMBS.remove(0);
 			}
 		}
-
-		// Update & draw crumbs
 		Iterator<Crumb> it = CRUMBS.iterator();
 		while (it.hasNext()) {
 			Crumb c = it.next();
@@ -132,300 +151,424 @@ public final class ScreenPetRenderer {
 			}
 			c.x += c.vx * dt;
 			c.y += c.vy * dt;
-			c.vy += 88f * scale * dt;
-			int alpha = Math.max(0, Math.min(255, Math.round((1f - c.age / c.life) * 255f)));
-			int col = (alpha << 24) | (c.color & 0x00FFFFFF);
-			int sz = Math.max(2, Math.round(unit * 0.85f));
-			ctx.fill(Math.round(c.x), Math.round(c.y), Math.round(c.x) + sz, Math.round(c.y) + sz, col);
+			c.vy += 175f * dt;
 		}
 
-		// Palette by pet variation
-		int type = mod.petType.get();
-		int primary, secondary, belly, earInner, nose, outline;
-		switch (type) {
-			case 1 -> { // Лисичка
-				primary = 0xFFE86A24; secondary = 0xFF2B2220; belly = 0xFFFFF5EB; earInner = 0xFF3A2824; nose = 0xFF1A1412; outline = 0xFF5C260B;
-			}
-			case 2 -> { // Аксолотль
-				primary = 0xFFFFA8C8; secondary = 0xFFFF4D88; belly = 0xFFFFDCE8; earInner = 0xFFFF3878; nose = 0xFFD94A78; outline = 0xFF8C2A4D;
-			}
-			case 3 -> { // Панда
-				primary = 0xFFF2F5FA; secondary = 0xFF1E222B; belly = 0xFFFFFFFF; earInner = 0xFF1E222B; nose = 0xFF181B22; outline = 0xFF282E3A;
-			}
-			case 4 -> { // Пингвин ❄
-				primary = 0xFF26334A; secondary = 0xFFE02B3D; belly = 0xFFF5FAFF; earInner = 0xFFE02B3D; nose = 0xFFFF9F2E; outline = 0xFF141B29;
-			}
-			case 5 -> { // Мини-Крипер
-				primary = 0xFF4BB543; secondary = 0xFF2E7A2A; belly = 0xFF66CC5E; earInner = 0xFF2E7A2A; nose = 0xFF101810; outline = 0xFF1E4D1B;
-			}
-			default -> { // Котёнок
-				primary = 0xFFF29E4C; secondary = 0xFFC86D24; belly = 0xFFFFF3E0; earInner = 0xFFFF9EB5; nose = 0xFFFF7A9A; outline = 0xFF6E3A14;
+		// Rasterize crisp anti-aliased pet sprite at ~30 FPS
+		long nowMs = System.currentTimeMillis();
+		if (canvas == null) canvas = new BufferedImage(TEX_W, TEX_H, BufferedImage.TYPE_INT_ARGB);
+		if (texture == null) {
+			texture = new NativeImageBackedTexture(() -> "Starfall Screen Pet HD", new NativeImage(TEX_W, TEX_H, true));
+			mc.getTextureManager().registerTexture(TEX_ID, texture);
+		}
+		if (nowMs - lastDrawMs >= 30L) {
+			lastDrawMs = nowMs;
+			paintSprite(mod.petType.get(), state);
+			NativeImage img = texture.getImage();
+			if (img != null) {
+				for (int y = 0; y < TEX_H; y++) {
+					for (int x = 0; x < TEX_W; x++) {
+						img.setColorArgb(x, y, canvas.getRGB(x, y));
+					}
+				}
+				texture.upload();
 			}
 		}
 
-		// Ground shadow
-		float shW = (state == STATE_SLEEP ? 11.5f : 9.5f) * unit;
-		ctx.fill(Math.round(petX - shW * 0.5f), Math.round(groundY - unit * 0.6f),
-			Math.round(petX + shW * 0.5f), Math.round(groundY + unit * 0.8f), 0x48000000);
+		int x0 = Math.round(petX - drawW * 0.5f);
+		int y0 = Math.round(sh - mod.bottomOffset.getFloat() - drawH + 4f);
+		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_ID, x0, y0, 0f, 0f, Math.round(drawW), Math.round(drawH), TEX_W, TEX_H, TEX_W, TEX_H, 0xFFFFFFFF);
+	}
 
-		boolean blink = (animTime % 4.3f) > 4.14f;
+	private static void paintSprite(int type, int state) {
+		Graphics2D g = canvas.createGraphics();
+		try {
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+			g.setComposite(java.awt.AlphaComposite.Clear);
+			g.fillRect(0, 0, TEX_W, TEX_H);
+			g.setComposite(java.awt.AlphaComposite.SrcOver);
 
-		if (state == STATE_SLEEP) {
-			drawSleepingPet(ctx, mc, petX, groundY, unit, type, primary, secondary, belly, earInner, nose, outline);
-		} else if (state == STATE_WALK) {
-			drawWalkingPet(ctx, petX, groundY, unit, facing, type, blink, primary, secondary, belly, earInner, nose, outline);
-		} else {
-			boolean eating = (state == STATE_POPCORN);
-			drawSittingOrPopcornPet(ctx, petX, groundY, unit, facing, type, blink, eating, primary, secondary, belly, earInner, nose, outline);
+			// Soft elliptical ground shadow
+			int shW = state == STATE_SLEEP ? 86 : 68;
+			g.setColor(new Color(0, 0, 0, 72));
+			g.fill(new Ellipse2D.Float(TEX_W / 2f - shW / 2f, TEX_H - 18, shW, 11));
+
+			// Flip horizontally when facing left (keep Zzz text readable!)
+			java.awt.geom.AffineTransform orig = g.getTransform();
+			if (facing < 0 && state != STATE_SLEEP) {
+				g.translate(TEX_W, 0);
+				g.scale(-1.0, 1.0);
+			}
+
+			Palette pal = palette(type);
+			boolean blink = (animTime % 4.1f) > 3.94f;
+
+			if (state == STATE_SLEEP) {
+				drawSleep(g, type, pal);
+			} else if (state == STATE_WALK) {
+				drawWalk(g, type, pal, blink);
+			} else {
+				drawSitOrPopcorn(g, type, pal, blink, state == STATE_POPCORN);
+			}
+
+			// Popcorn crumbs
+			for (Crumb c : CRUMBS) {
+				int a = Math.max(0, Math.min(255, Math.round((1f - c.age / c.life) * 255f)));
+				g.setColor(new Color(c.col.getRed(), c.col.getGreen(), c.col.getBlue(), a));
+				g.fill(new Ellipse2D.Float(c.x - c.size / 2f, c.y - c.size / 2f, c.size, c.size));
+			}
+
+			g.setTransform(orig);
+
+			// Floating smooth Zzz when sleeping
+			if (state == STATE_SLEEP) {
+				g.setFont(new Font("Segoe UI", Font.BOLD, 14));
+				for (int i = 0; i < 3; i++) {
+					float phase = (animTime * 0.52f + i * 0.33f) % 1.0f;
+					float zx = 104f + phase * 28f + (float) Math.sin(phase * 6.0f + i) * 5f;
+					float zy = 66f - phase * 46f;
+					int a = Math.max(0, Math.min(255, Math.round((float) Math.sin(phase * Math.PI) * 240f)));
+					g.setColor(new Color(20, 28, 48, a));
+					String z = i == 1 ? "Z" : "z";
+					g.drawString(z, zx + 1.5f, zy + 1.5f);
+					g.setColor(new Color(224, 242, 255, a));
+					g.drawString(z, zx, zy);
+				}
+			}
+		} finally {
+			g.dispose();
 		}
 	}
 
-	/** Helper to draw a pixel-aligned rectangle relative to (cx, groundY) flipped by facing! */
-	private static void px(DrawContext ctx, float cx, float gy, float unit, int dir, float lx, float ly, float lw, float lh, int col) {
-		float x0 = dir >= 0 ? (cx + lx * unit) : (cx - (lx + lw) * unit);
-		float x1 = x0 + lw * unit;
-		float y0 = gy - (ly + lh) * unit;
-		float y1 = gy - ly * unit;
-		ctx.fill(Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), col);
+	private record Palette(Color pri, Color shade, Color belly, Color accent, Color ear, Color outline, Color blush) {
 	}
 
-	private static void drawWalkingPet(DrawContext ctx, float cx, float gy, float u, int dir, int type, boolean blink,
-	                                   int pri, int sec, int bel, int ear, int nose, int out) {
-		float stride = (float) Math.sin(animTime * 11.0f);
-		float bob = Math.abs(stride) * 0.65f;
+	private static Palette palette(int type) {
+		return switch (type) {
+			case 1 -> new Palette( // Лисичка
+				new Color(240, 114, 46), new Color(196, 76, 22), new Color(255, 247, 238),
+				new Color(44, 34, 32), new Color(68, 42, 36), new Color(68, 28, 12), new Color(255, 140, 150, 130));
+			case 2 -> new Palette( // Аксолотль
+				new Color(255, 178, 208), new Color(235, 132, 174), new Color(255, 228, 238),
+				new Color(255, 76, 138), new Color(255, 68, 128), new Color(118, 34, 68), new Color(255, 100, 148, 140));
+			case 3 -> new Palette( // Панда
+				new Color(248, 250, 255), new Color(214, 222, 234), new Color(255, 255, 255),
+				new Color(34, 38, 48), new Color(34, 38, 48), new Color(28, 32, 42), new Color(255, 150, 170, 140));
+			case 4 -> new Palette( // Пингвин ❄
+				new Color(44, 60, 88), new Color(28, 40, 62), new Color(248, 252, 255),
+				new Color(228, 46, 66), new Color(255, 162, 48), new Color(18, 26, 40), new Color(255, 136, 156, 135));
+			case 5 -> new Palette( // Мини-Крипер
+				new Color(86, 194, 78), new Color(54, 144, 50), new Color(122, 218, 112),
+				new Color(22, 30, 22), new Color(46, 122, 42), new Color(24, 64, 22), new Color(255, 140, 150, 110));
+			default -> new Palette( // Котёнок
+				new Color(248, 166, 86), new Color(212, 122, 48), new Color(255, 245, 230),
+				new Color(188, 98, 34), new Color(255, 164, 186), new Color(84, 44, 18), new Color(255, 130, 154, 145));
+		};
+	}
 
-		if (type == 5) {
-			// Mini Creeper walking
-			float l1 = stride * 1.1f;
-			px(ctx, cx, gy, u, dir, -2.5f + l1, 0, 2.0f, 3.0f, sec);
-			px(ctx, cx, gy, u, dir, 0.5f - l1, 0, 2.0f, 3.0f, pri);
-			px(ctx, cx, gy, u, dir, -2.5f, 2.5f + bob, 5.0f, 5.5f, pri);
-			px(ctx, cx, gy, u, dir, -1.5f, 3.5f + bob, 3.0f, 3.0f, bel);
-			px(ctx, cx, gy, u, dir, -3.2f, 7.8f + bob, 6.4f, 6.0f, pri);
-			// Creeper face
-			px(ctx, cx, gy, u, dir, -1.8f, 11.2f + bob, 1.4f, 1.4f, 0xFF101810);
-			px(ctx, cx, gy, u, dir, 1.0f, 11.2f + bob, 1.4f, 1.4f, 0xFF101810);
-			px(ctx, cx, gy, u, dir, -0.4f, 9.6f + bob, 1.6f, 2.0f, 0xFF101810);
-			px(ctx, cx, gy, u, dir, -1.4f, 8.6f + bob, 1.1f, 1.6f, 0xFF101810);
-			px(ctx, cx, gy, u, dir, 1.1f, 8.6f + bob, 1.1f, 1.6f, 0xFF101810);
+	private static void drawOutlined(Graphics2D g, java.awt.Shape s, Color fill, Color outline, float strokeW) {
+		g.setColor(fill);
+		g.fill(s);
+		g.setColor(outline);
+		g.setStroke(new BasicStroke(strokeW, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(s);
+	}
+
+	private static void drawTail(Graphics2D g, float x, float y, float wag, int type, Palette pal) {
+		if (type == 4 || type == 5) return;
+		if (type == 3) {
+			drawOutlined(g, new Ellipse2D.Float(x - 10, y - 8, 14, 14), pal.accent, pal.outline, 2.4f);
 			return;
 		}
-
-		// Wagging tail behind body
-		float tailWag = (float) Math.sin(animTime * 9.0f) * 1.0f;
-		if (type == 0 || type == 1 || type == 2) {
-			px(ctx, cx, gy, u, dir, -7.2f, 4.2f + bob + tailWag * 0.5f, 3.5f, 1.8f, pri);
-			if (type == 1) px(ctx, cx, gy, u, dir, -7.8f, 4.4f + bob + tailWag * 0.5f, 1.5f, 1.5f, bel);
-			if (type == 2) px(ctx, cx, gy, u, dir, -7.6f, 4.5f + bob + tailWag * 0.5f, 2.0f, 1.1f, sec);
-		} else if (type == 3) {
-			px(ctx, cx, gy, u, dir, -5.2f, 3.8f + bob, 1.6f, 1.6f, sec); // panda puff tail
-		}
-
-		// 4 animated legs
-		float legA = stride * 1.2f;
-		int legCol = (type == 1 || type == 3) ? sec : (type == 4 ? nose : pri);
-		px(ctx, cx, gy, u, dir, -3.6f + legA, 0f, 1.8f, 2.6f, legCol);
-		px(ctx, cx, gy, u, dir, -1.6f - legA, 0f, 1.8f, 2.4f, out);
-		px(ctx, cx, gy, u, dir, 1.4f - legA, 0f, 1.8f, 2.6f, legCol);
-		px(ctx, cx, gy, u, dir, 3.0f + legA, 0f, 1.8f, 2.4f, legCol);
-
-		// Body
-		if (type == 4) {
-			// Upright waddling penguin!
-			px(ctx, cx, gy, u, dir, -3.5f, 2.0f + bob, 7.0f, 8.2f, pri);
-			px(ctx, cx, gy, u, dir, -1.5f, 2.4f + bob, 4.5f, 6.2f, bel);
-			// Festive red winter scarf!
-			px(ctx, cx, gy, u, dir, -3.8f, 7.2f + bob, 7.6f, 1.5f, sec);
-			px(ctx, cx, gy, u, dir, -3.8f, 5.2f + bob, 1.6f, 2.2f, sec);
-			// Flipper
-			px(ctx, cx, gy, u, dir, -4.4f, 3.5f + bob, 1.4f, 4.0f, out);
-			// Eyes + orange beak
-			if (!blink) px(ctx, cx, gy, u, dir, 1.2f, 9.0f + bob, 1.3f, 1.3f, 0xFF101520);
-			else px(ctx, cx, gy, u, dir, 1.0f, 9.4f + bob, 1.6f, 0.5f, 0xFF101520);
-			px(ctx, cx, gy, u, dir, 3.4f, 8.0f + bob, 2.0f, 1.3f, nose);
-			return;
-		}
-
-		// Quadruped body (Cat, Fox, Axolotl, Panda)
-		px(ctx, cx, gy, u, dir, -4.4f, 2.2f + bob, 8.4f, 4.6f, pri);
-		px(ctx, cx, gy, u, dir, -3.0f, 2.2f + bob, 5.4f, 1.6f, bel);
-		if (type == 3) { // Panda black shoulder band
-			px(ctx, cx, gy, u, dir, 0.5f, 2.2f + bob, 2.8f, 4.6f, sec);
-		} else if (type == 0) { // Tabby stripes
-			px(ctx, cx, gy, u, dir, -2.2f, 5.2f + bob, 1.2f, 1.6f, sec);
-			px(ctx, cx, gy, u, dir, 0.2f, 5.2f + bob, 1.2f, 1.6f, sec);
-		}
-
-		// Head
-		drawHead(ctx, cx, gy, u, dir, 1.8f, 5.0f + bob, type, blink, false, pri, sec, bel, ear, nose);
-	}
-
-	private static void drawSittingOrPopcornPet(DrawContext ctx, float cx, float gy, float u, int dir, int type, boolean blink, boolean eating,
-	                                            int pri, int sec, int bel, int ear, int nose, int out) {
-		float breathe = (float) Math.sin(animTime * 3.0f) * 0.25f;
-		float chew = eating ? (float) Math.abs(Math.sin(animTime * 12.0f)) : 0f;
-
-		if (type == 5) {
-			// Sitting Mini Creeper
-			px(ctx, cx, gy, u, dir, -3.0f, 0, 2.4f, 2.4f, sec);
-			px(ctx, cx, gy, u, dir, 0.6f, 0, 2.4f, 2.4f, pri);
-			px(ctx, cx, gy, u, dir, -2.6f, 2.0f, 5.2f, 5.5f + breathe, pri);
-			px(ctx, cx, gy, u, dir, -3.2f, 7.3f + breathe, 6.4f, 6.0f, pri);
-			px(ctx, cx, gy, u, dir, -1.8f, 10.6f + breathe, 1.4f, 1.4f, 0xFF101810);
-			px(ctx, cx, gy, u, dir, 1.0f, 10.6f + breathe, 1.4f, 1.4f, 0xFF101810);
-			px(ctx, cx, gy, u, dir, -0.4f, 8.8f + breathe - chew * 0.4f, 1.6f, 2.0f, 0xFF101810);
-		} else {
-			// Tail curling gently
-			float wag = (float) Math.sin(animTime * 4.5f) * 0.8f;
-			if (type == 0 || type == 1 || type == 2) {
-				px(ctx, cx, gy, u, dir, -5.8f, 1.2f + wag * 0.4f, 3.0f, 1.6f, pri);
-				if (type == 1) px(ctx, cx, gy, u, dir, -6.4f, 1.3f + wag * 0.4f, 1.3f, 1.4f, bel);
-			}
-
-			// Upright cozy sitting torso
-			px(ctx, cx, gy, u, dir, -3.5f, 0.4f, 7.0f, 6.6f + breathe, pri);
-			px(ctx, cx, gy, u, dir, -1.8f, 0.6f, 4.2f, 5.2f + breathe, bel);
-			if (type == 4) {
-				// Penguin scarf
-				px(ctx, cx, gy, u, dir, -3.8f, 6.0f + breathe, 7.6f, 1.5f, sec);
-				px(ctx, cx, gy, u, dir, -3.8f, 4.0f + breathe, 1.5f, 2.1f, sec);
-			}
-			// Little paws in front
-			int pawCol = (type == 1 || type == 3) ? sec : (type == 4 ? nose : bel);
-			px(ctx, cx, gy, u, dir, -2.5f, 0f, 2.0f, 1.4f, pawCol);
-			px(ctx, cx, gy, u, dir, 1.5f, 0f, 2.0f, 1.4f, pawCol);
-
-			// Head on top of sitting body
-			drawHead(ctx, cx, gy, u, dir, -2.4f, 6.6f + breathe, type, blink, eating && chew > 0.45f, pri, sec, bel, ear, nose);
-		}
-
-		// POPCORN BUCKET & ARM ANIMATION!
-		if (eating) {
-			float bx = 4.2f;
-			// Red & white classic cinema popcorn bucket
-			px(ctx, cx, gy, u, dir, bx, 0f, 4.6f, 5.2f, 0xFFE52B3C);
-			px(ctx, cx, gy, u, dir, bx + 1.0f, 0f, 1.0f, 5.2f, 0xFFFFF8F0);
-			px(ctx, cx, gy, u, dir, bx + 3.0f, 0f, 1.0f, 5.2f, 0xFFFFF8F0);
-			// Rim
-			px(ctx, cx, gy, u, dir, bx - 0.3f, 4.8f, 5.2f, 0.8f, 0xFFFFD84D);
-			// Fluffy golden-white popcorn mound overflowing on top!
-			px(ctx, cx, gy, u, dir, bx + 0.2f, 5.5f, 1.6f, 1.5f, 0xFFFFE57F);
-			px(ctx, cx, gy, u, dir, bx + 1.6f, 5.8f, 1.8f, 1.8f, 0xFFFFF7CC);
-			px(ctx, cx, gy, u, dir, bx + 3.0f, 5.4f, 1.5f, 1.5f, 0xFFFFD95A);
-			px(ctx, cx, gy, u, dir, bx + 1.0f, 6.9f, 1.5f, 1.3f, 0xFFFFFBE0);
-
-			// Little paw reaching between bucket and mouth with a kernel!
-			float reach = (float) (0.5 + 0.5 * Math.sin(animTime * 7.5f));
-			float pawX = 2.0f + (1f - reach) * 3.0f;
-			float pawY = 5.4f + reach * 3.2f;
-			int armCol = (type == 1 || type == 3) ? sec : pri;
-			px(ctx, cx, gy, u, dir, pawX, pawY, 1.7f, 1.5f, armCol);
-			if (reach > 0.25f) {
-				// Golden popcorn kernel held in paw!
-				px(ctx, cx, gy, u, dir, pawX + 0.5f, pawY + 1.0f, 1.2f, 1.2f, 0xFFFFEA75);
-			}
-		}
-	}
-
-	private static void drawSleepingPet(DrawContext ctx, MinecraftClient mc, float cx, float gy, float u, int type,
-	                                    int pri, int sec, int bel, int ear, int nose, int out) {
-		float breathe = (float) Math.sin(animTime * 2.1f) * 0.35f;
-		// Cozy curled-up sleeping ball!
-		px(ctx, cx, gy, u, 1, -5.2f, 0.2f, 10.4f, 4.4f + breathe, pri);
-		px(ctx, cx, gy, u, 1, -4.0f, 0.4f, 8.0f, 2.2f, bel);
-		if (type == 4) {
-			px(ctx, cx, gy, u, 1, -1.5f, 0.4f, 3.0f, 4.2f + breathe, sec);
-		}
-		// Tucked tail wrapping around front
-		px(ctx, cx, gy, u, 1, -4.6f, 0.2f, 4.0f, 1.4f, type == 1 ? bel : sec);
-
-		// Head resting snugly on paws
-		px(ctx, cx, gy, u, 1, 0.8f, 1.2f + breathe * 0.5f, 5.2f, 4.2f, pri);
-		// Ears
-		if (type == 0 || type == 1 || type == 3) {
-			int ec = type == 3 ? sec : pri;
-			px(ctx, cx, gy, u, 1, 1.2f, 5.2f + breathe * 0.5f, 1.6f, 1.6f, ec);
-			px(ctx, cx, gy, u, 1, 4.0f, 5.2f + breathe * 0.5f, 1.6f, 1.6f, ec);
-		} else if (type == 2) {
-			px(ctx, cx, gy, u, 1, 0.2f, 3.4f, 1.2f, 2.4f, sec);
-			px(ctx, cx, gy, u, 1, 5.6f, 3.4f, 1.2f, 2.4f, sec);
-		}
-		// Closed sleeping eyes (gentle horizontal lines)
-		px(ctx, cx, gy, u, 1, 2.0f, 3.1f + breathe * 0.5f, 1.3f, 0.55f, 0xFF151822);
-		px(ctx, cx, gy, u, 1, 4.1f, 3.1f + breathe * 0.5f, 1.3f, 0.55f, 0xFF151822);
-		px(ctx, cx, gy, u, 1, 3.3f, 2.2f + breathe * 0.5f, 0.9f, 0.6f, nose);
-
-		// Floating animated "z Z z" bubbles rising above the sleeping pet!
-		for (int i = 0; i < 3; i++) {
-			float phase = (animTime * 0.55f + i * 0.33f) % 1.0f;
-			float zx = cx + (3.5f + phase * 4.5f + (float) Math.sin(phase * 6.0f + i) * 1.2f) * u;
-			float zy = gy - (7.0f + phase * 11.0f) * u;
-			int alpha = Math.max(0, Math.min(255, Math.round((float) Math.sin(phase * Math.PI) * 235f)));
-			if (alpha > 16) {
-				String zChar = i == 1 ? "Z" : "z";
-				ctx.drawText(mc.textRenderer, zChar, Math.round(zx), Math.round(zy), (alpha << 24) | 0xD8EEFF, true);
-			}
-		}
-	}
-
-	private static void drawHead(DrawContext ctx, float cx, float gy, float u, int dir, float hx, float hy, int type,
-	                             boolean blink, boolean mouthOpen, int pri, int sec, int bel, int ear, int nose) {
-		// Base head block
-		px(ctx, cx, gy, u, dir, hx, hy, 5.6f, 5.0f, pri);
+		Path2D.Float tail = new Path2D.Float();
+		tail.moveTo(x, y);
+		tail.curveTo(x - 18, y - 6 + wag * 6, x - 26, y - 24 + wag * 8, x - 14, y - 32 + wag * 6);
+		g.setStroke(new BasicStroke(type == 1 ? 13f : 9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(pal.outline);
+		g.draw(tail);
+		g.setStroke(new BasicStroke(type == 1 ? 8.5f : 5.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(pal.pri);
+		g.draw(tail);
 		if (type == 1) {
-			// Fox white cheeks
-			px(ctx, cx, gy, u, dir, hx + 0.4f, hy, 5.2f, 1.8f, bel);
-			// Snout
-			px(ctx, cx, gy, u, dir, hx + 5.2f, hy + 0.5f, 1.6f, 1.6f, pri);
-			px(ctx, cx, gy, u, dir, hx + 6.3f, hy + 1.2f, 0.8f, 0.8f, nose);
-		} else if (type == 4) {
-			// Penguin face + beak
-			px(ctx, cx, gy, u, dir, hx + 1.4f, hy + 0.6f, 3.8f, 3.2f, bel);
-			px(ctx, cx, gy, u, dir, hx + 5.2f, hy + 1.2f, 1.8f, 1.2f, nose);
-		} else if (type == 0) {
-			// Cat white muzzle + pink nose
-			px(ctx, cx, gy, u, dir, hx + 2.2f, hy + 0.4f, 3.0f, 1.6f, bel);
-			px(ctx, cx, gy, u, dir, hx + 4.0f, hy + 1.2f, 1.0f, 0.7f, nose);
+			drawOutlined(g, new Ellipse2D.Float(x - 21, y - 37 + wag * 6, 13, 12), pal.belly, pal.outline, 2.0f);
+		}
+	}
+
+	private static void drawWalk(Graphics2D g, int type, Palette pal, boolean blink) {
+		float stride = (float) Math.sin(animTime * 10.5f);
+		float bob = Math.abs(stride) * 3.8f;
+		float gy = TEX_H - 13f;
+
+		if (type == 5) { // Cute chibi Creeper walking
+			float leg = stride * 5f;
+			drawOutlined(g, new RoundRectangle2D.Float(67 + leg, gy - 18, 12, 17, 6, 6), pal.shade, pal.outline, 2.4f);
+			drawOutlined(g, new RoundRectangle2D.Float(84 - leg, gy - 18, 12, 17, 6, 6), pal.pri, pal.outline, 2.4f);
+			drawOutlined(g, new RoundRectangle2D.Float(64, gy - 48 - bob, 36, 36, 12, 12), pal.pri, pal.outline, 2.6f);
+			drawChibiHead(g, 82, gy - 62 - bob, type, pal, blink, false);
+			return;
+		}
+
+		if (type == 4) { // Cute waddling Penguin with winter scarf!
+			float waddle = stride * 0.08f;
+			g.rotate(waddle, 84, gy - 26);
+			drawOutlined(g, new Ellipse2D.Float(68 + stride * 4, gy - 10, 14, 9), pal.ear, pal.outline, 2.2f);
+			drawOutlined(g, new Ellipse2D.Float(86 - stride * 4, gy - 10, 14, 9), pal.ear, pal.outline, 2.2f);
+			drawOutlined(g, new Ellipse2D.Float(58, gy - 60 - bob, 50, 54), pal.pri, pal.outline, 2.6f);
+			g.setColor(pal.belly);
+			g.fill(new Ellipse2D.Float(68, gy - 47 - bob, 32, 39));
+			// Flippers
+			drawOutlined(g, new Ellipse2D.Float(52, gy - 44 - bob, 13, 25), pal.shade, pal.outline, 2.2f);
+			// Festive scarf
+			drawOutlined(g, new RoundRectangle2D.Float(61, gy - 49 - bob, 44, 9, 6, 6), pal.accent, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(63, gy - 43 - bob, 9, 17, 5, 5), pal.accent, pal.outline, 2.2f);
+			drawChibiHead(g, 85, gy - 66 - bob, type, pal, blink, false);
+			return;
+		}
+
+		// Quadruped walking (Kitten, Fox, Axolotl, Panda)
+		drawTail(g, 58, gy - 24 - bob, stride, type, pal);
+
+		float lA = stride * 6.5f;
+		Color pawCol = (type == 1 || type == 3) ? pal.accent : pal.pri;
+		drawOutlined(g, new RoundRectangle2D.Float(58 - lA, gy - 19, 11, 18, 6, 6), pal.shade, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(92 + lA, gy - 19, 11, 18, 6, 6), pal.shade, pal.outline, 2.2f);
+
+		// Plump cute body with soft gradient
+		RoundRectangle2D body = new RoundRectangle2D.Float(54, gy - 42 - bob, 54, 29, 24, 24);
+		g.setPaint(new GradientPaint(54, gy - 42 - bob, pal.pri, 54, gy - 14 - bob, pal.shade));
+		g.fill(body);
+		g.setColor(pal.belly);
+		g.fill(new Ellipse2D.Float(62, gy - 25 - bob, 36, 12));
+		if (type == 3) { // Panda shoulder band
+			g.setColor(pal.accent);
+			g.fill(new RoundRectangle2D.Float(84, gy - 42 - bob, 16, 28, 8, 8));
+		}
+		g.setColor(pal.outline);
+		g.setStroke(new BasicStroke(2.6f));
+		g.draw(body);
+
+		// Front legs
+		drawOutlined(g, new RoundRectangle2D.Float(62 + lA, gy - 18, 11, 17, 6, 6), pawCol, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(88 - lA, gy - 18, 11, 17, 6, 6), pawCol, pal.outline, 2.2f);
+
+		drawChibiHead(g, 102, gy - 50 - bob, type, pal, blink, false);
+	}
+
+	private static void drawSitOrPopcorn(Graphics2D g, int type, Palette pal, boolean blink, boolean eating) {
+		float breathe = (float) Math.sin(animTime * 3.0f) * 1.4f;
+		float chew = eating ? (float) Math.abs(Math.sin(animTime * 11.5f)) : 0f;
+		float gy = TEX_H - 13f;
+
+		drawTail(g, 56, gy - 16, (float) Math.sin(animTime * 3.6f) * 0.6f, type, pal);
+
+		// Plump upright sitting body
+		Ellipse2D body = new Ellipse2D.Float(54, gy - 46 - breathe, 48, 44 + breathe);
+		g.setPaint(new GradientPaint(54, gy - 46, pal.pri, 54, gy, pal.shade));
+		g.fill(body);
+		g.setColor(pal.belly);
+		g.fill(new Ellipse2D.Float(64, gy - 34 - breathe * 0.5f, 28, 28));
+		g.setColor(pal.outline);
+		g.setStroke(new BasicStroke(2.6f));
+		g.draw(body);
+
+		if (type == 4) {
+			drawOutlined(g, new RoundRectangle2D.Float(57, gy - 44 - breathe, 42, 9, 6, 6), pal.accent, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(58, gy - 38 - breathe, 9, 17, 5, 5), pal.accent, pal.outline, 2.2f);
+		}
+
+		// Cozy little sitting paws
+		Color pawCol = (type == 1 || type == 3) ? pal.accent : (type == 4 ? pal.ear : pal.belly);
+		drawOutlined(g, new Ellipse2D.Float(58, gy - 11, 14, 10), pawCol, pal.outline, 2.2f);
+		drawOutlined(g, new Ellipse2D.Float(84, gy - 11, 14, 10), pawCol, pal.outline, 2.2f);
+
+		drawChibiHead(g, 79, gy - 62 - breathe, type, pal, blink, eating && chew > 0.45f);
+
+		if (eating) {
+			// Classic red & white cinema popcorn bucket!
+			float bx = 104f, by = gy - 34f;
+			Polygon cup = new Polygon(
+				new int[]{(int) bx, (int) (bx + 32), (int) (bx + 27), (int) (bx + 5)},
+				new int[]{(int) by, (int) by, (int) (by + 34), (int) (by + 34)}, 4
+			);
+			g.setColor(new Color(230, 42, 62));
+			g.fill(cup);
+			g.setClip(cup);
+			g.setColor(new Color(255, 250, 245));
+			g.fillRect((int) bx + 7, (int) by, 6, 36);
+			g.fillRect((int) bx + 19, (int) by, 6, 36);
+			g.setClip(null);
+			g.setColor(new Color(68, 18, 26));
+			g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.draw(cup);
+			// Golden rim
+			drawOutlined(g, new RoundRectangle2D.Float(bx - 2, by - 3, 36, 6, 4, 4), new Color(255, 214, 86), new Color(84, 48, 14), 2.0f);
+			// Fluffy golden-butter popcorn puffs overflowing!
+			float[][] puffs = {{4, -8, 11}, {13, -11, 12}, {22, -7, 10}, {9, -15, 10}, {18, -14, 10}};
+			for (float[] pf : puffs) {
+				drawOutlined(g, new Ellipse2D.Float(bx + pf[0] - pf[2] / 2f, by + pf[1], pf[2], pf[2] * 0.9f),
+					new Color(255, 244, 186), new Color(172, 122, 34), 1.6f);
+			}
+			// Little paw carrying a popcorn kernel up to mouth!
+			float reach = (float) (0.5 + 0.5 * Math.sin(animTime * 7.2f));
+			float px = 112f - reach * 20f;
+			float py = (gy - 36f) - reach * 16f;
+			drawOutlined(g, new Ellipse2D.Float(px - 6, py - 5, 13, 11), pawCol, pal.outline, 2.2f);
+			if (reach > 0.25f) {
+				drawOutlined(g, new Ellipse2D.Float(px - 4, py - 10, 8, 8), new Color(255, 236, 132), new Color(166, 116, 26), 1.5f);
+			}
+		}
+	}
+
+	private static void drawSleep(Graphics2D g, int type, Palette pal) {
+		float breathe = (float) Math.sin(animTime * 2.0f) * 2.0f;
+		float gy = TEX_H - 13f;
+
+		// Cozy curled sleeping loaf
+		Ellipse2D loaf = new Ellipse2D.Float(42, gy - 34 - breathe, 78, 34 + breathe);
+		g.setPaint(new GradientPaint(42, gy - 34, pal.pri, 42, gy, pal.shade));
+		g.fill(loaf);
+		g.setColor(pal.outline);
+		g.setStroke(new BasicStroke(2.6f));
+		g.draw(loaf);
+
+		// Wrapped fluffy tail
+		drawOutlined(g, new RoundRectangle2D.Float(46, gy - 13, 36, 11, 10, 10), type == 1 ? pal.belly : pal.shade, pal.outline, 2.2f);
+
+		// Snuggled sleeping head
+		float hx = 96f, hy = gy - 25f - breathe * 0.4f;
+		drawEars(g, hx, hy, type, pal);
+		drawOutlined(g, new Ellipse2D.Float(hx - 21, hy - 18, 42, 35), pal.pri, pal.outline, 2.6f);
+		// Rosy cheeks
+		g.setColor(pal.blush);
+		g.fill(new Ellipse2D.Float(hx - 15, hy + 2, 9, 5));
+		g.fill(new Ellipse2D.Float(hx + 7, hy + 2, 9, 5));
+		// Happy closed U-curved sleeping eyes!
+		g.setColor(pal.outline);
+		g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(new Arc2D.Float(hx - 12, hy - 4, 9, 7, 190, 160, Arc2D.OPEN));
+		g.draw(new Arc2D.Float(hx + 4, hy - 4, 9, 7, 190, 160, Arc2D.OPEN));
+		g.fill(new Ellipse2D.Float(hx - 2, hy + 2, 5, 4));
+	}
+
+	private static void drawEars(Graphics2D g, float cx, float cy, int type, Palette pal) {
+		if (type == 0 || type == 1) {
+			// Pointy cute cat/fox ears with inner pink/dark triangle
+			for (int s : new int[]{-1, 1}) {
+				Polygon outer = new Polygon(
+					new int[]{(int) (cx + s * 6), (int) (cx + s * 20), (int) (cx + s * 21)},
+					new int[]{(int) (cy - 14), (int) (cy - 30), (int) (cy - 6)}, 3
+				);
+				drawOutlined(g, outer, pal.pri, pal.outline, 2.4f);
+				Polygon inner = new Polygon(
+					new int[]{(int) (cx + s * 10), (int) (cx + s * 18), (int) (cx + s * 18)},
+					new int[]{(int) (cy - 13), (int) (cy - 23), (int) (cy - 9)}, 3
+				);
+				g.setColor(pal.ear);
+				g.fill(inner);
+			}
 		} else if (type == 3) {
-			// Panda dark eye patches + nose
-			px(ctx, cx, gy, u, dir, hx + 1.0f, hy + 2.0f, 1.6f, 1.6f, sec);
-			px(ctx, cx, gy, u, dir, hx + 3.8f, hy + 2.0f, 1.6f, 1.6f, sec);
-			px(ctx, cx, gy, u, dir, hx + 3.0f, hy + 1.0f, 1.1f, 0.8f, nose);
+			drawOutlined(g, new Ellipse2D.Float(cx - 22, cy - 26, 14, 14), pal.accent, pal.outline, 2.3f);
+			drawOutlined(g, new Ellipse2D.Float(cx + 8, cy - 26, 14, 14), pal.accent, pal.outline, 2.3f);
 		} else if (type == 2) {
-			// Axolotl rosy gills on both sides!
-			px(ctx, cx, gy, u, dir, hx - 1.5f, hy + 1.2f, 1.6f, 3.2f, sec);
-			px(ctx, cx, gy, u, dir, hx + 5.5f, hy + 1.2f, 1.6f, 3.2f, sec);
-			px(ctx, cx, gy, u, dir, hx + 2.2f, hy + 0.8f, 2.2f, 0.7f, nose);
-		}
-
-		// Ears (Cat, Fox, Panda)
-		if (type == 0 || type == 1 || type == 3) {
-			int ec = type == 3 ? sec : pri;
-			px(ctx, cx, gy, u, dir, hx + 0.2f, hy + 4.8f, 1.8f, 1.9f, ec);
-			px(ctx, cx, gy, u, dir, hx + 3.6f, hy + 4.8f, 1.8f, 1.9f, ec);
-			if (type != 3) {
-				px(ctx, cx, gy, u, dir, hx + 0.6f, hy + 5.0f, 0.9f, 1.1f, ear);
-				px(ctx, cx, gy, u, dir, hx + 4.0f, hy + 5.0f, 0.9f, 1.1f, ear);
+			// Cute axolotl gill fronds
+			for (int s : new int[]{-1, 1}) {
+				for (int k = -1; k <= 1; k++) {
+					drawOutlined(g, new Ellipse2D.Float(cx + s * 21 - 5, cy - 4 + k * 7, 10, 6), pal.accent, pal.outline, 1.8f);
+				}
 			}
 		}
+	}
 
-		// Eyes (blinking or bright sparkly!)
-		int eyeCol = type == 3 ? 0xFFFFFFFF : 0xFF141822;
+	private static void drawChibiHead(Graphics2D g, float cx, float cy, int type, Palette pal, boolean blink, boolean mouthOpen) {
+		drawEars(g, cx, cy, type, pal);
+
+		if (type == 5) {
+			// Chibi rounded-square Creeper head
+			drawOutlined(g, new RoundRectangle2D.Float(cx - 21, cy - 20, 42, 38, 12, 12), pal.pri, pal.outline, 2.6f);
+			g.setColor(pal.accent);
+			g.fillRoundRect((int) cx - 13, (int) cy - 8, 9, 9, 3, 3);
+			g.fillRoundRect((int) cx + 5, (int) cy - 8, 9, 9, 3, 3);
+			g.fillRoundRect((int) cx - 4, (int) cy + 1, 9, 10, 2, 2);
+			g.fillRoundRect((int) cx - 9, (int) cy + 6, 6, 8, 2, 2);
+			g.fillRoundRect((int) cx + 4, (int) cy + 6, 6, 8, 2, 2);
+			g.setColor(pal.blush);
+			g.fill(new Ellipse2D.Float(cx - 17, cy + 2, 7, 4));
+			g.fill(new Ellipse2D.Float(cx + 11, cy + 2, 7, 4));
+			return;
+		}
+
+		// Smooth chibi head with gradient
+		Ellipse2D head = new Ellipse2D.Float(cx - 22, cy - 20, 44, 38);
+		g.setPaint(new GradientPaint(cx, cy - 20, pal.pri, cx, cy + 18, pal.shade));
+		g.fill(head);
+
+		// White muzzle / cheeks for fox, cat, penguin
+		if (type == 1 || type == 4) {
+			g.setColor(pal.belly);
+			g.fill(new Ellipse2D.Float(cx - 16, cy - 2, 34, 19));
+		} else if (type == 0) {
+			g.setColor(pal.belly);
+			g.fill(new Ellipse2D.Float(cx - 10, cy + 2, 24, 13));
+		} else if (type == 3) {
+			g.setColor(pal.accent);
+			g.fill(new Ellipse2D.Float(cx - 15, cy - 9, 12, 13));
+			g.fill(new Ellipse2D.Float(cx + 4, cy - 9, 12, 13));
+		}
+
+		g.setColor(pal.outline);
+		g.setStroke(new BasicStroke(2.6f));
+		g.draw(head);
+
+		// Rosy cheeks
+		g.setColor(pal.blush);
+		g.fill(new Ellipse2D.Float(cx - 16, cy + 3, 9, 5));
+		g.fill(new Ellipse2D.Float(cx + 9, cy + 3, 9, 5));
+
+		// Big sparkly eyes!
 		if (blink) {
-			px(ctx, cx, gy, u, dir, hx + 1.3f, hy + 2.7f, 1.2f, 0.5f, 0xFF141822);
-			px(ctx, cx, gy, u, dir, hx + 4.0f, hy + 2.7f, 1.2f, 0.5f, 0xFF141822);
+			g.setColor(pal.outline);
+			g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.draw(new Arc2D.Float(cx - 12, cy - 5, 8, 6, 15, 150, Arc2D.OPEN));
+			g.draw(new Arc2D.Float(cx + 6, cy - 5, 8, 6, 15, 150, Arc2D.OPEN));
 		} else {
-			px(ctx, cx, gy, u, dir, hx + 1.4f, hy + 2.3f, 1.1f, 1.2f, eyeCol);
-			px(ctx, cx, gy, u, dir, hx + 4.0f, hy + 2.3f, 1.1f, 1.2f, eyeCol);
-			if (type != 3) {
-				px(ctx, cx, gy, u, dir, hx + 1.6f, hy + 3.0f, 0.45f, 0.45f, 0xFFFFFFFF);
-				px(ctx, cx, gy, u, dir, hx + 4.2f, hy + 3.0f, 0.45f, 0.45f, 0xFFFFFFFF);
+			Color eyeFill = type == 3 ? Color.WHITE : new Color(22, 26, 38);
+			g.setColor(eyeFill);
+			g.fill(new Ellipse2D.Float(cx - 12, cy - 7, 8, 9));
+			g.fill(new Ellipse2D.Float(cx + 6, cy - 7, 8, 9));
+			if (type == 3) {
+				g.setColor(new Color(22, 26, 38));
+				g.fill(new Ellipse2D.Float(cx - 10, cy - 5, 5, 6));
+				g.fill(new Ellipse2D.Float(cx + 8, cy - 5, 5, 6));
 			}
+			// Double anime eye specular sparkles
+			g.setColor(Color.WHITE);
+			g.fill(new Ellipse2D.Float(cx - 10.5f, cy - 6, 3.2f, 3.2f));
+			g.fill(new Ellipse2D.Float(cx + 7.5f, cy - 6, 3.2f, 3.2f));
+			g.fill(new Ellipse2D.Float(cx - 7.5f, cy - 1.5f, 1.8f, 1.8f));
+			g.fill(new Ellipse2D.Float(cx + 10.5f, cy - 1.5f, 1.8f, 1.8f));
 		}
 
-		// Open chewing mouth while eating popcorn!
+		// Nose / Beak / Chewing mouth
+		if (type == 4) {
+			Polygon beak = new Polygon(
+				new int[]{(int) cx - 2, (int) cx + 12, (int) cx - 1},
+				new int[]{(int) cy + 1, (int) cy + 5, (int) cy + 9}, 3
+			);
+			drawOutlined(g, beak, pal.ear, pal.outline, 1.8f);
+		} else {
+			g.setColor(type == 0 || type == 2 ? new Color(255, 118, 146) : pal.outline);
+			g.fill(new Ellipse2D.Float(cx - 1, cy + 2, 5, 3.5f));
+		}
+
 		if (mouthOpen) {
-			px(ctx, cx, gy, u, dir, hx + 3.1f, hy + 0.3f, 1.5f, 1.0f, 0xFFCC4B60);
+			drawOutlined(g, new Ellipse2D.Float(cx - 2, cy + 6, 8, 7), new Color(224, 78, 102), pal.outline, 1.6f);
+		} else if (type != 4) {
+			// Cute ":3" smile
+			g.setColor(pal.outline);
+			g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.draw(new Arc2D.Float(cx - 5, cy + 4, 6, 5, 190, 160, Arc2D.OPEN));
+			g.draw(new Arc2D.Float(cx + 1, cy + 4, 6, 5, 190, 160, Arc2D.OPEN));
 		}
 	}
 }

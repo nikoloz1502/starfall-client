@@ -75,7 +75,7 @@ public final class Cosmetics {
 
    public static Cosmetics.Set mine() {
       CosmeticsModule m = ModuleManager.COSMETICS;
-      return available(new Cosmetics.Set(m.hat.get(), m.wings.get(), m.aura.get()));
+      return available(new Cosmetics.Set(m.hat.get(), m.wings.get(), m.aura.get(), m.style.get()));
    }
 
    public static int visibleCount(String[] models) {
@@ -83,11 +83,11 @@ public final class Cosmetics {
    }
 
    public static Cosmetics.Set available(Cosmetics.Set set) {
-      return new Cosmetics.Set(clamp(set.hat(), visibleCount(HATS)), clamp(set.wings(), visibleCount(WINGS)), clamp(set.aura(), visibleCount(AURAS)));
+      return new Cosmetics.Set(clamp(set.hat(), visibleCount(HATS)), clamp(set.wings(), visibleCount(WINGS)), clamp(set.aura(), visibleCount(AURAS)), clamp(set.style(), 2));
    }
 
    public static String encode(Cosmetics.Set s) {
-      return s.hat() + "," + s.wings() + "," + s.aura();
+      return s.hat() + "," + s.wings() + "," + s.aura() + "," + s.style();
    }
 
    public static Cosmetics.Set decode(String data) {
@@ -96,7 +96,8 @@ public final class Cosmetics {
          int h = Integer.parseInt(p[0]);
          int w = Integer.parseInt(p[1]);
          int a = Integer.parseInt(p[2]);
-         return new Cosmetics.Set(clamp(h, HATS.length), clamp(w, WINGS.length), clamp(a, AURAS.length));
+         int st = p.length >= 4 ? Integer.parseInt(p[3]) : 0;
+         return new Cosmetics.Set(clamp(h, HATS.length), clamp(w, WINGS.length), clamp(a, AURAS.length), clamp(st, 2));
       } catch (Exception var5) {
          return Cosmetics.Set.NONE;
       }
@@ -156,7 +157,11 @@ public final class Cosmetics {
    public static void tick(MinecraftClient mc) {
    }
 
-   public record Set(int hat, int wings, int aura) {
-      public static final Cosmetics.Set NONE = new Cosmetics.Set(0, 0, 0);
+   public record Set(int hat, int wings, int aura, int style) {
+      public static final Cosmetics.Set NONE = new Cosmetics.Set(0, 0, 0, 0);
+
+      public Set(int hat, int wings, int aura) {
+         this(hat, wings, aura, 0);
+      }
    }
 }

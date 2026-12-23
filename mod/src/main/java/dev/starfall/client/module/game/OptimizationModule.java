@@ -29,6 +29,15 @@ public class OptimizationModule extends Module {
       new SliderSetting("be_dist", "Дальность сундуков, табличек и т.п.", 16.0, 128.0, 4.0, 48.0, " бл.")
    );
    private final ModeSetting particles = this.add(new ModeSetting("particles", "Частицы", 1, "Все", "Половина", "Четверть", "Нет"));
+   public final BoolSetting hideExplosions = this.add(new BoolSetting("opt_no_explosions", "Убрать эффекты взрывов", false));
+   public final BoolSetting hideSmokeFire = this.add(new BoolSetting("opt_no_smoke_fire", "Убрать дым, огонь и лаву", false));
+   public final BoolSetting hidePotionParticles = this.add(new BoolSetting("opt_no_potions", "Убрать частицы зелий и эффектов", false));
+   public final BoolSetting hideBlockParticles = this.add(new BoolSetting("opt_no_blocks", "Убрать частицы ломания блоков", false));
+   public final BoolSetting hideRainSplash = this.add(new BoolSetting("opt_no_rain_splash", "Убрать брызги дождя и воды", false));
+   public final BoolSetting hideCombatParticles = this.add(new BoolSetting("opt_no_combat_fx", "Убрать частицы критов и ударов", false));
+   public final BoolSetting hidePortalEnchant = this.add(new BoolSetting("opt_no_portal_ench", "Убрать частицы порталов и чар", false));
+   public final BoolSetting hideAmbientParticles = this.add(new BoolSetting("opt_no_ambient", "Убрать пыль, споры и пепел биомов", false));
+   public final BoolSetting disableFog = this.add(new BoolSetting("opt_no_fog", "Отключить туман вдали", false));
    private final SliderSetting backgroundFps = this.add(new SliderSetting("background_fps", "Лимит FPS вне фокуса (0 = выкл.)", 0.0, 60.0, 5.0, 25.0, " FPS"));
    private final SliderSetting cosmeticsDistance = this.add(
       new SliderSetting("cosmetics_dist", "Дальность косметики других игроков", 8.0, 128.0, 4.0, 36.0, " бл.")
@@ -90,6 +99,22 @@ public class OptimizationModule extends Module {
    @Override
    public void onTick(MinecraftClient client) {
       this.spawnedParticles = 0;
+   }
+
+   public boolean dropEffect(net.minecraft.particle.ParticleEffect effect) {
+      if (!this.isEnabled() || effect == null) return false;
+      net.minecraft.util.Identifier id = net.minecraft.registry.Registries.PARTICLE_TYPE.getId(effect.getType());
+      if (id == null) return false;
+      String p = id.getPath();
+      if (this.hideExplosions.on() && (p.contains("explosion") || p.contains("gust") || p.contains("flash") || p.contains("sonic_boom"))) return true;
+      if (this.hideSmokeFire.on() && (p.contains("smoke") || p.contains("flame") || p.contains("lava") || p.contains("ash") || p.contains("campfire") || p.contains("ember"))) return true;
+      if (this.hidePotionParticles.on() && (p.contains("effect") || p.contains("entity_effect") || p.contains("witch") || p.contains("ominous"))) return true;
+      if (this.hideBlockParticles.on() && (p.contains("block") || p.contains("dust") || p.contains("falling_") || p.contains("scrape"))) return true;
+      if (this.hideRainSplash.on() && (p.contains("rain") || p.contains("splash") || p.contains("bubble") || p.contains("drip") || p.contains("snowflake"))) return true;
+      if (this.hideCombatParticles.on() && (p.contains("crit") || p.contains("damage") || p.contains("sweep"))) return true;
+      if (this.hidePortalEnchant.on() && (p.contains("portal") || p.contains("enchant") || p.contains("end_rod") || p.contains("reverse_portal"))) return true;
+      if (this.hideAmbientParticles.on() && (p.contains("spore") || p.contains("warped") || p.contains("crimson") || p.contains("cherry") || p.contains("mycelium") || p.contains("white_ash") || p.contains("firefly"))) return true;
+      return false;
    }
 
    public boolean dropParticle() {

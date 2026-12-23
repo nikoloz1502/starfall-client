@@ -38,7 +38,7 @@ public class EmoteScreen extends StarfallWindow {
 	private int selectedIdx = 0;
 
 	public EmoteScreen(@Nullable Screen parent) {
-		super(parent, "Эмоции Starfall");
+		super(parent, "Эмоции Starfall [Alpha]");
 		Emotes.Def cur = Emotes.currentLocal();
 		if (cur != null) {
 			for (int i = 0; i < Emotes.ALL.size(); i++) {

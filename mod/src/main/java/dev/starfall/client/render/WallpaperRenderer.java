@@ -55,9 +55,9 @@ public final class WallpaperRenderer {
          try {
             float time = ui.animations.on() ? 4.0F + (float)(System.nanoTime() - START) / 1.0E9F * ui.wallpaperSpeed.getFloat() : 4.0F;
             float aspect = (float)mc.getWindow().getFramebufferWidth() / Math.max(1, mc.getWindow().getFramebufferHeight());
-            int a = Theme.accent;
+            int a = ui.customThemeTint.on() ? (ui.accentMode.get() >= 4 ? Theme.accent : ui.themeTintColor.argb()) : Theme.accent;
             int index = ui.selectedWallpaper();
-            float flags = (ui.wallpaperAccent.on() ? 1.0F : 0.0F) + (ui.smoothShapes.on() ? 0.0F : 4.0F);
+            float flags = ((ui.wallpaperAccent.on() || ui.customThemeTint.on()) ? 1.0F : 0.0F) + (ui.smoothShapes.on() ? 0.0F : 4.0F);
             GpuBufferSlice uniforms = RenderSystem.getDynamicUniforms()
                .write(
                   new Matrix4f(),

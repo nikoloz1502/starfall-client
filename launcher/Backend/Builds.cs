@@ -627,4 +627,142 @@ public sealed class Builds
         string path = Path.Combine(gameDirectory, "options.txt");
         if (!File.Exists(path)) File.WriteAllText(path, "guiScale:2\nfov:0.5\n");
     }
+
+    /// <summary>
+    /// Imports a modpack folder from another launcher (Prism, MultiMC, CurseForge, Modrinth App, TLauncher, etc.)
+    /// OR a plain .zip archive containing mods/config/resourcepacks/shaderpacks directly into Starfall Builds!
+    /// </summary>
+    public async Task<string> ImportFolderOrZip(string sourcePath)
+    {
+        string? tempExtract = null;
+        try
+        {
+            string rootDir = sourcePath;
+            string name = Path.GetFileNameWithoutExtension(sourcePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (File.Exists(sourcePath) && sourcePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                tempExtract = Path.Combine(Path.GetTempPath(), "starfall-import-" + Guid.NewGuid().ToString("N")[..8]);
+                Directory.CreateDirectory(tempExtract);
+                System.IO.Compression.ZipFile.ExtractToDirectory(sourcePath, tempExtract);
+                var subDirs = Directory.GetDirectories(tempExtract);
+                var subFiles = Directory.GetFiles(tempExtract);
+                rootDir = (subDirs.Length == 1 && subFiles.Length == 0) ? subDirs[0] : tempExtract;
+            }
+            else if (Directory.Exists(sourcePath))
+            {
+                name = new DirectoryInfo(sourcePath).Name;
+            }
+            else
+            {
+                throw new Exception("Папка или архив модпака не найдены");
+            }
+
+            // Detect actual Minecraft content folder inside instance (Prism/MultiMC uses .minecraft or minecraft, CurseForge uses root)
+            string gameSrc = rootDir;
+            foreach (string sub in new[] { ".minecraft", "minecraft", "overrides" })
+            {
+                string cand = Path.Combine(rootDir, sub);
+                if (Directory.Exists(cand)) { gameSrc = cand; break; }
+            }
+
+            // Auto-detect Minecraft version & modloader from popular launcher metadata files!
+            string mc = "1.21.11";
+            string loader = "fabric";
+            string? loaderVer = null;
+
+            // 1. Prism / MultiMC: mmc-pack.json
+            string mmcPack = Path.Combine(rootDir, "mmc-pack.json");
+            if (File.Exists(mmcPack))
+            {
+                try
+                {
+                    var doc = JsonNode.Parse(File.ReadAllText(mmcPack));
+                    if (doc?["components"] is JsonArray comps)
+                    {
+                        foreach (var c in comps)
+                        {
+                            string uid = c?["uid"]?.ToString() ?? "";
+                            string ver = c?["version"]?.ToString() ?? "";
+                            if (uid == "net.minecraft" && ver.Length > 0) mc = ver;
+                            else if (uid == "net.fabricmc.fabric-loader") { loader = "fabric"; if (ver.Length > 0) loaderVer = ver; }
+                            else if (uid == "net.minecraftforge") { loader = "forge"; if (ver.Length > 0) loaderVer = ver; }
+                            else if (uid == "net.neoforged") { loader = "neoforge"; if (ver.Length > 0) loaderVer = ver; }
+                            else if (uid == "org.quiltmc.quilt-loader") { loader = "quilt"; if (ver.Length > 0) loaderVer = ver; }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // 2. CurseForge App: minecraftinstance.json or manifest.json
+            foreach (string cfFile in new[] { Path.Combine(rootDir, "minecraftinstance.json"), Path.Combine(rootDir, "manifest.json") })
+            {
+                if (!File.Exists(cfFile)) continue;
+                try
+                {
+                    var doc = JsonNode.Parse(File.ReadAllText(cfFile));
+                    string? cname = doc?["name"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(cname)) name = cname;
+                    string? gver = doc?["gameVersion"]?.ToString() ?? doc?["minecraft"]?["version"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(gver)) mc = gver;
+                    string ml = (doc?["baseModLoader"]?["name"]?.ToString() ?? doc?["minecraft"]?["modLoaders"]?[0]?["id"]?.ToString() ?? "").ToLowerInvariant();
+                    if (ml.Contains("neoforge")) loader = "neoforge";
+                    else if (ml.Contains("forge")) loader = "forge";
+                    else if (ml.Contains("quilt")) loader = "quilt";
+                    else if (ml.Contains("fabric")) loader = "fabric";
+                }
+                catch { }
+            }
+
+            // 3. Modrinth App: profile.json
+            string mrProf = Path.Combine(rootDir, "profile.json");
+            if (File.Exists(mrProf))
+            {
+                try
+                {
+                    var doc = JsonNode.Parse(File.ReadAllText(mrProf));
+                    if (doc?["name"]?.ToString() is { Length: > 0 } pn) name = pn;
+                    if (doc?["game_version"]?.ToString() is { Length: > 0 } gv) mc = gv;
+                    if (doc?["loader"]?.ToString() is { Length: > 0 } ld) loader = ld.ToLowerInvariant();
+                }
+                catch { }
+            }
+
+            string id = await Create(name, mc, loader, loaderVer);
+            string dstGame = GameDir(id);
+            foreach (string folder in new[] { "mods", "config", "resourcepacks", "shaderpacks", "saves", "defaultconfigs" })
+            {
+                string sDir = Path.Combine(gameSrc, folder);
+                if (Directory.Exists(sDir)) CopyDirectoryRecursive(sDir, Path.Combine(dstGame, folder));
+            }
+            // If user dropped a folder full of .jar files directly (e.g. a "mods" folder itself!)
+            var rootJars = Directory.GetFiles(gameSrc, "*.jar");
+            if (rootJars.Length > 0 && !Directory.Exists(Path.Combine(gameSrc, "mods")))
+            {
+                string dstMods = Path.Combine(dstGame, "mods");
+                Directory.CreateDirectory(dstMods);
+                foreach (var jar in rootJars) File.Copy(jar, Path.Combine(dstMods, Path.GetFileName(jar)), true);
+            }
+            foreach (string f in new[] { "options.txt", "servers.dat" })
+            {
+                string sf = Path.Combine(gameSrc, f);
+                if (File.Exists(sf)) File.Copy(sf, Path.Combine(dstGame, f), true);
+            }
+            return id;
+        }
+        finally
+        {
+            if (tempExtract != null && Directory.Exists(tempExtract))
+                try { Directory.Delete(tempExtract, true); } catch { }
+        }
+    }
+
+    private static void CopyDirectoryRecursive(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (var file in Directory.GetFiles(src))
+            File.Copy(file, Path.Combine(dst, Path.GetFileName(file)), true);
+        foreach (var dir in Directory.GetDirectories(src))
+            CopyDirectoryRecursive(dir, Path.Combine(dst, Path.GetFileName(dir)));
+    }
 }

@@ -28,7 +28,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * and sends ZERO /msg commands into Minecraft server chat (100% safe on all public servers).
  */
 public final class GlobalChat {
-	private static final String[] BROKERS = {"broker.hivemq.com", "broker.emqx.io", "test.mosquitto.org"};
+	private static final String[] BROKERS = {"broker.hivemq.com", "broker.emqx.io", "test.mosquitto.org", "mqtt.eclipseprojects.io"};
 	private static final long STALE_SEC = 180L;
 
 	private record OutPacket(String topic, String payload, boolean retain) {
@@ -121,6 +121,11 @@ public final class GlobalChat {
 		if (me == null || me.isBlank()) return;
 		String payload = type + "|" + me + "|" + (data == null ? "" : data);
 		enqueue(userTopic(targetNick), payload, false);
+		// Also store in a retained peer mailbox so friends who are offline / switching servers receive it when they connect!
+		if ("DM".equals(type) || "REQ".equals(type) || "ACC".equals(type) || "GINV".equals(type)) {
+			long ts = System.currentTimeMillis();
+			enqueue(mailboxTopic(targetNick, me), ts + "|" + payload, true);
+		}
 	}
 
 	public static void sendGroupMessage(String groupCode, String groupName, String text) {
@@ -151,6 +156,14 @@ public final class GlobalChat {
 
 	private static String userTopic(String nick) {
 		return "starfall/c2/u/" + hash("u:" + nick.trim().toLowerCase(Locale.ROOT));
+	}
+
+	private static String mailboxTopic(String to, String from) {
+		return "starfall/c2/mb/" + hash("u:" + to.trim().toLowerCase(Locale.ROOT)) + "/" + hash("u:" + from.trim().toLowerCase(Locale.ROOT));
+	}
+
+	private static String mailboxWildcard(String me) {
+		return "starfall/c2/mb/" + hash("u:" + me.trim().toLowerCase(Locale.ROOT)) + "/+";
 	}
 
 	private static String onlineTopic(String nick) {
@@ -247,10 +260,13 @@ public final class GlobalChat {
 		SUBSCRIBED.clear();
 		SUB_QUEUE.clear();
 
-		// Subscribe to personal inbox + all friends' online topics + all joined groups!
+		// Subscribe to personal inbox + retained offline mailbox + all friends' online topics + all joined groups!
 		int pktId = 1;
 		subscribeNow(pktId++, myInbox);
 		SUBSCRIBED.add(myInbox);
+		String myMb = mailboxWildcard(nick);
+		subscribeNow(pktId++, myMb);
+		SUBSCRIBED.add(myMb);
 		for (String f : Friends.all()) {
 			String t = onlineTopic(f);
 			subscribeNow(pktId++, t);
@@ -333,6 +349,19 @@ public final class GlobalChat {
 				}
 			}
 			return;
+		}
+
+		if (topic.startsWith("starfall/c2/mb/")) {
+			if (msg.isEmpty()) return;
+			int bar = msg.indexOf('|');
+			if (bar <= 0) return;
+			try {
+				long ts = Long.parseLong(msg.substring(0, bar));
+				if (System.currentTimeMillis() - ts > 7L * 86400_000L) return;
+			} catch (Exception ignored) {
+			}
+			msg = msg.substring(bar + 1);
+			topic = "starfall/c2/u/mb";
 		}
 
 		if (topic.startsWith("starfall/c2/u/")) {

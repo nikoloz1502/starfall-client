@@ -111,27 +111,13 @@ const Panoramas = (() => {
 
   function amethyst(g,a,t,o) {
     gradient(g,a,'#0f0622','#311449'); glow(g,a*.52,.51,.60,'#d071ff55'); points(g,a,t,o.stars,'#ddb5ff');
-    for(let i=0;i<21;i++) {
-      const x=random(i+29)*a, base=.72+random(i+81)*.35, h=.095+random(i+34)*.29, w=.016+random(i+117)*.059;
-      const tip=x+(random(i+178)-.5)*.12;
-      polygon(g,'#4f257e',[[x-w,base],[tip,base-h],[x+w,base-h*.30],[x+w*.82,base]]);
-      polygon(g,'#9a5ad0',[[x-w,base],[tip,base-h],[tip+.008,base-h*.31],[x+w*.13,base]]);
-      polygon(g,'#de9cf0',[[tip,base-h],[x+w,base-h*.30],[tip+.008,base-h*.31]]);
-      glow(g,tip,base-h,.036,`rgba(233,178,255,${.16+.19*Math.sin(t*1.9+i)**2})`);
-    }
   }
 
   function rain(g,a,t,o) {
     gradient(g,a,'#0b172e','#313361');
-    for(let i=0;i<19;i++) {
+    for(let i=0;i<14;i++) {
       const x=random(i+140)*a, y=.24+random(i+191)*.64;
-      glow(g,x,y,.046+random(i+267)*.17,['#d174b985','#80caff7c','#30e4c694'][i%3]);
-    }
-    for(let i=0;i<42+o.level*12;i++) {
-      const x=random(i+76)*a, p=phase(t*(.60+random(i+203)*.45)+i*.13,5), y=p*1.16-.12, h=.026+random(i+386)*.081;
-      const drip=g.createLinearGradient(x,y-h,x,y);
-      drip.addColorStop(0,'#ffffff00');drip.addColorStop(1,i%5?'#c4e3fc71':'#ffe5f2a8');
-      segment(g,x-.016,y-h,x,y,.0025,drip);disc(g,x,y,.0021,'#eef8ffbe');
+      glow(g,x,y,.08+random(i+267)*.18,['#d174b965','#80caff6c','#30e4c674'][i%3]);
     }
   }
 
@@ -298,7 +284,7 @@ const Panoramas = (() => {
     g.restore();points(g,a,t,Math.ceil(o.stars*.32),'#aadeff');
   }
 
-  const scenes = {space:observatory,midnight:lighthouse,oled:eventHorizon,graphite,
+  const scenes = {space:observatory,midnight:sandstorm,oled:eventHorizon,graphite:observatory,
     nebula:amethyst,glass:rain,aero:jellyfish,dreamcore:cloudDoors,weirdcore:crt,mcweird:islands,
     newyear:winterTrain,aurora:fjord,sakura:sakuraGrove,dune:sandstorm,glacier:iceCave,
     sunset:sandstorm,stars:observatory};

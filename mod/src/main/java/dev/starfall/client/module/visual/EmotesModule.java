@@ -21,7 +21,7 @@ public class EmotesModule extends Module {
 	public final BoolSetting shareEmotes = add(new BoolSetting("share_emotes", "Мои эмоции видны всем со Starfall", true));
 
 	public EmotesModule() {
-		super("emotes", "Эмоции", "Танцы и анимации (Griddy, На шарнирах, Jumpstyle и др.) — видны всем со Starfall", Category.VISUAL, true);
+		super("emotes", "Эмоции [Alpha]", "Alpha-версия: танцы и анимации (Griddy, На шарнирах, Jumpstyle и др.) — видны всем со Starfall", Category.VISUAL, true);
 	}
 
 	@Override

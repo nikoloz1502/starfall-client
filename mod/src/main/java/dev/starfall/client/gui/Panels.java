@@ -85,6 +85,14 @@ public final class Panels {
          ThemeDecor.button(ctx, x, y, w, h, ht > 0.5F, alpha);
       } else {
          int bg = !active ? Render.mulAlpha(Theme.CARD, 0.55F) : Render.lerpColor(Theme.CARD, Theme.CARD_HOVER, ht);
+         int baseLine = Theme.glass ? 0x31FFFFFF : Theme.LINE;
+         int rimCol = Render.lerpColor(Render.mulAlpha(baseLine, 0.72F), Render.mulAlpha(Theme.accent, 0.92F), ht);
+         if (!Theme.smooth) {
+            int pShape = dev.starfall.client.module.ModuleManager.INTERFACE.pixelButtonShape.get();
+            drawPixelButton(ctx, x, y, w, h, Render.mulAlpha(bg, alpha), Render.mulAlpha(rimCol, alpha), Render.mulAlpha(Theme.accent, alpha), ht, pShape);
+            ThemeDecor.button(ctx, x, y, w, h, ht > 0.5F, alpha);
+            return;
+         }
          int radius = Math.min(Theme.radius, h / 2);
          if (ht > 0.02F && Theme.glow) {
             Render.glow(ctx, x, y, w, h, Theme.accent, 0.36F * ht * alpha);
@@ -94,8 +102,6 @@ public final class Panels {
             int hiAlpha = Math.round((0x1E + (0x46 - 0x1E) * ht));
             Smooth.hairline(ctx, x + radius * 1.2F + 1, x + w - radius * 1.2F - 1, y + 1.0F / Smooth.scale(), Render.mulAlpha((hiAlpha << 24) | 0xFFFFFF, alpha));
          }
-         int baseLine = Theme.glass ? 0x31FFFFFF : Theme.LINE;
-         int rimCol = Render.lerpColor(Render.mulAlpha(baseLine, 0.72F), Render.mulAlpha(Theme.accent, 0.92F), ht);
          Render.roundOutline(ctx, x, y, w, h, Render.mulAlpha(rimCol, alpha), radius);
          if (ht > 0.05F) {
             int barW = Math.round(Math.max(4, w - 10) * ht);
@@ -103,6 +109,69 @@ public final class Panels {
          }
 
          ThemeDecor.button(ctx, x, y, w, h, ht > 0.5F, alpha);
+      }
+   }
+
+   /** Renders distinct pixel-art button shapes in Pixel Mode: Square, Chamfered, Stepped, Crystal/Chevron, Double Frame. */
+   private static void drawPixelButton(DrawContext ctx, int x, int y, int w, int h, int bg, int rim, int accent, float ht, int shape) {
+      if (w < 6 || h < 6 || shape == 0) {
+         ctx.fill(x, y, x + w, y + h, bg);
+         Render.outline(ctx, x, y, w, h, rim);
+         ctx.fill(x + 1, y + 1, x + w - 1, y + 2, 0x28FFFFFF);
+         ctx.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x45000000);
+      } else if (shape == 1) { // Скошенные углы (Octagon 3px cut)
+         int c = Math.min(3, Math.min(w, h) / 4);
+         ctx.fill(x + c, y, x + w - c, y + h, bg);
+         ctx.fill(x, y + c, x + w, y + h - c, bg);
+         for (int i = 1; i < c; i++) {
+            ctx.fill(x + c - i, y + i, x + w - (c - i), y + h - i, bg);
+         }
+         ctx.fill(x + c, y, x + w - c, y + 1, rim);
+         ctx.fill(x + c, y + h - 1, x + w - c, y + h, rim);
+         ctx.fill(x, y + c, x + 1, y + h - c, rim);
+         ctx.fill(x + w - 1, y + c, x + w, y + h - c, rim);
+         for (int i = 0; i < c; i++) {
+            ctx.fill(x + c - i - 1, y + i, x + c - i, y + i + 1, rim);
+            ctx.fill(x + w - c + i, y + i, x + w - c + i + 1, y + i + 1, rim);
+            ctx.fill(x + c - i - 1, y + h - i - 1, x + c - i, y + h - i, rim);
+            ctx.fill(x + w - c + i, y + h - i - 1, x + w - c + i + 1, y + h - i, rim);
+         }
+      } else if (shape == 2) { // Ступенчатый пиксель
+         ctx.fill(x + 2, y, x + w - 2, y + h, bg);
+         ctx.fill(x, y + 2, x + w, y + h - 2, bg);
+         ctx.fill(x + 2, y, x + w - 2, y + 1, rim);
+         ctx.fill(x + 2, y + h - 1, x + w - 2, y + h, rim);
+         ctx.fill(x, y + 2, x + 1, y + h - 2, rim);
+         ctx.fill(x + w - 1, y + 2, x + w, y + h - 2, rim);
+         ctx.fill(x + 1, y + 1, x + 2, y + 2, rim);
+         ctx.fill(x + w - 2, y + 1, x + w - 1, y + 2, rim);
+         ctx.fill(x + 1, y + h - 2, x + 2, y + h - 1, rim);
+         ctx.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, rim);
+         ctx.fill(x + 2, y + 1, x + w - 2, y + 2, 0x30FFFFFF);
+      } else if (shape == 3) { // Кристалл / Заострённые бока
+         int mid = h / 2;
+         int tip = Math.min(5, Math.min(w / 5, mid));
+         for (int row = 0; row < h; row++) {
+            int d = Math.abs(row - mid);
+            int inset = Math.round((d / (float) Math.max(1, mid)) * tip);
+            ctx.fill(x + inset, y + row, x + w - inset, y + row + 1, bg);
+            ctx.fill(x + inset, y + row, x + inset + 1, y + row + 1, rim);
+            ctx.fill(x + w - inset - 1, y + row, x + w - inset, y + row + 1, rim);
+         }
+         ctx.fill(x + tip, y, x + w - tip, y + 1, rim);
+         ctx.fill(x + tip, y + h - 1, x + w - tip, y + h, rim);
+      } else { // Двойная ретро-рамка с заклёпками
+         ctx.fill(x, y, x + w, y + h, bg);
+         Render.outline(ctx, x, y, w, h, rim);
+         if (w > 6 && h > 6) Render.outline(ctx, x + 2, y + 2, w - 4, h - 4, Render.withAlpha(accent, ht > 0.3F ? 220 : 95));
+         ctx.fill(x + 1, y + 1, x + 3, y + 3, accent);
+         ctx.fill(x + w - 3, y + 1, x + w - 1, y + 3, accent);
+         ctx.fill(x + 1, y + h - 3, x + 3, y + h - 1, accent);
+         ctx.fill(x + w - 3, y + h - 3, x + w - 1, y + h - 1, accent);
+      }
+      if (ht > 0.05F) {
+         int barW = Math.round(Math.max(4, w - 10) * ht);
+         ctx.fill(x + (w - barW) / 2, y + h - 1, x + (w + barW) / 2, y + h, Render.mulAlpha(accent, ht));
       }
    }
 

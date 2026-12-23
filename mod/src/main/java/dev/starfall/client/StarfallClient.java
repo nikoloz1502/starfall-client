@@ -96,7 +96,7 @@ public class StarfallClient implements ClientModInitializer {
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)mc -> {
          while (menuKey.wasPressed()) {
             if (mc.currentScreen == null) {
-               if (mc.world != null && ModuleManager.WORLD_MENU_3D != null && ModuleManager.WORLD_MENU_3D.isEnabled()) {
+               if (mc.world != null && ModuleManager.INTERFACE.menu3dEnabled.on() && ModuleManager.WORLD_MENU_3D != null && ModuleManager.WORLD_MENU_3D.isEnabled()) {
                   dev.starfall.client.render.WorldMenu3D.toggle(mc);
                } else {
                   mc.setScreen(new StarfallScreen(null));

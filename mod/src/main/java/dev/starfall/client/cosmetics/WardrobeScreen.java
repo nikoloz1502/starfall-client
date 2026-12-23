@@ -83,7 +83,7 @@ public class WardrobeScreen extends StarfallWindow {
    }
 
    public Cosmetics.Set preview() {
-      return Cosmetics.available(new Cosmetics.Set(this.draft[0], this.draft[1], this.draft[2]));
+      return Cosmetics.available(new Cosmetics.Set(this.draft[0], this.draft[1], this.draft[2], ModuleManager.COSMETICS.style.get()));
    }
 
    private void load(Cosmetics.Set set) {

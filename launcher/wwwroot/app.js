@@ -33,6 +33,7 @@ if (HOST) HOST.addEventListener("message", e => {
   const m = e.data;
   if (m.event === "progress") return onProgress(m.text, m.value);
   if (m.event === "game") return onGame(m);
+  if (m.event === "chat") { if (currentTab === "friends") loadFriends(); return; }
   const p = pending.get(m.id);
   if (!p) return;
   pending.delete(m.id);
@@ -110,7 +111,7 @@ async function saveSettings(patch, quiet = true) {
 
 /* ================================================================ styled themes: accent + live effects */
 const THEME_ACCENT = Object.fromEntries(STUDIO_THEMES.map(t => [t.id, t.accent]));
-const THEME_WALLPAPER = {dark:"space", midnight:"midnight", oled:"oled", graphite:"graphite", amethyst:"nebula", glass:"glass", aero:"aero", dreamcore:"dreamcore", weirdcore:"weirdcore", mcweird:"mcweird", newyear:"newyear", aurora:"aurora", sakura:"sakura", dune:"dune", glacier:"glacier"};
+const THEME_WALLPAPER = {dark:"space", midnight:"sunset", oled:"oled", graphite:"space", amethyst:"nebula", glass:"glass", aero:"aero", dreamcore:"dreamcore", weirdcore:"weirdcore", mcweird:"mcweird", newyear:"newyear", aurora:"aurora", sakura:"sakura", dune:"dune", glacier:"glacier"};
 const PREVIOUS_WALLPAPER = {...THEME_WALLPAPER, midnight:"space", oled:"space", graphite:"space", amethyst:"space", glass:"space", sakura:"nebula", dune:"sunset", glacier:"space"};
 const THEME_EMBLEMS = {dark:"✦", midnight:"☾", oled:"▪", graphite:"▤", amethyst:"◆", glass:"◇", aero:"◉", dreamcore:"✧", weirdcore:"⊙", mcweird:"▣", newyear:"❄", aurora:"≈", sakura:"✿", dune:"≋", glacier:"◈"};
 const israelLook = () => S.IsraelMode === true;
@@ -171,11 +172,36 @@ function applyLook() {
     if (sfKey === "custom") ensureCustomFontLoaded();
   }
   root.dataset.liquidGlass = (S.Style !== "pixel" && !legacyCollection() && (theme === "glass" || S.LiquidGlass !== false)) ? "on" : "off";
-  root.dataset.nav = S.NavLayout === "top" ? "top" : "side";
+  root.dataset.nav = ["side", "icons", "icons-hover", "top"].includes(S.NavLayout) ? S.NavLayout : "side";
+  root.dataset.minimal = String(!!S.MinimalMode);
+  root.dataset.pixelShape = S.PixelButtonShape || "square";
   root.dataset.motion = S.ReduceMotion ? "reduce" : "full";
   root.dataset.lightweight = String(!!S.Lightweight);
   const themeAccent = legacyArtwork ? LEGACY_ACCENTS[theme] || S.Accent : THEME_ACCENT[theme];
-  root.style.setProperty("--accent", israelLook() ? "#245dac" : (S.ThemeAccent !== false ? themeAccent : S.Accent) || "#86A9FF");
+  const gm = S.AccentMode || "single";
+  const isGamma = !israelLook() && (gm === "gamma2" || gm === "gamma3" || gm === "gamma4");
+  root.dataset.gamma = isGamma ? "on" : "off";
+  if (isGamma) {
+    const gCols = gm === "gamma2" ? [S.Gamma1 || "#5B8CFF", S.Gamma2 || "#B57BFF"]
+      : gm === "gamma3" ? [S.Gamma1 || "#5B8CFF", S.Gamma2 || "#B57BFF", S.Gamma3 || "#FF6BD6"]
+      : [S.Gamma1 || "#5B8CFF", S.Gamma2 || "#B57BFF", S.Gamma3 || "#FF6BD6", S.Gamma4 || "#4CF2BE"];
+    root.style.setProperty("--accent", gCols[0]);
+    root.style.setProperty("--accent-2", gCols[1]);
+    root.style.setProperty("--accent-grad", `linear-gradient(135deg, ${gCols.join(", ")})`);
+  } else {
+    const singleAcc = israelLook() ? "#245dac" : (S.ThemeAccent !== false ? themeAccent : S.Accent) || "#86A9FF";
+    root.style.setProperty("--accent", singleAcc);
+    root.style.removeProperty("--accent-2");
+    root.style.removeProperty("--accent-grad");
+  }
+  if (!israelLook() && S.CustomBgTint && S.ThemeTintColor) {
+    const k = Math.max(10, Math.min(85, +(S.BgTintStrength ?? 35)));
+    root.style.setProperty("--glass", `color-mix(in srgb, ${S.ThemeTintColor} ${k}%, rgba(13, 17, 28, 0.86))`);
+    root.style.setProperty("--card", `color-mix(in srgb, ${S.ThemeTintColor} ${Math.round(k * 0.85)}%, rgba(24, 31, 48, 0.72))`);
+  } else {
+    root.style.removeProperty("--glass");
+    root.style.removeProperty("--card");
+  }
   root.style.setProperty("--radius", (S.Style === "pixel" ? 0 : (S.Radius ?? 12)) + "px");
   root.style.setProperty("--panel-alpha", ((S.PanelOpacity ?? 85) / 100).toFixed(2));
   const news = document.querySelector(".play-news");
@@ -260,6 +286,15 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.6.0.0 · лаунчер 1.8.0.0 — Реалистичный Iris-шейдер, Рендер-косметика HD, Свои гаммы (2–4 цвета), Хотбар, Экранный питомец HD и Глобальный чат в лаунчере", [
+    ["Разнообразные значки хотбара (7 стилей сердечек, брони, еды и пузырьков воздуха: Полоски, Классика HD, Кристаллы, Неон Кибер, Золотой Роял, Зимние ❄, Стеклянные) + анимированный Rainbow XP Bar (и ещё 4 стиля полосы опыта)", "Diverse Hotbar Icons (7 styles for hearts, armor, food & air: Bars, Classic HD, Crystals, Cyber Neon, Royal Gold, Winter ❄, Glass) + animated Rainbow XP Bar & 4 more XP bar styles"],
+    ["Новый стиль косметики «Рендер (Гладкая HD)» — не воксельная, а плавная высокополигональная 3D-косметика (гладкие короны, ореолы, изогнутые крылья и шелковые ленты аур), которую видят другие игроки Starfall!", "Brand-new Smooth HD Render Cosmetics mode (non-voxel sculpted crowns, rings, curved wings & silky energy ribbons) synced live so other Starfall players see them"],
+    ["Полностью новый реалистичный Iris-шейдерпак «Starfall-Realistic.zip» с настоящими динамическими тенями 2048×2048 (PCF 9-tap), живой отражающей водой с Френелем, объёмными облаками, SSAO, лучами солнца (Godrays), мокрым дождём и колыханием листвы", "Brand-new realistic Iris shaderpack Starfall-Realistic.zip featuring real 2048x2048 PCF dynamic shadows, Fresnel reflective water, volumetric clouds, SSAO, Godrays, wet rain speculars & waving foliage"],
+    ["Своя цветовая палитра и 2/3/4-цветные градиентные гаммы + окрашивание тем и анимированных фонов в свой цвет — и в клиенте, и в лаунчере!", "Custom client & launcher color theming with 2-, 3-, and 4-color animated gradient gammas plus custom tinting for themes & animated backgrounds"],
+    ["Полностью перерисован 2D экранный мини-питомец в плавном HD chibi-стиле (гладкие контуры, мимика, ушки, хвостик, сон Zzz и попкорн) + исправлено прилипание обводки и тени у Dynamic Island", "Completely redesigned the 2D Screen Mini-Pet with 2x anti-aliased HD chibi graphics + fixed Dynamic Island edge-snapping outline and shadow alignment"],
+    ["Переделаны формы всех 6 мечей в стиле Террарии (каждый со своим уникальным силуэтом), 3D-меню перенесено в раздел «Интерфейс», Эмоции помечены как [Alpha], а в модуле «Оптимизация» добавлено точечное отключение отдельных эффектов игры", "Reshaped all 6 Terraria-inspired swords into distinct silhouettes, moved 3D Menu to Interface, marked Emotes as [Alpha], and added per-effect toggles in Optimization"],
+    ["Исправлены фоны и темы: «Маяк» заменён на тёплый «Закат», убран «Графитовый цех», убраны пузыри из «Стеклянных волн» и кристаллы из «Туманности», исправлена путаница Dreamcore / Legacy, а иконка Starfall скруглена везде", "Fixed wallpapers & themes: replaced Lighthouse with Sunset, removed Graphite Foundry, removed bubbles from Glass Waves & crystals from Nebula, fixed Dreamcore/Legacy swap, and rounded the Starfall icon everywhere"],
+    ["Крупное обновление лаунчера: Минималистичный режим, вкладки иконками и выезжающая при наведении панель, 5 форм кнопок в пиксельном режиме, SoundCloud в плеере, Drag & Drop модпаков из папок/других лаунчеров, окно прогресса при автообновлении и живой глобальный чат с друзьями и группами прямо в лаунчере!", "Major Launcher update: Minimalist mode, Icon-only & Hover-expanding sidebar, 5 Pixel Mode button shapes, SoundCloud support in the music player, Drag & Drop modpacks from folders/other launchers, auto-update download progress window, and real-time global Friends & Group Chat inside the launcher!"]]],
   ["Starfall 1.5.0.0 · лаунчер 1.7.0.0 — 2D-вид 3D-меню, Редактор щита, Шрифты, Экранный питомец, Новогодние скины и Глобальный чат с группами", [
     ["Новый вид 3D-меню «Как 2D-меню (Гладкое)»: теперь 3D-меню в мире рендерится как настоящее гладкое 2D-меню Starfall (скруглённые карточки, Liquid Glass, антиалиасинг 2× — переключаемо с классическим 3D-видом)", "New 2D-look 3D World Menu style: renders the exact sleek rounded-card & Liquid Glass 2D StarfallScreen on a crisp 2x anti-aliased 3D panel (toggleable with Classic 3D)"],
     ["Уменьшен 3D-кристалл в эффекте убийства «Раскол кристалла 3D», а все 6 классических питомцев-мобов (Крипер, Волк, Эндермен, Железный голем, Пчела, Аксолотль) теперь выглядят точь-в-точь как в игре с ванильными текстурами Minecraft", "Shrunk the 3D crystal in Crystal Shatter kill effect and rebuilt all 6 classic Minecraft mob companions (Creeper, Wolf, Enderman, Iron Golem, Bee, Axolotl) with exact vanilla textures & proportions"],
@@ -1340,7 +1375,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.7.0.0";
+const DISTRIBUTION_VERSION = "1.8.0.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
@@ -1433,6 +1468,32 @@ $("#favorite-only").onclick = event => {
   event.currentTarget.setAttribute("aria-pressed",String(favoritesOnly));
   renderBuildList();
 };
+// Drag & Drop modpacks (.mrpack, .zip, or entire build folders from other launchers!) straight onto the build list!
+(() => {
+  const col = $("#tab-builds .col-list");
+  if (!col) return;
+  col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
+  col.addEventListener("dragleave", e => { if (!col.contains(e.relatedTarget)) col.classList.remove("drag-over"); });
+  col.addEventListener("drop", async e => {
+    e.preventDefault(); e.stopPropagation(); col.classList.remove("drag-over");
+    const files = [...(e.dataTransfer?.files || [])];
+    if (!files.length) return;
+    onProgress(T("Импорт модпака…"), 0.25);
+    try {
+      const res = await apiWithFiles("builds.importDropped", {}, files);
+      const ids = (res && res.imported) || [];
+      onProgress(T("Готово"), 1);
+      if (ids.length) {
+        selBuild = ids[ids.length - 1];
+        toast(T("Импортировано сборок") + ": " + ids.length);
+        await loadBuilds(); renderBuilds();
+        if (res.blocked && res.blocked.length) showBlocked(selBuild, res.blocked);
+      } else {
+        toast(T("Перетащите .mrpack, .zip или папку сборки с модами"), true);
+      }
+    } catch (err) { onProgress(T("Ошибка"), 1); fail(err); }
+  });
+})();
 
 function renderBuildDetail() {
   const b = BUILDS.find(x => x.id === selBuild);
@@ -1809,54 +1870,162 @@ function confirmModal(title, html, ok) {
   $("#cm-yes").onclick = () => { closeModal(); ok(); };
 }
 
-/* ================================================================ friends */
-let FR = { friends: [], outgoing: [], chats: {}, configFound: true }, selFriend = null;
-const HUES = n => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
-const avatar = n => `<div class="avatar" style="background:hsl(${HUES(n)} 60% 45%)">${esc(n[0].toUpperCase())}</div>`;
+/* ================================================================ friends & global group chat */
+let FR = { friends: [], outgoing: [], incoming: [], chats: {}, groups: [], groupInvites: [], online: {}, connected: false, configFound: true };
+let frMode = "friends", selFriend = null, selGroup = null;
+const HUES = n => { let h = 0; for (const c of String(n || "")) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const avatar = n => `<div class="avatar" style="background:hsl(${HUES(n)} 60% 45%)">${esc((String(n || "?")[0] || "?").toUpperCase())}</div>`;
 
 async function loadFriends() {
   try { FR = await api("friends.get"); } catch (e) { fail(e); }
   renderFriends();
 }
+function findChatMsgs(name) {
+  if (!FR.chats || !name) return [];
+  const k = Object.keys(FR.chats).find(x => x.toLowerCase() === name.toLowerCase());
+  return k ? (FR.chats[k] || []) : [];
+}
 function renderFriends() {
   const list = $("#friend-list");
-  const unread = 0;
-  let html = `<div class="section-title">${esc(T("Друзья"))} · ${FR.friends.length}</div>`;
-  html += FR.friends.length ? FR.friends.map(n => `
-    <div class="fcard ${n === selFriend ? "sel" : ""}" data-n="${esc(n)}">${avatar(n)}
-      <div><div class="bname">${esc(n)}</div><div class="bmeta">${(FR.chats[n] || []).length ? esc(((FR.chats[n].slice(-1)[0] || {}).t || "").slice(0, 32)) : ""}</div></div>
-      <button class="btn small danger x" title="${esc(T("Удалить из друзей"))}">✕</button></div>`).join("")
-    : `<div class="hint">${esc(T("Пока нет друзей"))}</div>`;
-  if (FR.outgoing.length) {
-    html += `<div class="section-title">${esc(T("Отправленные заявки"))}</div>` + FR.outgoing.map(n => `
-      <div class="fcard" data-n="${esc(n)}" data-out="1">${avatar(n)}
-        <div><div class="bname">${esc(n)}</div><div class="bmeta">${esc(T("ожидает"))}</div></div>
-        <button class="btn small danger x">✕</button></div>`).join("");
+  const inp = $("#friend-name");
+  const addBtn = $("#friend-add");
+  if (inp) inp.placeholder = frMode === "friends" ? T("Ник игрока...") : T("Название или код SF-...");
+  if (addBtn) addBtn.textContent = frMode === "friends" ? T("Добавить") : T("Создать / Войти");
+
+  let html = `<div class="seg" style="margin-bottom:10px;width:100%">
+    <button data-frmode="friends" class="${frMode === "friends" ? "active" : ""}" style="flex:1">${esc(T("Друзья"))} (${(FR.friends || []).length})</button>
+    <button data-frmode="groups" class="${frMode === "groups" ? "active" : ""}" style="flex:1">${esc(T("Группы"))} (${(FR.groups || []).length})</button>
+  </div>`;
+
+  if (frMode === "friends") {
+    if ((FR.incoming || []).length) {
+      html += `<div class="section-title">${esc(T("Входящие заявки"))}</div>` + FR.incoming.map(n => `
+        <div class="fcard" data-inc="${esc(n)}">${avatar(n)}
+          <div><div class="bname">${esc(n)}</div><div class="bmeta">${esc(T("хочет в друзья"))}</div></div>
+          <div class="row gap"><button class="btn small accent acc-btn">✓</button><button class="btn small danger dec-btn">✕</button></div></div>`).join("");
+    }
+    html += `<div class="section-title">${esc(T("Друзья"))} · ${(FR.friends || []).length}</div>`;
+    html += (FR.friends || []).length ? FR.friends.map(n => {
+      const msgs = findChatMsgs(n);
+      const on = FR.online && FR.online[n];
+      return `
+      <div class="fcard ${n === selFriend ? "sel" : ""}" data-n="${esc(n)}">${avatar(n)}
+        <div><div class="bname">${on ? '<span style="color:#4cd97b">●</span> ' : ""}${esc(n)}</div>
+        <div class="bmeta">${msgs.length ? esc(((msgs.slice(-1)[0] || {}).t || "").slice(0, 32)) : (on ? esc(T("в сети · Starfall")) : esc(T("чат доступен всегда")))}</div></div>
+        <button class="btn small danger x" title="${esc(T("Удалить из друзей"))}">✕</button></div>`;
+    }).join("") : `<div class="hint">${esc(T("Пока нет друзей"))}</div>`;
+    if ((FR.outgoing || []).length) {
+      html += `<div class="section-title">${esc(T("Отправленные заявки"))}</div>` + FR.outgoing.map(n => `
+        <div class="fcard" data-n="${esc(n)}" data-out="1">${avatar(n)}
+          <div><div class="bname">${esc(n)}</div><div class="bmeta">${esc(T("ожидает принятия"))}</div></div>
+          <button class="btn small danger x">✕</button></div>`).join("");
+    }
+  } else {
+    if ((FR.groupInvites || []).length) {
+      html += `<div class="section-title">${esc(T("Приглашения в группы"))}</div>` + FR.groupInvites.map(gi => `
+        <div class="fcard" data-ginv="${esc(gi.code)}" data-gname="${esc(gi.name)}">${avatar("#")}
+          <div><div class="bname">${esc(gi.name)}</div><div class="bmeta">${esc(T("от "))}${esc(gi.from)} · ${esc(gi.code)}</div></div>
+          <button class="btn small accent join-inv-btn">${esc(T("Войти"))}</button></div>`).join("");
+    }
+    html += `<div class="section-title">${esc(T("Групповые чаты"))} · ${(FR.groups || []).length}</div>`;
+    html += (FR.groups || []).length ? FR.groups.map(g => `
+      <div class="fcard ${g.code === selGroup ? "sel" : ""}" data-g="${esc(g.code)}">${avatar("#")}
+        <div><div class="bname"># ${esc(g.name)}</div><div class="bmeta">${esc(g.code)} · ${(g.members || []).length} уч.</div></div>
+        <button class="btn small danger gx" title="${esc(T("Выйти из группы"))}">✕</button></div>`).join("")
+      : `<div class="hint">${esc(T("Введите название (создать) или код SF-XXXX (войти)"))}</div>`;
   }
+
   list.innerHTML = html;
-  $$(".fcard", list).forEach(c => {
+  $$("[data-frmode]", list).forEach(b => b.onclick = () => { frMode = b.dataset.frmode; renderFriends(); });
+  $$("[data-inc]", list).forEach(c => {
+    $(".acc-btn", c).onclick = async () => { try { await api("friends.accept", { name: c.dataset.inc }); loadFriends(); } catch (e) { fail(e); } };
+    $(".dec-btn", c).onclick = async () => { try { await api("friends.decline", { name: c.dataset.inc }); loadFriends(); } catch (e) { fail(e); } };
+  });
+  $$(".fcard[data-n]", list).forEach(c => {
     c.onclick = e => { if (e.target.closest(".x")) return; if (!c.dataset.out) { selFriend = c.dataset.n; renderFriends(); } };
     $(".x", c).onclick = async () => { try { await api("friends.remove", { name: c.dataset.n }); if (selFriend === c.dataset.n) selFriend = null; loadFriends(); } catch (e) { fail(e); } };
   });
-  $("#friend-hint").textContent = FR.configFound ? "" : T("Конфиг Starfall не найден — запустите основную сборку хотя бы раз.");
+  $$("[data-ginv]", list).forEach(c => {
+    $(".join-inv-btn", c).onclick = async () => {
+      try { const g = await api("friends.joinGroup", { code: c.dataset.ginv, name: c.dataset.gname }); selGroup = g.code; loadFriends(); } catch (e) { fail(e); }
+    };
+  });
+  $$(".fcard[data-g]", list).forEach(c => {
+    c.onclick = e => { if (e.target.closest(".gx")) return; selGroup = c.dataset.g; renderFriends(); };
+    $(".gx", c).onclick = async () => { try { await api("friends.leaveGroup", { code: c.dataset.g }); if (selGroup === c.dataset.g) selGroup = null; loadFriends(); } catch (e) { fail(e); } };
+  });
+
+  $("#friend-hint").innerHTML = FR.connected
+    ? `<span style="color:#4cd97b">● ${esc(T("Глобальный чат подключён (работает везде!)"))}</span>`
+    : `<span style="color:#ffb347">● ${esc(T("Подключение к бесплатному серверу чата…"))}</span>`;
   renderChat();
 }
 function renderChat() {
   const box = $("#friend-chat");
-  if (!selFriend) { box.innerHTML = `<div class="empty">${esc(T("Выберите друга, чтобы посмотреть переписку"))}</div>`; return; }
-  const msgs = FR.chats[selFriend] || [];
-  box.innerHTML = `
-    <div class="dhead">${avatar(selFriend)}<div class="dtitle">${esc(selFriend)}</div></div>
-    <div class="chat" id="chat">${msgs.length ? msgs.map(m => `<div class="bubble ${m.m ? "mine" : ""}">${esc(m.t)}<time>${m.at ? esc(new Date(m.at).toLocaleString()) : ""}</time></div>`).join("") : `<div class="empty">${esc(T("Переписка пуста"))}</div>`}</div>
-    <div class="note">${esc(T("Сообщения и заявки доставляются в игре, когда вы с другом на одном сервере. Лаунчер показывает историю и ставит заявки в очередь."))}</div>`;
-  const c = $("#chat"); c.scrollTop = c.scrollHeight;
+  if (frMode === "friends") {
+    if (!selFriend) { box.innerHTML = `<div class="empty">${esc(T("Выберите друга слева — переписка работает всегда и на любом сервере!"))}</div>`; return; }
+    const msgs = findChatMsgs(selFriend);
+    const on = FR.online && FR.online[selFriend];
+    box.innerHTML = `
+      <div class="dhead">${avatar(selFriend)}<div><div class="dtitle">${esc(selFriend)}</div><div class="bmeta">${on ? esc(T("в сети · Starfall")) : esc(T("глобальный чат активен"))}</div></div></div>
+      <div class="chat" id="chat">${msgs.length ? msgs.map(m => `<div class="bubble ${m.m ? "mine" : ""}">${esc(m.t)}<time>${m.at ? esc(new Date(m.at).toLocaleTimeString()) : ""}</time></div>`).join("") : `<div class="empty">${esc(T("Напишите первое сообщение!"))}</div>`}</div>
+      <div class="row gap" style="padding:10px 0 0">
+        <input id="chat-send-input" maxlength="200" placeholder="${esc(T("Написать сообщение…"))}" style="flex:1">
+        <button class="btn accent" id="chat-send-btn">${esc(T("Отправить"))}</button>
+      </div>`;
+    const c = $("#chat"); c.scrollTop = c.scrollHeight;
+    const doSend = async () => {
+      const v = $("#chat-send-input").value.trim(); if (!v) return;
+      $("#chat-send-input").value = "";
+      try { await api("friends.send", { name: selFriend, text: v }); loadFriends(); } catch (e) { fail(e); }
+    };
+    $("#chat-send-btn").onclick = doSend;
+    $("#chat-send-input").onkeydown = e => { if (e.key === "Enter") doSend(); };
+  } else {
+    const g = (FR.groups || []).find(x => x.code === selGroup);
+    if (!g) { box.innerHTML = `<div class="empty">${esc(T("Создайте группу или выберите слева (код вида SF-XXXX)"))}</div>`; return; }
+    const msgs = g.messages || [];
+    box.innerHTML = `
+      <div class="dhead">${avatar("#")}<div style="flex:1"><div class="dtitle"># ${esc(g.name)}</div><div class="bmeta">${esc(T("Код"))}: <b>${esc(g.code)}</b> · ${(g.members || []).length} уч.</div></div>
+        <button class="btn small" id="grp-copy">${esc(T("Копировать код"))}</button>
+        ${(FR.friends || []).length ? `<select id="grp-inv-sel" style="max-width:130px"><option value="">${esc(T("+ Пригласить…"))}</option>${FR.friends.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join("")}</select>` : ""}
+      </div>
+      <div class="chat" id="chat">${msgs.length ? msgs.map(m => `<div class="bubble ${m.m ? "mine" : ""}">${!m.m ? `<div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:2px">${esc(m.s || "?")}</div>` : ""}${esc(m.t)}<time>${m.at ? esc(new Date(m.at).toLocaleTimeString()) : ""}</time></div>`).join("") : `<div class="empty">${esc(T("Отправьте код группы друзьям и начните общение!"))}</div>`}</div>
+      <div class="row gap" style="padding:10px 0 0">
+        <input id="chat-send-input" maxlength="200" placeholder="${esc(T("Сообщение в группу…"))}" style="flex:1">
+        <button class="btn accent" id="chat-send-btn">${esc(T("Отправить"))}</button>
+      </div>`;
+    const c = $("#chat"); c.scrollTop = c.scrollHeight;
+    $("#grp-copy").onclick = () => { navigator.clipboard?.writeText(g.code); toast(T("Код скопирован: ") + g.code); };
+    if ($("#grp-inv-sel")) $("#grp-inv-sel").onchange = async e => {
+      const f = e.target.value; if (!f) return; e.target.value = "";
+      try { await api("friends.inviteGroup", { friend: f, code: g.code }); toast(T("Приглашение отправлено: ") + f); loadFriends(); } catch (err) { fail(err); }
+    };
+    const doSend = async () => {
+      const v = $("#chat-send-input").value.trim(); if (!v) return;
+      $("#chat-send-input").value = "";
+      try { await api("friends.sendGroup", { code: g.code, text: v }); loadFriends(); } catch (e) { fail(e); }
+    };
+    $("#chat-send-btn").onclick = doSend;
+    $("#chat-send-input").onkeydown = e => { if (e.key === "Enter") doSend(); };
+  }
 }
 async function addFriend() {
-  const name = $("#friend-name").value.trim();
-  if (!name) return;
+  const val = $("#friend-name").value.trim();
+  if (!val) return;
   try {
-    const n = await api("friends.request", { name });
-    toast(T("Заявка поставлена в очередь:") + " " + n);
+    if (frMode === "friends") {
+      const n = await api("friends.request", { name: val });
+      toast(T("Заявка отправлена:") + " " + n);
+    } else if (/^(sf-)?[a-z0-9]{4,8}$/i.test(val) && val.toUpperCase().startsWith("SF-")) {
+      const g = await api("friends.joinGroup", { code: val });
+      selGroup = g.code;
+      toast(T("Вы вошли в группу: ") + g.code);
+    } else {
+      const g = await api("friends.createGroup", { name: val });
+      selGroup = g.code;
+      toast(T("Группа создана! Код: ") + g.code);
+    }
     $("#friend-name").value = "";
     loadFriends();
   } catch (e) { fail(e); }
@@ -1887,6 +2056,7 @@ function renderSettings() {
     <div class="sgroup"><h3>${esc(T("Общие"))}</h3>
       ${row("Язык", sel("Language", [["auto", "Авто"], ["ru", "Русский"], ["en", "English"], ["uk", "Українська"], ["es", "Español"], ["de", "Deutsch"], ["fr", "Français"], ["pt", "Português"], ["pl", "Polski"], ["tr", "Türkçe"]], true))}
       ${row("Сворачивать при запуске игры", sw("CloseOnLaunch"))}
+      ${row("Минималистичный режим", sw("MinimalMode"), esc(T("Компактный и простой вид лаунчера без лишних блоков")))}
       ${row("Показывать «Что нового»", sw("ShowNews"))}
     </div>
     <div class="sgroup appearance-settings" style="animation-delay:40ms"><h3>${esc(T("Внешний вид"))}</h3>
@@ -1896,9 +2066,21 @@ function renderSettings() {
       ${row("Тема", sel(themeKey, themes.map(t => [t.id, themeName(t)])))}
       <div class="theme-gallery">${themes.map(t => `<button class="theme-card ${activeTheme() === t.id ? "selected" : ""}" data-theme-pick="${t.id}" aria-pressed="${activeTheme() === t.id}" style="--preview-bg:${t.bg};--preview-card:${t.card};--preview-accent:${usesLegacyArtwork(t.id, legacy) ? LEGACY_ACCENTS[t.id] || t.accent : t.accent}"><span class="theme-mini" aria-hidden="true"><i>${THEME_EMBLEMS[t.id]}</i><b></b><b></b></span><span>${esc(themeName(t))}</span></button>`).join("")}</div>
       ${row("Акцент темы", sw("ThemeAccent"))}
-      ${row("Акцент", `<div class="swatches">${ACCENTS.map(c => `<button data-acc="${c}" class="${(S.Accent || "").toUpperCase() === c ? "sel" : ""}" style="background:${c}"></button>`).join("")}<label class="picker ${custom ? "sel" : ""}" title="${esc(T("Свой цвет"))}"><input type="color" id="acc-custom" value="${esc(S.Accent || "#5B8CFF")}"></label></div>`)}
+      ${row("Цветовая гамма", seg("AccentMode", [["single", "1 цвет"], ["gamma2", "2 цвета"], ["gamma3", "3 цвета"], ["gamma4", "4 цвета"]]), esc(T("Создайте свой цвет или переливающуюся гамму из 2, 3 или 4 цветов")))}
+      ${(S.AccentMode || "single") === "single"
+        ? row("Свой цвет акцента", `<div class="swatches">${ACCENTS.map(c => `<button data-acc="${c}" class="${(S.Accent || "").toUpperCase() === c ? "sel" : ""}" style="background:${c}"></button>`).join("")}<label class="picker ${custom ? "sel" : ""}" title="${esc(T("Свой цвет"))}"><input type="color" id="acc-custom" value="${esc(S.Accent || "#5B8CFF")}"></label></div>`)
+        : row("Цвета гаммы", `<div class="gamma-pickers">
+            <label>1 <input type="color" data-gamma-k="Gamma1" value="${esc(S.Gamma1 || "#5B8CFF")}"></label>
+            <label>2 <input type="color" data-gamma-k="Gamma2" value="${esc(S.Gamma2 || "#B57BFF")}"></label>
+            ${S.AccentMode === "gamma3" || S.AccentMode === "gamma4" ? `<label>3 <input type="color" data-gamma-k="Gamma3" value="${esc(S.Gamma3 || "#FF6BD6")}"></label>` : ""}
+            ${S.AccentMode === "gamma4" ? `<label>4 <input type="color" data-gamma-k="Gamma4" value="${esc(S.Gamma4 || "#4CF2BE")}"></label>` : ""}
+          </div>`)}
+      ${row("Окрашивать тему и фон в свой цвет", sw("CustomBgTint"), esc(T("Тонирует панели темы и анимированный фон вашим цветом или гаммой")))}
+      ${S.CustomBgTint ? row("Цвет тонирования темы и фона", `<div class="gamma-pickers"><label>${esc(T("Цвет"))} <input type="color" id="theme-tint-pick" value="${esc(S.ThemeTintColor || "#142240")}"></label></div>`) : ""}
+      ${S.CustomBgTint ? row("Сила окрашивания", range("BgTintStrength", 10, 90, 5, v => v + "%")) : ""}
       `}
       ${row("Стиль", seg("Style", [["smooth", "Гладкий"], ["pixel", "Пиксельный"]]), esc(T("Как в клиенте: плавные формы или пиксели")))}
+      ${S.Style === "pixel" ? row("Форма кнопок (Пиксели)", sel("PixelButtonShape", [["square", "Квадратные"], ["chamfer", "Скошенные углы"], ["stepped", "Ступенчатый пиксель"], ["crystal", "Кристалл (Заострённые)"], ["framed", "Двойная рамка"]]), esc(T("Разные формы кнопок в пиксельном режиме"))) : ""}
       ${S.Style === "pixel" ? "" : row("Шрифт (Гладкий)", sel("SmoothFont", [
         ["inter", "Inter (Стандарт)"],
         ["segoe", "Segoe UI (Чистый)"],
@@ -1911,7 +2093,7 @@ function renderSettings() {
       ]), esc(T("Доступно только в стиле «Гладкий»")))}
       ${S.Style === "pixel" ? "" : row("Свой шрифт из Проводника", `<button type="button" class="btn small" id="pick-custom-font">${esc(T("Загрузить (.ttf / .otf)…"))}</button>`, esc(S.CustomFontName ? (T("Загружен: ") + S.CustomFontName) : T("Выберите любой файл .ttf, .otf, .woff2 или .woff")))}
       ${S.Style === "pixel" || legacy ? "" : row("Жидкое стекло (Liquid Glass)", sw("LiquidGlass"), esc(T("Преломление iOS 26 и перетекающие кнопки на всех темах")))}
-      ${row("Расположение кнопок", seg("NavLayout", [["side", "Сбоку"], ["top", "Сверху (как раньше)"]]), esc(T("Боковая панель или верхняя полоса навигации")))}
+      ${row("Вкладки навигации", sel("NavLayout", [["side", "Сбоку (Обычная)"], ["icons", "Только иконки (Компакт)"], ["icons-hover", "Иконки (выезд при наведении)"], ["top", "Сверху (как раньше)"]]), esc(T("Компактные иконки, выезжающая при наведении панель или верхняя полоса")))}
       ${row("Прозрачность панелей", range("PanelOpacity", 30, 100, 5, v => v + "%"))}
       ${S.Style === "pixel" ? "" : row("Скругление углов", range("Radius", 0, 22, 1, v => v + "px"))}
     </div>
@@ -1997,7 +2179,7 @@ function renderSettings() {
     const key = b.dataset.sw;
     saveSettings({ [key]: !S[key] });
     applyLook();
-    if (key === "IsraelMode") { SKIN.draft = null; renderSettings(); return; }
+    if (key === "IsraelMode" || key === "CustomBgTint") { if (key === "IsraelMode") SKIN.draft = null; renderSettings(); return; }
     b.classList.toggle("on", !!S[key]);
     b.setAttribute("aria-checked", String(!!S[key]));
   });
@@ -2024,6 +2206,16 @@ function renderSettings() {
   if (customAccent) {
     customAccent.oninput = e => { S.Accent = e.target.value.toUpperCase(); S.ThemeAccent = false; applyLook(); };
     customAccent.onchange = e => { saveSettings({ Accent: e.target.value.toUpperCase(), ThemeAccent: false }); renderSettings(); };
+  }
+  $$("[data-gamma-k]", root).forEach(inp => {
+    const k = inp.dataset.gammaK;
+    inp.oninput = e => { S[k] = e.target.value.toUpperCase(); S.ThemeAccent = false; applyLook(); };
+    inp.onchange = e => { saveSettings({ [k]: e.target.value.toUpperCase(), ThemeAccent: false }); applyLook(); };
+  });
+  const tintPick = $("#theme-tint-pick");
+  if (tintPick) {
+    tintPick.oninput = e => { S.ThemeTintColor = e.target.value.toUpperCase(); applyLook(); };
+    tintPick.onchange = e => { saveSettings({ ThemeTintColor: e.target.value.toUpperCase() }); applyLook(); };
   }
   $$("[data-in]", root).forEach(i => i.onchange = () => saveSettings({ [i.dataset.in]: i.value.trim() }, false));
   const ram = $("#ram");

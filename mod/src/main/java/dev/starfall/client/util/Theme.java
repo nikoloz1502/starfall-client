@@ -42,7 +42,16 @@ public final class Theme {
    private static int lastTheme = -1;
    private static boolean lastLegacyCollection;
    private static boolean lastThemeSky = true;
-   private static final int[] WALLPAPERS = new int[]{0, 12, 13, 14, 2, 15, 7, 8, 9, 10, 11, 1, 16, 17, 18};
+   private static final int[] WALLPAPERS = new int[]{0, 12, 13, 0, 2, 15, 7, 8, 9, 10, 11, 1, 16, 17, 18};
+   public static int[] gammaColors = new int[]{0xFF6EA8FF, 0xFFB57BFF};
+
+   public static int gradientAt(float t) {
+      int n = gammaColors == null ? 0 : gammaColors.length;
+      if (n <= 1) return accent;
+      float u = Math.max(0.0F, Math.min(1.0F, t)) * (n - 1);
+      int idx = Math.min(n - 2, (int) u);
+      return Render.lerpColor(gammaColors[idx], gammaColors[idx + 1], u - idx);
+   }
    private static final int[] PREVIOUS_WALLPAPERS = new int[]{0, 0, 0, 0, 0, 0, 7, 8, 9, 10, 11, 1, 2, 4, 0};
 
    private Theme() {
@@ -318,26 +327,67 @@ public final class Theme {
       }
 
       float sat = ui.saturation.getFloat() / 100.0F;
+      int am = ui.accentMode.get();
       int var11;
       if (israel) {
          var11 = -6632449;
+         gammaColors = new int[]{0xFF9AC5FF, 0xFF245DAC};
       } else {
-         switch (ui.accentMode.get()) {
+         switch (am) {
             case 1:
                var11 = Render.hsv(ui.hue.getFloat() / 360.0F, sat, 1.0F);
+               gammaColors = new int[]{var11};
                break;
             case 2:
                var11 = Render.hsv((float)(System.currentTimeMillis() % 6000L) / 6000.0F, sat, 1.0F);
+               gammaColors = new int[]{
+                  Render.hsv((float)(System.currentTimeMillis() % 6000L) / 6000.0F, sat, 1.0F),
+                  Render.hsv((float)((System.currentTimeMillis() + 2000L) % 6000L) / 6000.0F, sat, 1.0F),
+                  Render.hsv((float)((System.currentTimeMillis() + 4000L) % 6000L) / 6000.0F, sat, 1.0F)
+               };
                break;
             case 3:
                var11 = legacy ? ui.accent.argb() : THEME_ACCENTS[picked];
+               gammaColors = new int[]{var11, Render.lerpColor(var11, 0xFFB57BFF, 0.45F)};
                break;
+            case 4: {
+               gammaColors = new int[]{ui.gamma1.argb(), ui.gamma2.argb()};
+               float p = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 1400.0));
+               var11 = gradientAt(p);
+               break;
+            }
+            case 5: {
+               gammaColors = new int[]{ui.gamma1.argb(), ui.gamma2.argb(), ui.gamma3.argb()};
+               float p = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 1600.0));
+               var11 = gradientAt(p);
+               break;
+            }
+            case 6: {
+               gammaColors = new int[]{ui.gamma1.argb(), ui.gamma2.argb(), ui.gamma3.argb(), ui.gamma4.argb()};
+               float p = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 1800.0));
+               var11 = gradientAt(p);
+               break;
+            }
             default:
                var11 = ui.accent.argb();
+               gammaColors = new int[]{var11};
          }
       }
 
       accent = var11;
+
+      // Optional custom theme tinting (recolor any theme & UI panels to user's chosen color or gamma!)
+      if (!israel && ui.customThemeTint.on()) {
+         int tc = am >= 4 ? var11 : ui.themeTintColor.argb();
+         float k = ui.themeTintStrength.getFloat() * 0.0085F;
+         int darkTc = Render.lerpColor(0xFF060910, tc, 0.32F);
+         BACKDROP = (Render.lerpColor(BACKDROP | 0xFF000000, darkTc, k) & 0x00FFFFFF) | (BACKDROP & 0xFF000000);
+         SIDEBAR = (Render.lerpColor(SIDEBAR | 0xFF000000, Render.lerpColor(0xFF04060C, tc, 0.28F), k) & 0x00FFFFFF) | (SIDEBAR & 0xFF000000);
+         CARD = (Render.lerpColor(CARD | 0xFF000000, Render.lerpColor(0xFF0C1018, tc, 0.42F), k) & 0x00FFFFFF) | (CARD & 0xFF000000);
+         CARD_HOVER = (Render.lerpColor(CARD_HOVER | 0xFF000000, Render.lerpColor(0xFF141B28, tc, 0.52F), k) & 0x00FFFFFF) | (CARD_HOVER & 0xFF000000);
+         CARD_ON = (Render.lerpColor(CARD_ON | 0xFF000000, Render.lerpColor(0xFF101824, tc, 0.48F), k) & 0x00FFFFFF) | (CARD_ON & 0xFF000000);
+         LINE = (Render.lerpColor(LINE | 0xFF000000, tc, k * 0.85F) & 0x00FFFFFF) | (LINE & 0xFF000000);
+      }
 
       radius = switch (ui.corners.get()) {
          case 0 -> 0;

@@ -15,27 +15,28 @@ import java.util.Arrays;
  * ("Starfall-Vanilla-Plus.zip") into <gameDir>/shaderpacks/ whenever the bundled shaderpack updates.
  */
 public final class VanillaShaderPackInstaller {
-	public static final String PACK_FILE = "Starfall-Vanilla-Plus.zip";
+	public static final String PACK_FILE = "Starfall-Realistic.zip";
+	public static final String LEGACY_PACK_FILE = "Starfall-Vanilla-Plus.zip";
 	private static final String RESOURCE_PATH = "/assets/starfall/shaderpack/" + PACK_FILE;
 
 	private VanillaShaderPackInstaller() {
 	}
 
-	/** Silently installs or updates Starfall-Vanilla-Plus.zip in <gameDir>/shaderpacks/ on client start. */
+	/** Silently installs or updates Starfall-Realistic.zip (and refreshes Starfall-Vanilla-Plus.zip) in <gameDir>/shaderpacks/. */
 	public static void ensureInstalledQuietly() {
 		try {
 			byte[] bundled = readBundled();
 			if (bundled == null) return;
-			Path target = shaderPackPath();
-			if (Files.exists(target)) {
-				byte[] existing = Files.readAllBytes(target);
-				if (Arrays.equals(existing, bundled)) return;
+			Path dir = FabricLoader.getInstance().getGameDir().resolve("shaderpacks");
+			Files.createDirectories(dir);
+			for (String name : new String[]{PACK_FILE, LEGACY_PACK_FILE}) {
+				Path target = dir.resolve(name);
+				if (Files.exists(target) && Arrays.equals(Files.readAllBytes(target), bundled)) continue;
+				Files.write(target, bundled);
 			}
-			Files.createDirectories(target.getParent());
-			Files.write(target, bundled);
-			StarfallClient.LOG.info("Updated Starfall Vanilla+ Iris shaderpack at {}", target);
+			StarfallClient.LOG.info("Updated Starfall Realistic Iris shaderpack in {}", dir);
 		} catch (Throwable t) {
-			StarfallClient.LOG.debug("Could not pre-install Starfall Vanilla+ shaderpack: {}", t.toString());
+			StarfallClient.LOG.debug("Could not pre-install Starfall Realistic shaderpack: {}", t.toString());
 		}
 	}
 

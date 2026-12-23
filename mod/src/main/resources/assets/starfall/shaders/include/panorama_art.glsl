@@ -300,96 +300,26 @@ vec3 sfOled(vec2 p, float a, float t) {
 }
 
 // =========================================================================
-// 3. MIDNIGHT: «Маяк» — Coastal cliff, iconic striped lighthouse, sweeping beam & moonlit sea
+// 3. SUNSET: «Закат» — Warm golden-crimson sunset horizon, sun glow & clouds
 // =========================================================================
 vec3 sfMidnight(vec2 p, float a, float t) {
-    vec2 moon = vec2(a * .26, .79);
+    vec2 sun = vec2(a * .12, .38);
     float seaH = .34;
-    vec3 c = sfSky(p, vec3(.012, .028, .092), vec3(.12, .24, .40), moon, vec3(.22, .34, .54), .60);
-    c = sfStarSky(c, p, t, .26);
+    vec3 c = sfSky(p, vec3(.14, .10, .30), vec3(.95, .44, .26), sun, vec3(1., .68, .32), .68);
+    c += vec3(.58, .18, .36) * sfGlow(p, vec2(-a * .24, .56), .75) * .45;
+    c = sfStarSky(c, p, t, .14) * smoothstep(.48, .92, p.y) + c * (1. - smoothstep(.48, .92, p.y));
+    c = sfCloudDeck(c, p, a, t * .55, vec3(1., .78, .54), vec3(.42, .20, .34), .52, .30);
 
-    // Stylized drifting midnight clouds
-    c = sfCloudDeck(c, p, a, t * .45, vec3(.22, .36, .54), vec3(.06, .12, .24), .56, .26);
+    // Radiant setting sun disk & atmospheric halo
+    c += vec3(1., .74, .38) * sfGlow(p, sun, .30) * .72;
+    c = mix(c, vec3(1., .93, .72), sfDisk(p, sun, .092));
 
-    // Crisp full moon with stylized craters
-    c += vec3(.32, .52, .84) * sfGlow(p, moon, .20) * .58;
-    float mDisk = sfDisk(p, moon, .068);
-    vec3 mCol = vec3(.94, .97, 1.);
-    mCol = mix(mCol, vec3(.74, .82, .94), sfDisk(p, moon + vec2(.022, -.018), .018) * .55);
-    mCol = mix(mCol, vec3(.76, .84, .95), sfDisk(p, moon + vec2(-.020, .016), .012) * .45);
-    mCol = mix(mCol, vec3(.78, .86, .96), sfDisk(p, moon + vec2(.006, .026), .009) * .35);
-    c = mix(c, mCol, mDisk);
-
-    // Animated moonlit ocean with layered rolling waves
+    // Shimmering sunset sea & soft silhouette hills
     if (p.y < seaH) {
-        c = sfWater(p, seaH, t, vec3(.010, .042, .098), vec3(.08, .22, .38), moon.x, vec3(.52, .78, 1.));
-        // Subtle stylized rolling wave crests
-        for (int w = 0; w < 3; w++) {
-            float fw = float(w);
-            float wy = seaH - .05 - fw * .095 + .012 * sin(p.x * (7. + fw * 3.) + t * (1.2 + fw * .4) + fw);
-            float crest = exp(-abs(p.y - wy) * 140.) * (.35 + .35 * sin(p.x * 12. - t * 1.8));
-            c += vec3(.42, .68, .92) * crest * .42;
-        }
+        c = sfWater(p, seaH, t, vec3(.14, .08, .22), vec3(.78, .34, .28), sun.x, vec3(1., .76, .42));
     }
-
-    // Lighthouse position on left-center coastal cliff
-    vec2 towerBase = vec2(-a * .18, .35);
-    vec2 lantern = towerBase + vec2(0., .255);
-
-    // Real 3D-perspective sweeping volumetric golden lighthouse beam!
-    float sweep = sin(t * .92);
-    float forwardFlash = exp(-sweep * sweep * 14.); // bright lens flare when beam faces viewer!
-    // Right/left rotating beam cone
-    vec2 ray = p - lantern;
-    float beamDirX = sweep >= 0. ? 1. : -1.;
-    float beamLen = max(.22, abs(sweep)) * 1.15;
-    vec2 dir = normalize(vec2(beamDirX * max(.12, abs(sweep)), -.10 + .08 * cos(t * .92)));
-    float along = dot(ray, dir);
-    float perp = abs(ray.x * dir.y - ray.y * dir.x);
-    float cone = (1. - smoothstep(.010, .028 + max(0., along) * .16, perp))
-               * smoothstep(0., .03, along) * (1. - smoothstep(beamLen * .4, beamLen, along));
-    c += vec3(1., .80, .42) * cone * .58;
-    // Counter-beam (fainter opposite lens)
-    float along2 = dot(ray, -dir);
-    float cone2 = (1. - smoothstep(.010, .028 + max(0., along2) * .15, perp))
-                * smoothstep(0., .03, along2) * (1. - smoothstep(beamLen * .35, beamLen * .85, along2));
-    c += vec3(1., .76, .38) * cone2 * .32;
-
-    // Warm beam reflection shimmering on ocean below
-    if (p.y < seaH) {
-        float beamWaterX = lantern.x + sweep * .48;
-        c += vec3(1., .74, .34) * exp(-abs(p.x - beamWaterX) * 4.5) * smoothstep(0., seaH, p.y) * .22;
-    }
-
-    // Dramatic coastal rocky cliff silhouette
-    float cliffY = .34 + .065 * exp(-pow((p.x - towerBase.x) * 3.8, 2.)) + .018 * sin(p.x * 16.) * exp(-abs(p.x - towerBase.x) * 3.);
-    float cliff = (1. - smoothstep(cliffY - .0015, cliffY + .0015, p.y)) * (1. - smoothstep(.24, .44, p.x - towerBase.x));
-    c = mix(c, vec3(.026, .048, .088), cliff);
-    // Moonlit highlight edge on cliff
-    c += vec3(.22, .38, .58) * exp(-abs(p.y - cliffY) * 95.) * (1. - smoothstep(.20, .38, p.x - towerBase.x)) * .45;
-
-    // Iconic stylized tapered striped Lighthouse tower!
-    float body = sfTrap(p, towerBase, .040, .024, .23);
-    float stripe = step(.5, fract((p.y - towerBase.y) * 14.));
-    vec3 towerCol = mix(vec3(.88, .91, .96), vec3(.78, .22, .24), stripe);
-    // Lit on moon-facing right side, shaded navy on left
-    float towerShade = mix(.38, 1.0, smoothstep(-.03, .025, p.x - towerBase.x));
-    c = mix(c, towerCol * towerShade, body);
-
-    // Keeper's cottage next to lighthouse with warm cozy lit window
-    vec2 hut = towerBase + vec2(-.072, .016);
-    c = mix(c, vec3(.08, .13, .22), sfRect(p, hut, vec2(.032, .024)));
-    c = mix(c, vec3(.14, .20, .32), sfTrap(p, hut + vec2(0., .022), .038, .010, .022));
-    c = mix(c, vec3(1., .78, .38), sfRect(p, hut + vec2(.006, 0.), vec2(.007, .009)));
-
-    // Balcony gallery, glowing lantern room & conical roof spire
-    c = mix(c, vec3(.05, .09, .16), sfRect(p, lantern + vec2(0., -.024), vec2(.033, .006)));
-    c = mix(c, vec3(1., .90, .58), sfRect(p, lantern, vec2(.021, .018)));
-    c = mix(c, vec3(.06, .10, .18), sfTrap(p, lantern + vec2(0., .018), .028, .002, .026));
-    c = mix(c, vec3(.24, .34, .48), sfLine(p, lantern + vec2(0., .044), lantern + vec2(0., .060), .002));
-
-    // Bright golden lens flare pulsing when the rotating beam sweeps past us
-    c += vec3(1., .84, .48) * sfGlow(p, lantern, .09 + .07 * forwardFlash) * (.65 + .65 * forwardFlash);
+    c = mix(c, vec3(.16, .09, .22), sfGround(p, .34, .06, 2.8, 7.) * smoothstep(.20, .45, abs(p.x - sun.x)));
+    c = mix(c, vec3(.08, .05, .14), sfGround(p, .22, .05, 3.6, 13.) * smoothstep(.30, .55, abs(p.x - sun.x)));
     return c;
 }
 
@@ -507,33 +437,7 @@ vec3 sfNebula(vec2 p, float a, float t) {
         c = mix(c, vec3(1., .90, 1.), sfDisk(p, vec2(mx, my), .003 + seed * .003) * pulse);
     }
 
-    // Bold faceted stylized Amethyst Crystal Clusters rising from bottom-left & bottom-right corners!
-    for (int k = 0; k < 8; k++) {
-        float fk = float(k);
-        float side = k < 4 ? -1. : 1.;
-        float idx = mod(fk, 4.);
-        float cx = side * a * (.47 - idx * .068);
-        float h = .38 - idx * .065 + .03 * sfHash(vec2(fk, 3.));
-        float w = .072 - idx * .009;
-        float tilt = -side * (.28 - idx * .09);
-        vec2 cp = sfRot(tilt) * (p - vec2(cx, -.04));
-        // Clean hexagonal prism crystal (vertical body + pointed pyramid cap, split into lit/shaded facets!)
-        float capY = h * .72;
-        float bodyL = sfTrap(cp, vec2(-w * .5, 0.), w * .5, w * .45, capY);
-        float bodyR = sfTrap(cp, vec2(w * .5, 0.), w * .5, w * .45, capY);
-        float capL = step(capY, cp.y) * step(cp.y, h) * step(-w * .95 * (1. - (cp.y - capY) / max(h - capY, .01)), cp.x) * step(cp.x, 0.);
-        float capR = step(capY, cp.y) * step(cp.y, h) * step(0., cp.x) * step(cp.x, w * .95 * (1. - (cp.y - capY) / max(h - capY, .01)));
-        float leftF = max(bodyL, capL);
-        float rightF = max(bodyR, capR);
-        float tipGlow = sfGlow(cp, vec2(0., h * .85), .095) * (.58 + .42 * sin(t * 2.0 + fk * 1.3));
-        vec3 litCol = mix(vec3(.44, .18, .76), vec3(.94, .64, 1.), smoothstep(0., h, cp.y));
-        vec3 darkCol = mix(vec3(.18, .06, .38), vec3(.54, .22, .78), smoothstep(0., h, cp.y));
-        c = mix(c, litCol, leftF);
-        c = mix(c, darkCol, rightF);
-        // Bright specular center ridge & crystal bevel highlight
-        c += vec3(1., .86, 1.) * sfLine(cp, vec2(0., .02), vec2(0., h), .0024) * .85;
-        c += vec3(.86, .50, 1.) * tipGlow * .62;
-    }
+    // Pure cosmic nebula (crystals removed as requested!)
     return c;
 }
 
@@ -572,24 +476,7 @@ vec3 sfGlass(vec2 p, float a, float t) {
         c += vec3(.28, .92, 1.) * prismC + vec3(1., .56, .88) * prismM;
     }
 
-    // Floating translucent liquid-glass lens droplets drifting gently upward
-    for (int j = 0; j < 7; j++) {
-        float fj = float(j), seed = sfHash(vec2(fj, 33.));
-        vec2 bc = vec2(
-            (sfHash(vec2(fj, 8.)) - .5) * a * .85 + sin(t * .62 + fj) * .035,
-            fract(seed + t * (.042 + seed * .028)) * 1.24 - .12
-        );
-        float br = .030 + seed * .036;
-        vec2 bd = (p - bc) / br;
-        float r = length(bd);
-        if (r < 1.05) {
-            float rim = (1. - smoothstep(.04, .14, abs(r - .95))) * .68;
-            float specTop = exp(-26. * dot(bd - vec2(-.38, .44), bd - vec2(-.38, .44))) * .82;
-            float specBot = exp(-20. * dot(bd - vec2(.34, -.40), bd - vec2(.34, -.40))) * .38;
-            c = mix(c, c * 1.14 + vec3(.10, .18, .28), (1. - smoothstep(.92, 1.0, r)) * .22);
-            c += vec3(.78, .96, 1.) * rim + vec3(1.) * specTop + vec3(.90, .74, 1.) * specBot;
-        }
-    }
+    // Clean silky glass waves without floating bubbles!
     return c;
 }
 
@@ -1250,7 +1137,7 @@ vec3 paintStarfall(vec2 uv, float aspect, float t, int style) {
     else if (style == 11) c = sfWinter(p, aspect, t);
     else if (style == 12) c = sfMidnight(p, aspect, t);
     else if (style == 13) c = sfOled(p, aspect, t);
-    else if (style == 14) c = sfGraphite(p, aspect, t);
+    else if (style == 14) c = sfSpace(p, aspect, t);
     else if (style == 16) c = sfSakura(p, aspect, t);
     else if (style == 18) c = sfGlacier(p, aspect, t);
     else if (style == 19) c = sfIsrael(p, aspect, t);

@@ -12,6 +12,7 @@ public sealed class Api
     private Builds builds;
     private Catalog catalog;
     private FriendsStore friends;
+    private GlobalChatClient globalChat;
     private GameEngine engine;
     private Updater updater;
     private readonly Accounts accounts = Accounts.Load();
@@ -26,6 +27,7 @@ public sealed class Api
         try { builds.SyncStarfall(); } catch { /* never blocks the launcher */ }
         catalog = new Catalog(settings, builds, (text, value) => form.Emit("progress", new JsonObject { ["text"] = text, ["value"] = value }));
         friends = new FriendsStore(settings, builds);
+        globalChat = new GlobalChatClient(friends, () => accounts.Current?.Name ?? "", form.Emit);
         engine = NewEngine();
         updater = new Updater(settings, Progress);
     }
@@ -186,6 +188,46 @@ public sealed class Api
                 settings.MainBuild = S(a, "id");
                 settings.Save();
                 return null;
+            case "builds.importDropped":
+            {
+                var paths = new List<string>();
+                if (a?["paths"] is JsonArray pa)
+                    foreach (var n in pa) if (n?.ToString() is { Length: > 0 } p) paths.Add(p);
+                var imported = new JsonArray();
+                var blockedAll = new JsonArray();
+                foreach (var p in paths)
+                {
+                    if (File.Exists(p))
+                    {
+                        if (p.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string nid = await catalog.InstallMrpack(p, Path.GetFileNameWithoutExtension(p));
+                            imported.Add(nid);
+                        }
+                        else if (p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        {
+                            try
+                            {
+                                var res = await catalog.InstallCurseForgeZip(p, Path.GetFileNameWithoutExtension(p));
+                                if (res["id"]?.ToString() is { Length: > 0 } cid) imported.Add(cid);
+                                if (res["blocked"] is JsonArray ba) foreach (var b in ba) if (b != null) blockedAll.Add(JsonNode.Parse(b.ToJsonString()));
+                            }
+                            catch
+                            {
+                                // Plain zip archive containing mods/ or .minecraft/ -> import directly as a build!
+                                string nid = await builds.ImportFolderOrZip(p);
+                                imported.Add(nid);
+                            }
+                        }
+                    }
+                    else if (Directory.Exists(p))
+                    {
+                        string nid = await builds.ImportFolderOrZip(p);
+                        imported.Add(nid);
+                    }
+                }
+                return new JsonObject { ["imported"] = imported, ["blocked"] = blockedAll };
+            }
             case "mc.versions": return await Builds.MinecraftVersions();
 
             // ---- play / updates
@@ -265,9 +307,9 @@ public sealed class Api
                 await Skins.Reset(acc);
                 return await Skins.Info(acc);
             }
-            case "accounts.addOffline": accounts.AddOffline(S(a, "name")); return accounts.Describe();
-            case "accounts.select": accounts.Active = S(a, "uuid"); accounts.Save(); return accounts.Describe();
-            case "accounts.remove": accounts.Remove(S(a, "uuid")); return accounts.Describe();
+            case "accounts.addOffline": accounts.AddOffline(S(a, "name")); globalChat.NotifyNickOrListsChanged(); return accounts.Describe();
+            case "accounts.select": accounts.Active = S(a, "uuid"); accounts.Save(); globalChat.NotifyNickOrListsChanged(); return accounts.Describe();
+            case "accounts.remove": accounts.Remove(S(a, "uuid")); globalChat.NotifyNickOrListsChanged(); return accounts.Describe();
             case "accounts.loginMicrosoft":
                 var (code, error) = form.Invoke(() =>
                 {
@@ -318,10 +360,18 @@ public sealed class Api
             case "catalog.cfReady":
                 return JsonValue.Create(catalog.HasCurseForgeKey);
 
-            // ---- friends
-            case "friends.get": return friends.Get();
-            case "friends.request": return JsonValue.Create(friends.Request(S(a, "name")));
-            case "friends.remove": friends.Remove(S(a, "name")); return null;
+            // ---- friends & global chat + groups (free public MQTT servers — works everywhere!)
+            case "friends.get": globalChat.NotifyNickOrListsChanged(); return friends.Get(globalChat);
+            case "friends.request": return JsonValue.Create(friends.Request(S(a, "name"), globalChat));
+            case "friends.accept": friends.Accept(S(a, "name"), globalChat); return null;
+            case "friends.decline": friends.Decline(S(a, "name"), globalChat); return null;
+            case "friends.remove": friends.Remove(S(a, "name"), globalChat); return null;
+            case "friends.send": friends.SendDirect(S(a, "name"), S(a, "text"), globalChat); return null;
+            case "friends.createGroup": return friends.CreateGroup(S(a, "name"), accounts.Current?.Name ?? "Player", globalChat);
+            case "friends.joinGroup": return friends.JoinGroup(S(a, "code"), a?["name"]?.ToString(), accounts.Current?.Name ?? "Player", globalChat);
+            case "friends.leaveGroup": friends.LeaveGroup(S(a, "code")); return null;
+            case "friends.sendGroup": friends.SendGroup(S(a, "code"), S(a, "text"), accounts.Current?.Name ?? "Player", globalChat); return null;
+            case "friends.inviteGroup": friends.InviteToGroup(S(a, "friend"), S(a, "code"), globalChat); return null;
         }
         throw new Exception("Unknown method " + method);
     }

@@ -64,15 +64,35 @@ public class InterfaceModule extends Module {
       )
       .visibleWhen(this::legacyCollection);
    public final BoolSetting themeSky = this.add(new BoolSetting("theme_sky", "Небо темы (Aero, Dreamcore, Weirdcore, MC Weirdcore, Новогодняя)", true));
-   public final ModeSetting accentMode = this.add(new ModeSetting("accent_mode", "Акцентный цвет", 3, "Палитра", "Свой оттенок", "Радуга", "Цвет темы"))
+   public final ModeSetting accentMode = this.add(
+         new ModeSetting("accent_mode", "Акцент и цветовая гамма", 3, "Палитра", "Свой оттенок", "Радуга", "Цвет темы", "Гамма (2 цвета)", "Гамма (3 цвета)", "Гамма (4 цвета)")
+      )
       .visibleWhen(() -> !this.israelMode.on());
    public final ColorSetting accent = this.add(new ColorSetting("accent", "Цвет акцента", Theme.ACCENTS[0], Theme.ACCENTS))
       .visibleWhen(() -> !this.israelMode.on() && this.accentMode.is(0));
+   public final ColorSetting gamma1 = this.add(new ColorSetting("gamma_1", "Цвет гаммы 1", 0xFF6EA8FF, Theme.ACCENTS))
+      .visibleWhen(() -> !this.israelMode.on() && this.accentMode.get() >= 4);
+   public final ColorSetting gamma2 = this.add(new ColorSetting("gamma_2", "Цвет гаммы 2", 0xFFB57BFF, Theme.ACCENTS))
+      .visibleWhen(() -> !this.israelMode.on() && this.accentMode.get() >= 4);
+   public final ColorSetting gamma3 = this.add(new ColorSetting("gamma_3", "Цвет гаммы 3", 0xFFFF6BD6, Theme.ACCENTS))
+      .visibleWhen(() -> !this.israelMode.on() && this.accentMode.get() >= 5);
+   public final ColorSetting gamma4 = this.add(new ColorSetting("gamma_4", "Цвет гаммы 4", 0xFF4CF2BE, Theme.ACCENTS))
+      .visibleWhen(() -> !this.israelMode.on() && this.accentMode.get() >= 6);
+   public final BoolSetting customThemeTint = this.add(new BoolSetting("custom_theme_tint", "Свой цвет темы и интерфейса", false))
+      .visibleWhen(() -> !this.israelMode.on());
+   public final ColorSetting themeTintColor = this.add(new ColorSetting("theme_tint_color", "Цвет фона темы", 0xFF142240, Theme.ACCENTS))
+      .visibleWhen(() -> !this.israelMode.on() && this.customThemeTint.on());
+   public final SliderSetting themeTintStrength = this.add(new SliderSetting("theme_tint_str", "Сила окрашивания темы", 10.0, 100.0, 5.0, 55.0, "%"))
+      .visibleWhen(() -> !this.israelMode.on() && this.customThemeTint.on());
    public final SliderSetting hue = this.add(new SliderSetting("hue", "Оттенок", 0.0, 360.0, 1.0, 220.0, "°"))
       .visibleWhen(() -> !this.israelMode.on() && this.accentMode.is(1));
    public final SliderSetting saturation = this.add(new SliderSetting("saturation", "Насыщенность", 20.0, 100.0, 1.0, 70.0, "%"))
       .visibleWhen(() -> !this.israelMode.on() && (this.accentMode.is(1) || this.accentMode.is(2)));
    public final BoolSetting smoothShapes = this.add(new BoolSetting("smooth", "Плавное оформление (выкл = пиксельное)", true));
+   public final ModeSetting pixelButtonShape = this.add(
+         new ModeSetting("pixel_btn_shape", "Форма пиксельных кнопок", 0, "Квадратные", "Скошенные углы", "Ступенчатый пиксель", "Кристалл (Заострённые)", "Двойная рамка")
+      )
+      .visibleWhen(() -> !this.smoothShapes.on());
    public final BoolSetting liquidGlass = this.add(new BoolSetting("liquid_glass", "Жидкое стекло (Liquid Glass) на всех темах", true))
       .visibleWhen(() -> this.smoothShapes.on() && !this.legacyCollection());
    public final BoolSetting smoothFont = this.add(new BoolSetting("smooth_font", "Гладкий шрифт во всей игре", true)).visibleWhen(() -> this.smoothShapes.on());
@@ -136,7 +156,35 @@ public class InterfaceModule extends Module {
    })).visibleWhen(() -> this.customHotbar.on());
    public final BoolSetting barNumbers = this.add(new BoolSetting("bar_numbers", "Числа на полосах здоровья и голода", true))
       .visibleWhen(() -> this.customHotbar.on());
+   public final ModeSetting hotbarBarsStyle = this.add(
+         new ModeSetting(
+            "hotbar_bars_style",
+            "Значки хотбара (сердечки, броня, еда)",
+            1,
+            "Полоски (Starfall)",
+            "Классика HD (Сердца / Щиты / Еда)",
+            "Кристаллы (Рубины / Сапфиры)",
+            "Неон Кибер",
+            "Золотой Роял",
+            "Зимние ❄",
+            "Стеклянные (Liquid Glass)"
+         )
+      )
+      .visibleWhen(() -> this.customHotbar.on());
    public final BoolSetting customXp = this.add(new BoolSetting("custom_xp", "Своя полоса опыта", true)).visibleWhen(() -> this.customHotbar.on());
+   public final ModeSetting xpBarStyle = this.add(
+         new ModeSetting(
+            "xp_bar_style",
+            "Стиль полосы опыта (XP)",
+            0,
+            "Starfall (Классика)",
+            "Rainbow XP Bar (Радуга)",
+            "Пульсар (Космос)",
+            "Гамма темы (Градиент)",
+            "Сегменты (Ячейки)"
+         )
+      )
+      .visibleWhen(() -> this.customHotbar.on() && this.customXp.on());
    public final BoolSetting inventoryLogo = this.add(new BoolSetting("inventory_logo", "Логотип Starfall над инвентарём", true));
    public final BoolSetting customTitle = this.add(new BoolSetting("custom_title", "Своё главное меню Starfall", true));
    public final ModeSetting titleLayout = this.add(
@@ -163,22 +211,22 @@ public class InterfaceModule extends Module {
             0,
             "Планета с кольцами",
             "Северное сияние",
-            "Аметистовая туманность",
-            "Стеклянные волны (старый слот)",
-            "Песчаные дюны (старый слот)",
-            "Планета с кольцами (старый слот)",
+            "Туманность",
+            "Стеклянные волны",
+            "Песчаные дюны",
+            "Планета с кольцами (Альт.)",
             "Ванильная панорама",
             "Frutiger Aero",
             "Dreamcore",
             "Weirdcore",
             "Minecraft Weirdcore",
             "Новогодняя",
-            "Маяк",
+            "Закат",
             "Горизонт событий",
-            "Графитовый цех",
-            "Стеклянные волны",
+            "Космос",
+            "Стеклянные волны (2)",
             "Цветение сакуры",
-            "Песчаные дюны",
+            "Песчаные дюны (2)",
             "Ледяная пещера"
          )
       )
@@ -217,6 +265,13 @@ public class InterfaceModule extends Module {
    public final BoolSetting soundNotifications = this.add(new BoolSetting("sound_notifications", "Звук уведомлений", true));
    public final ActionSetting soundPreview = this.add(new ActionSetting("sound_preview", "Проверка звука", "Прослушать", UiSounds::preview));
    public final BoolSetting titleButton = this.add(new BoolSetting("title_button", "Кнопка в главном меню и паузе", true));
+   public final BoolSetting menu3dEnabled = this.add(new BoolSetting("menu3d_in_ui", "3D-меню клиента в мире (Right Shift)", true));
+   public final ActionSetting openMenu3dSettings = this.add(
+      new ActionSetting("open_menu3d_cfg", "Настройки 3D-меню в мире", "Настроить 3D-меню", () -> {
+         net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+         mc.setScreen(new dev.starfall.client.gui.StarfallScreen(null, dev.starfall.client.module.ModuleManager.WORLD_MENU_3D));
+      })
+   );
 
    public InterfaceModule() {
       super("interface", "Интерфейс", "Тема, цвета, анимации и размер меню Starfall", Category.CLIENT, true);
@@ -235,13 +290,11 @@ public class InterfaceModule extends Module {
    }
 
    public boolean legacyThemeLook() {
-      int id = this.selectedTheme();
-      return this.legacyCollection() != (id >= 6 && id <= 10);
+      return this.legacyCollection();
    }
 
    public boolean legacyWallpaperLook() {
-      int id = this.selectedWallpaper();
-      return this.legacyCollection() != (id >= 7 && id <= 11);
+      return this.legacyCollection();
    }
 
    public boolean smoothFontActive() {

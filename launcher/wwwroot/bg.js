@@ -2,8 +2,8 @@
 
 // Keep wallpaper identifiers stable so existing selections open the new artwork.
 const WALLS = [
-  ["space", "Планета с кольцами"], ["midnight", "Маяк"], ["oled", "Горизонт событий"],
-  ["graphite", "Графитовый цех"], ["nebula", "Аметистовая туманность"], ["glass", "Стеклянные волны"],
+  ["space", "Планета с кольцами"], ["sunset", "Закат"], ["oled", "Горизонт событий"],
+  ["nebula", "Туманность"], ["glass", "Стеклянные волны"],
   ["aero", "Холмы и пузыри"], ["dreamcore", "Лестница в облака"], ["weirdcore", "Пустое поле"],
   ["mcweird", "Пиксельная равнина"], ["newyear", "Зимняя деревня"], ["aurora", "Северное сияние"],
   ["sakura", "Цветение сакуры"], ["dune", "Песчаные дюны"], ["glacier", "Ледяная пещера"],
@@ -38,7 +38,10 @@ const BG = (() => {
     const mode = activeWallpaper();
     const legacy = usesLegacyArtwork(mode, legacyCollection());
     const accent = document.documentElement.style.getPropertyValue("--accent");
-    const key = `${legacy}:${mode}:${width}:${height}:${level()}:${still}:${accent}:${Panoramas.revision()}`;
+    const tintOn = !!S.CustomBgTint && !israelLook();
+    const tintStr = Math.max(0, Math.min(100, +(S.BgTintStrength ?? 35))) / 100;
+    const tintKey = tintOn ? `${S.AccentMode}:${S.ThemeTintColor}:${S.Gamma1}:${S.Gamma2}:${S.Gamma3}:${S.Gamma4}:${tintStr}` : "";
+    const key = `${legacy}:${mode}:${width}:${height}:${level()}:${still}:${accent}:${Panoramas.revision()}:${tintKey}`;
     if (!still) {
       wake();
       if (previousTime) elapsed += Math.min(.10,(now-previousTime)/1000)*(+S.AnimSpeed || 1);
@@ -55,6 +58,24 @@ const BG = (() => {
       LegacyPanoramas.paint(context,width,height,elapsed+18,mode,level(),accent,!still);
       context.restore();
     } else Panoramas.paint(context,width,height,elapsed,mode,level());
+    if (tintOn && tintStr > 0.01) {
+      context.save();
+      context.globalCompositeOperation = "color";
+      context.globalAlpha = Math.min(0.88, tintStr);
+      const gm = S.AccentMode || "single";
+      if (gm === "gamma2" || gm === "gamma3" || gm === "gamma4") {
+        const grad = context.createLinearGradient(0, 0, width, height);
+        const cols = gm === "gamma2" ? [S.Gamma1 || "#5B8CFF", S.Gamma2 || "#B57BFF"]
+          : gm === "gamma3" ? [S.Gamma1 || "#5B8CFF", S.Gamma2 || "#B57BFF", S.Gamma3 || "#FF6BD6"]
+          : [S.Gamma1 || "#5B8CFF", S.Gamma2 || "#B57BFF", S.Gamma3 || "#FF6BD6", S.Gamma4 || "#4CF2BE"];
+        cols.forEach((c, i) => grad.addColorStop(i / Math.max(1, cols.length - 1), c));
+        context.fillStyle = grad;
+      } else {
+        context.fillStyle = S.ThemeTintColor || accent || "#5B8CFF";
+      }
+      context.fillRect(0, 0, width, height);
+      context.restore();
+    }
     previousKey = key;
     lastPaint = now - Math.max(0,Math.min(interval,now-lastPaint-interval));
   }

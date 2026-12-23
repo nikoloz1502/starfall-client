@@ -369,14 +369,34 @@ public final class HotbarTheme {
 			: p.isFrozen() ? 0xFF8FD3FF : 0xFFE8424F;
 		if (hp <= 4 && (System.currentTimeMillis() / 300) % 2 == 0) color = Render.lerpColor(color, 0xFFFFFFFF, 0.35f);
 		if (p.hurtTime > 0) color = Render.lerpColor(color, 0xFFFFFFFF, p.hurtTime / 20f);
-		String label = "❤ " + (int) Math.ceil(hp) + (absorb > 0 ? " +" + (int) Math.ceil(absorb) : "");
 
+		int iconStyle = ui().hotbarBarsStyle.get();
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(a[0], a[1]);
 		m.scale(a[2], a[2]);
-		bar(ctx, 0, -39, 81, 8, shownHealth / max, color, label, false);
-		if (absorb > 0) shape(ctx, 0, -42, 81 * Math.min(1f, absorb / max), 2, 0xFFFFD25B, 1);
+		if (iconStyle == 0) {
+			String label = "❤ " + (int) Math.ceil(hp) + (absorb > 0 ? " +" + (int) Math.ceil(absorb) : "");
+			bar(ctx, 0, -39, 81, 8, shownHealth / max, color, label, false);
+			if (absorb > 0) shape(ctx, 0, -42, 81 * Math.min(1f, absorb / max), 2, 0xFFFFD25B, 1);
+		} else {
+			int totalHearts = Math.min(10, Math.max(1, (int) Math.ceil(max / 2f)));
+			float fillUnits = (shownHealth / max) * totalHearts * 2f;
+			int shakePhase = hp <= 4 ? (int) ((System.currentTimeMillis() / 110L) & 7L) : -1;
+			for (int i = 0; i < totalHearts; i++) {
+				int hx = i * 8;
+				int hy = -40 + (shakePhase >= 0 && ((i + shakePhase) & 1) == 0 ? -1 : 0);
+				int state = fillUnits >= (i + 1) * 2f - 0.1f ? 2 : (fillUnits >= i * 2f + 0.5f ? 1 : 0);
+				drawHeartIcon(ctx, hx, hy, state, color, iconStyle);
+			}
+			if (absorb > 0) {
+				int absHearts = Math.min(10, (int) Math.ceil(absorb / 2f));
+				for (int i = 0; i < absHearts; i++) {
+					int state = absorb >= (i + 1) * 2f - 0.1f ? 2 : 1;
+					drawHeartIcon(ctx, i * 8, -49, state, 0xFFFFD64D, iconStyle);
+				}
+			}
+		}
 		m.popMatrix();
 	}
 
@@ -388,15 +408,24 @@ public final class HotbarTheme {
 		int food = p.getHungerManager().getFoodLevel();
 		shownFood = shownFood < 0 ? food : TIMER.approach(shownFood, food, 10f);
 		int color = p.hasStatusEffect(StatusEffects.HUNGER) ? 0xFF7FA34A : 0xFFE39A3B;
+		float sat = ModuleManager.SATURATION.isEnabled() ? Math.min(20f, p.getHungerManager().getSaturationLevel()) : 0f;
 
+		int iconStyle = ui().hotbarBarsStyle.get();
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(a[0], a[1]);
 		m.scale(a[2], a[2]);
-		bar(ctx, 101, -39, 81, 8, shownFood / 20f, color, food + " ◆", true);
-		if (ModuleManager.SATURATION.isEnabled()) {
-			float sat = Math.min(20f, p.getHungerManager().getSaturationLevel());
+		if (iconStyle == 0) {
+			bar(ctx, 101, -39, 81, 8, shownFood / 20f, color, food + " ◆", true);
 			if (sat > 0) shape(ctx, 101 + 81 * (1 - sat / 20f), -31.5f, 81 * sat / 20f, 1.5f, 0xFFFFE27A, 0.75f);
+		} else {
+			for (int i = 0; i < 10; i++) {
+				int fx = 101 + (9 - i) * 8;
+				int fy = -40;
+				int state = food >= (i + 1) * 2 ? 2 : (food >= i * 2 + 1 ? 1 : 0);
+				boolean hasSat = sat >= (i + 1) * 2f - 0.5f;
+				drawFoodIcon(ctx, fx, fy, state, color, hasSat, iconStyle);
+			}
 		}
 		m.popMatrix();
 	}
@@ -407,13 +436,159 @@ public final class HotbarTheme {
 		if (armor <= 0) return;
 		float[] a = statusAnchor(ctx);
 		boolean absorbing = mc().player.getAbsorptionAmount() > 0;
+		int iconStyle = ui().hotbarBarsStyle.get();
 
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(a[0], a[1]);
 		m.scale(a[2], a[2]);
-		bar(ctx, 0, -(absorbing ? 47 : 44), 81, 3, armor / 20f, 0xFF8FB7E8, null, false);
+		if (iconStyle == 0) {
+			bar(ctx, 0, -(absorbing ? 47 : 44), 81, 3, armor / 20f, 0xFF8FB7E8, null, false);
+		} else {
+			int ay = absorbing ? -58 : -49;
+			for (int i = 0; i < 10; i++) {
+				int state = armor >= (i + 1) * 2 ? 2 : (armor >= i * 2 + 1 ? 1 : 0);
+				drawArmorIcon(ctx, i * 8, ay, state, iconStyle);
+			}
+		}
 		m.popMatrix();
+	}
+
+	// ---- Diverse styled HUD icons (Hearts, Armor, Food) ----
+
+	private static final String[] HEART_CLASSIC = {
+		".OO.OO.",
+		"OFFFFFO",
+		"OFHFFFO",
+		"OFFFFFO",
+		".OFFFO.",
+		"..OFO..",
+		"...O..."
+	};
+	private static final String[] HEART_CRYSTAL = {
+		"...O...",
+		"..OFO..",
+		".OFHFO.",
+		"OFFHFFO",
+		".OFFFO.",
+		"..OFO..",
+		"...O..."
+	};
+	private static final String[] ARMOR_SHIELD = {
+		"OOOOOOO",
+		"OFHFFFO",
+		"OFFHFFO",
+		"OFFFFFO",
+		".OFFFO.",
+		"..OFO..",
+		"...O..."
+	};
+	private static final String[] FOOD_MEAT = {
+		"..OOO..",
+		".OFFFO.",
+		"OFHFFFO",
+		"OFFFFO.",
+		".OFFO..",
+		"..OBO..",
+		"...OO.."
+	};
+	private static final String[] FOOD_APPLE = {
+		"...BO..",
+		".OOOOO.",
+		"OFHFFFO",
+		"OFFFFFO",
+		"OFFFFFO",
+		".OFFFO.",
+		"..OOO.."
+	};
+
+	private static void drawSpriteIcon(DrawContext ctx, int x, int y, String[] mask, int state, int fill, int hi, int out, int empty, int bone) {
+		for (int row = 0; row < mask.length; row++) {
+			String s = mask[row];
+			for (int col = 0; col < s.length(); col++) {
+				char ch = s.charAt(col);
+				if (ch == '.') continue;
+				int c;
+				if (ch == 'O') {
+					c = out;
+				} else if (ch == 'B') {
+					c = state > 0 ? bone : empty;
+				} else {
+					boolean filled = state == 2 || (state == 1 && col <= 3);
+					c = filled ? (ch == 'H' ? hi : fill) : empty;
+				}
+				ctx.fill(x + col, y + row, x + col + 1, y + row + 1, c);
+			}
+		}
+	}
+
+	private static void drawHeartIcon(DrawContext ctx, int x, int y, int state, int baseCol, int style) {
+		String[] mask = (style == 2) ? HEART_CRYSTAL : HEART_CLASSIC;
+		int fill = baseCol;
+		int hi = Render.lerpColor(baseCol, 0xFFFFFFFF, 0.55f);
+		int out = 0xD8141822;
+		int empty = 0x70151A24;
+		switch (style) {
+			case 2 -> { // Кристаллы
+				fill = Render.lerpColor(baseCol, 0xFFFF2E63, 0.35f);
+				hi = 0xFFFFD6E5;
+				out = 0xE82A0E22;
+			}
+			case 3 -> { // Неон Кибер
+				fill = Render.lerpColor(baseCol, 0xFFFF36AB, 0.4f);
+				hi = 0xFF7AF5FF;
+				out = state > 0 ? Render.withAlpha(fill, 230) : 0x60405570;
+				empty = 0x350A0E18;
+			}
+			case 4 -> { // Золотой Роял
+				out = 0xFFE8B93C;
+				hi = 0xFFFFF3B0;
+			}
+			case 5 -> { // Зимние
+				fill = Render.lerpColor(baseCol, 0xFF56CCF2, 0.55f);
+				hi = 0xFFFFFFFF;
+				out = 0xE0C8EEFF;
+			}
+			case 6 -> { // Стеклянные (Liquid Glass)
+				fill = Render.withAlpha(baseCol, 190);
+				hi = 0xE8FFFFFF;
+				out = 0x90FFFFFF;
+				empty = 0x38FFFFFF;
+			}
+		}
+		drawSpriteIcon(ctx, x, y, mask, state, fill, hi, out, empty, hi);
+	}
+
+	private static void drawArmorIcon(DrawContext ctx, int x, int y, int state, int style) {
+		int fill = 0xFF9AC4F0;
+		int hi = 0xFFE6F4FF;
+		int out = 0xE01A2538;
+		int empty = 0x60161C26;
+		switch (style) {
+			case 2 -> { fill = 0xFF3FA9F5; hi = 0xFFB8F0FF; out = 0xE80E2744; }
+			case 3 -> { fill = 0xFF38F2FF; hi = 0xFFFFFFFF; out = state > 0 ? 0xE04AE8FF : 0x55305060; empty = 0x300A1420; }
+			case 4 -> { fill = 0xFFFFD15C; hi = 0xFFFFF7CC; out = 0xE86E4712; }
+			case 5 -> { fill = 0xFFB9ECFF; hi = 0xFFFFFFFF; out = 0xE05E9BC8; }
+			case 6 -> { fill = 0xB8A6D4FF; hi = 0xF0FFFFFF; out = 0x98FFFFFF; empty = 0x34FFFFFF; }
+		}
+		drawSpriteIcon(ctx, x, y, ARMOR_SHIELD, state, fill, hi, out, empty, hi);
+	}
+
+	private static void drawFoodIcon(DrawContext ctx, int x, int y, int state, int baseCol, boolean hasSat, int style) {
+		String[] mask = (style == 4 || style == 5) ? FOOD_APPLE : (style == 2 ? HEART_CRYSTAL : FOOD_MEAT);
+		int fill = baseCol;
+		int hi = Render.lerpColor(baseCol, 0xFFFFF0C2, 0.55f);
+		int out = hasSat ? 0xFFFFD84D : 0xE0241812;
+		int empty = 0x681A1412;
+		int bone = 0xFFF2ECE1;
+		switch (style) {
+			case 2 -> { fill = 0xFFFFB830; hi = 0xFFFFF5B8; out = hasSat ? 0xFFFFFFFF : 0xE04A280A; }
+			case 3 -> { fill = 0xFF4CFF9E; hi = 0xFFD6FFEE; out = hasSat ? 0xFFFFE156 : (state > 0 ? 0xD038E89A : 0x50284038); empty = 0x30081610; }
+			case 4 -> { fill = 0xFFFFC93C; hi = 0xFFFFF8C8; out = hasSat ? 0xFFFFFFFF : 0xE07A4808; bone = 0xFF4CD97B; }
+			case 5 -> { fill = 0xFFC97B42; hi = 0xFFF7E9DC; out = hasSat ? 0xFFFFE156 : 0xE0FFFFFF; bone = 0xFFE53946; }
+			case 6 -> { fill = Render.withAlpha(baseCol, 195); hi = 0xE8FFFFFF; out = hasSat ? 0xE0FFE066 : 0x90FFFFFF; empty = 0x34FFFFFF; }
+		}
+		drawSpriteIcon(ctx, x, y, mask, state, fill, hi, out, empty, bone);
 	}
 
 	private static void air(DrawContext ctx, RenderTickCounter tick) {
@@ -422,26 +597,86 @@ public final class HotbarTheme {
 		int max = p.getMaxAir(), air = Math.min(p.getAir(), max);
 		if (!p.isSubmergedIn(FluidTags.WATER) && air >= max) return;
 		float[] a = statusAnchor(ctx);
+		int iconStyle = ui().hotbarBarsStyle.get();
 
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(a[0], a[1]);
 		m.scale(a[2], a[2]);
-		bar(ctx, 101, -44, 81, 3, Math.max(0, air) / (float) max, 0xFF7FE0FF, null, true);
+		if (iconStyle == 0) {
+			bar(ctx, 101, -44, 81, 3, Math.max(0, air) / (float) max, 0xFF7FE0FF, null, true);
+		} else {
+			int bubbles = Math.round((Math.max(0, air) / (float) max) * 10f);
+			for (int i = 0; i < 10; i++) {
+				int bx = 101 + (9 - i) * 8;
+				boolean full = i < bubbles;
+				if (full) {
+					ctx.fill(bx + 1, -48, bx + 6, -43, 0xC85AD8FF);
+					ctx.fill(bx + 2, -47, bx + 4, -46, 0xF0FFFFFF);
+				} else {
+					ctx.fill(bx + 2, -47, bx + 5, -44, 0x4580D8FF);
+				}
+			}
+		}
 		m.popMatrix();
 	}
 
 	private static void xp(DrawContext ctx) {
 		PlayerEntity p = mc().player;
 		float[] a = statusAnchor(ctx);
+		int xpStyle = ui().xpBarStyle.get();
 
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(a[0], a[1]);
 		m.scale(a[2], a[2]);
-		shape(ctx, 0, -27, 182, 3, Theme.glass ? 0x40000000 : 0x90000000, 1.5f);
-		float fw = 182 * Math.max(0, Math.min(1, p.experienceProgress));
-		if (fw > 0.5f) shape(ctx, 0, -27, fw, 3, Render.lerpColor(0xFF7CF25A, Theme.accent, 0.35f), 1.5f);
+		shape(ctx, 0, -28, 182, 4, Theme.glass ? 0x45000000 : 0x98000000, 2f);
+		float fw = 182f * Math.max(0f, Math.min(1f, p.experienceProgress));
+		if (fw > 0.5f) {
+			if (xpStyle == 1) {
+				// Rainbow XP Bar — smooth flowing HSV spectrum!
+				float t = (System.currentTimeMillis() % 4000L) / 4000.0f;
+				int segs = Math.max(1, Math.min(91, (int) Math.ceil(fw / 2f)));
+				float sw = fw / segs;
+				for (int i = 0; i < segs; i++) {
+					float hue = ((i / 91f) - t + 2f) % 1.0f;
+					int col = java.awt.Color.HSBtoRGB(hue, 0.82f, 1.0f) | 0xFF000000;
+					int x0 = Math.round(i * sw);
+					int x1 = Math.max(x0 + 1, Math.round((i + 1) * sw));
+					ctx.fill(x0, -28, x1, -24, col);
+					ctx.fill(x0, -28, x1, -27, 0x48FFFFFF);
+				}
+			} else if (xpStyle == 2) {
+				// Pulsar cosmic gradient (cyan -> blue -> magenta -> cyan)
+				float t = (System.currentTimeMillis() % 3600L) / 3600.0f;
+				int segs = Math.max(1, Math.min(46, (int) Math.ceil(fw / 4f)));
+				float sw = fw / segs;
+				for (int i = 0; i < segs; i++) {
+					float f = ((i / 46f) + t) % 1f;
+					int col = f < 0.5f ? Render.lerpColor(0xFF38E8FF, 0xFF8B5CF6, f * 2f) : Render.lerpColor(0xFF8B5CF6, 0xFF38E8FF, (f - 0.5f) * 2f);
+					ctx.fill(Math.round(i * sw), -28, Math.round((i + 1) * sw), -24, col);
+				}
+			} else if (xpStyle == 3) {
+				// Theme Multi-Color Gradient!
+				int segs = Math.max(1, Math.min(46, (int) Math.ceil(fw / 4f)));
+				float sw = fw / segs;
+				for (int i = 0; i < segs; i++) {
+					int col = Theme.gradientAt(i / 46f);
+					ctx.fill(Math.round(i * sw), -28, Math.round((i + 1) * sw), -24, col);
+				}
+			} else if (xpStyle == 4) {
+				// 18 crisp segmented cells
+				for (int i = 0; i < 18; i++) {
+					float sx = i * 10.1f;
+					float segFill = Math.max(0f, Math.min(1f, (fw - sx) / 8.8f));
+					if (segFill > 0.05f) {
+						shape(ctx, sx + 0.5f, -28, 8.8f * segFill, 4, Theme.accent, 1f);
+					}
+				}
+			} else {
+				shape(ctx, 0, -28, fw, 4, Render.lerpColor(0xFF7CF25A, Theme.accent, 0.35f), 2f);
+			}
+		}
 		m.popMatrix();
 	}
 
@@ -452,12 +687,15 @@ public final class HotbarTheme {
 		String s = String.valueOf(lvl);
 		float sc = 0.85f;
 		float tw = mc().textRenderer.getWidth(s) * sc;
+		int col = ui().xpBarStyle.is(1)
+			? (java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000L) / 4000.0f, 0.72f, 1.0f) | 0xFF000000)
+			: (ui().xpBarStyle.is(2) ? 0xFF7AE8FF : (ui().xpBarStyle.is(3) ? Theme.accent : 0xFF8CF86A));
 
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(a[0], a[1]);
 		m.scale(a[2], a[2]);
-		smallText(ctx, s, 91f - tw / 2f, -38.5f, 0xFF8CF86A, sc);
+		smallText(ctx, s, 91f - tw / 2f, -38.5f, col, sc);
 		m.popMatrix();
 	}
 }

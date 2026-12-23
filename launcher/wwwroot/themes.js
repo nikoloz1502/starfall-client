@@ -108,7 +108,7 @@ const STUDIO_THEMES = [
 ];
 const LEGACY_THEME_IDS = ["dark", "glass", "midnight", "oled", "aero", "dreamcore", "weirdcore", "mcweird", "newyear"];
 const LEGACY_ACCENTS = {aero:"#1FA6F2", dreamcore:"#7FA8FF", weirdcore:"#B83232", mcweird:"#5C963C", newyear:"#D62D3A"};
-const SWAPPED_THEMES = new Set(["aero", "dreamcore", "weirdcore", "mcweird", "newyear"]);
-const usesLegacyArtwork = (id, legacyCollection) => legacyCollection !== SWAPPED_THEMES.has(id);
+const SWAPPED_THEMES = new Set();
+const usesLegacyArtwork = (id, legacyCollection) => legacyCollection || id === "sunset";
 const LEGACY_WALLS = [["space", "Космос"], ["sunset", "Закат"], ["aurora", "Сияние"], ["stars", "Звездопад"], ["nebula", "Туманность"],
   ["aero", "Frutiger Aero"], ["dreamcore", "Dreamcore"], ["weirdcore", "Weirdcore"], ["mcweird", "Minecraft Weirdcore"], ["newyear", "Новогодний"]];

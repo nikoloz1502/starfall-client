@@ -23,6 +23,7 @@ public class CosmeticsModule extends Module {
          () -> MinecraftClient.getInstance().setScreen(new WardrobeScreen(MinecraftClient.getInstance().currentScreen))
       )
    );
+   public final ModeSetting style = this.add(new ModeSetting("style", "Вид косметики", 1, "Воксельная (Пиксели)", "Рендер (Гладкая HD)"));
    public final ModeSetting hat = this.add(new CosmeticsModule.CosmeticMode("hat", "Шляпа", Cosmetics.HATS));
    public final ModeSetting wings = this.add(new CosmeticsModule.CosmeticMode("wings", "Крылья", Cosmetics.WINGS));
    public final ModeSetting aura = this.add(new CosmeticsModule.CosmeticMode("aura", "Аура", Cosmetics.AURAS));

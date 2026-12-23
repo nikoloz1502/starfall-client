@@ -1,15 +1,25 @@
 "use strict";
 // UI-only preferences live in WebView storage: the 1.3.8 native host does not know these fields.
-const UI_DEFAULTS = Object.freeze({UiSounds: true, UiVolume: 30, UiSoundPack: "soft", UiNavigation: true, UiNotifications: true, ThemeAccent: true, ThemeWallpaperV2: false, ThemePack: "modern", LegacyTheme: "dark", LegacyWallpaper: "space", IsraelMode: false, Lightweight: false, VideoWallpaper: false, NavLayout: "side", LiquidGlass: true});
+const UI_DEFAULTS = Object.freeze({
+  UiSounds: true, UiVolume: 30, UiSoundPack: "soft", UiNavigation: true, UiNotifications: true,
+  ThemeAccent: true, ThemeWallpaperV2: false, ThemePack: "modern", LegacyTheme: "dark", LegacyWallpaper: "space",
+  IsraelMode: false, Lightweight: false, VideoWallpaper: false, NavLayout: "side", LiquidGlass: true,
+  MinimalMode: false, AccentMode: "single", Gamma1: "#5B8CFF", Gamma2: "#B57BFF", Gamma3: "#FF6BD6", Gamma4: "#4CF2BE",
+  CustomBgTint: false, ThemeTintColor: "#142240", BgTintStrength: 35, PixelButtonShape: "square"
+});
 function readUiPreferences() {
   try {
     const raw = JSON.parse(localStorage.getItem("starfall.studio.audio.v1") || "{}");
     const p = {...UI_DEFAULTS};
-    for (const k of ["UiSounds", "UiNavigation", "UiNotifications", "ThemeAccent", "ThemeWallpaperV2", "IsraelMode", "Lightweight", "VideoWallpaper", "LiquidGlass"]) if (typeof raw[k] === "boolean") p[k] = raw[k];
+    for (const k of ["UiSounds", "UiNavigation", "UiNotifications", "ThemeAccent", "ThemeWallpaperV2", "IsraelMode", "Lightweight", "VideoWallpaper", "LiquidGlass", "MinimalMode", "CustomBgTint"]) if (typeof raw[k] === "boolean") p[k] = raw[k];
     if (Number.isFinite(raw.UiVolume)) p.UiVolume = Math.max(0, Math.min(100, raw.UiVolume));
+    if (Number.isFinite(raw.BgTintStrength)) p.BgTintStrength = Math.max(0, Math.min(100, raw.BgTintStrength));
     if (["soft", "crystal", "retro", "custom"].includes(raw.UiSoundPack)) p.UiSoundPack = raw.UiSoundPack;
     if (raw.ThemePack === "legacy") p.ThemePack = "legacy";
-    if (raw.NavLayout === "top" || raw.NavLayout === "side") p.NavLayout = raw.NavLayout;
+    if (["side", "icons", "icons-hover", "top"].includes(raw.NavLayout)) p.NavLayout = raw.NavLayout;
+    if (["single", "gamma2", "gamma3", "gamma4"].includes(raw.AccentMode)) p.AccentMode = raw.AccentMode;
+    if (["square", "chamfer", "stepped", "crystal", "framed"].includes(raw.PixelButtonShape)) p.PixelButtonShape = raw.PixelButtonShape;
+    for (const ck of ["Gamma1", "Gamma2", "Gamma3", "Gamma4", "ThemeTintColor"]) if (typeof raw[ck] === "string" && /^#[0-9a-fA-F]{6}$/.test(raw[ck])) p[ck] = raw[ck];
     if (LEGACY_THEME_IDS.includes(raw.LegacyTheme)) p.LegacyTheme = raw.LegacyTheme;
     if (LEGACY_WALLS.some(([id]) => id === raw.LegacyWallpaper)) p.LegacyWallpaper = raw.LegacyWallpaper;
     return p;
