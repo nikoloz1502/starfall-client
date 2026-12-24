@@ -79,6 +79,7 @@ public class StarfallClient implements ClientModInitializer {
       CombatTracker.register();
       WorldOverlays.register();
       HotbarTheme.register();
+      dev.starfall.client.module.hud.SaturationModule.registerTooltips();
       Net.register();
       dev.starfall.client.waypoints.GpsCommand.register();
       ClientTickEvents.START_CLIENT_TICK.register(Markers::startTick);
@@ -129,6 +130,7 @@ public class StarfallClient implements ClientModInitializer {
          Cosmetics.tick(mc);
          LauncherProfile.tick(mc);
          VoiceState.tick(mc);
+         dev.starfall.client.social.DiscordRpc.tick(mc);
          Theme.update();
       });
       HudElementRegistry.addLast(Identifier.of("starfall", "hud"), StarfallClient::renderHud);

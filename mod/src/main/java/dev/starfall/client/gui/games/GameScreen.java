@@ -84,11 +84,15 @@ public abstract class GameScreen extends StarfallWindow {
 		return best(id);
 	}
 
+	public static void record(String gameId, int score, boolean lowerIsBetter) {
+		Integer b = BEST.get(gameId);
+		if (b == null || (lowerIsBetter ? score < b : score > b)) BEST.put(gameId, score);
+		dev.starfall.client.Config.save();
+	}
+
 	/** Records a score; higher is better unless lowerIsBetter. */
 	protected void submit(int score, boolean lowerIsBetter) {
-		Integer b = BEST.get(id);
-		if (b == null || (lowerIsBetter ? score < b : score > b)) BEST.put(id, score);
-		dev.starfall.client.Config.save();
+		record(id, score, lowerIsBetter);
 	}
 
 	// ---- Smooth 60-FPS VFX helpers ----

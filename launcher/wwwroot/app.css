@@ -148,6 +148,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
 /* Fluid gliding active-tab indicator (morphs smoothly in both Sidebar and Top-bar layouts) */
 .nav-liquid-pill {
   position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+  max-width: 100%;
   border-radius: calc(var(--radius) * 0.85);
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 6%, transparent));
   border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
@@ -1182,11 +1183,11 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.18); }
    ===================================================================== */
 :root[data-nav="icons"],
 :root[data-nav="icons-hover"] {
-  --sidebar-w: 66px;
+  --sidebar-w: 68px;
 }
 :root[data-nav="icons"] #sidebar,
 :root[data-nav="icons-hover"] #sidebar {
-  padding: 12px 9px;
+  padding: 12px 10px;
   overflow: hidden;
   transition: width 260ms var(--ease), box-shadow 260ms var(--ease), background 240ms var(--ease);
   z-index: 9;
@@ -1203,6 +1204,8 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.18); }
 :root[data-nav="icons-hover"] #sidebar .sidefoot {
   opacity: 0;
   width: 0;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
   white-space: nowrap;
   pointer-events: none;
@@ -1211,17 +1214,42 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.18); }
 :root[data-nav="icons"] #sidebar .tab,
 :root[data-nav="icons-hover"] #sidebar .tab {
   justify-content: flex-start;
-  padding: 10px 14px;
-  gap: 12px;
+  padding: 9px 10px;
+  gap: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+:root[data-nav="icons-hover"] #sidebar:hover .tab {
+  gap: 11px;
+  padding: 9px 11px;
+}
+:root[data-nav="icons"] #sidebar .tab .badge,
+:root[data-nav="icons-hover"] #sidebar .tab .badge {
+  display: none;
+}
+:root[data-nav="icons-hover"] #sidebar:hover .tab .badge {
+  display: inline-block;
 }
 :root[data-nav="icons"] #sidebar .account,
 :root[data-nav="icons-hover"] #sidebar .account {
   justify-content: flex-start;
-  padding: 7px 10px;
+  padding: 7px 8px;
+  gap: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+:root[data-nav="icons-hover"] #sidebar:hover .account {
+  gap: 10px;
+  padding: 8px 10px;
+}
+:root[data-nav="icons"] #sidebar .account .avatar,
+:root[data-nav="icons-hover"] #sidebar .account .avatar {
+  margin: 0;
+  flex: 0 0 32px;
 }
 /* Hover-expand: sidebar wall smoothly slides right to full width (232px) on hover! */
 :root[data-nav="icons-hover"] #sidebar {
-  width: 66px;
+  width: 68px;
 }
 :root[data-nav="icons-hover"] #sidebar:hover {
   width: 232px;

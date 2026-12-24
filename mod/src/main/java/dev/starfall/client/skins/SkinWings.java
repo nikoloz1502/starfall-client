@@ -84,7 +84,7 @@ public final class SkinWings {
 		body.applyTransform(m);
 		for (int side = -1; side <= 1; side += 2) {
 			m.push();
-			m.translate(side * 1.5f / 16f, 1.2f / 16f, 2.2f / 16f);
+			m.translate(side * 1.5f / 16f, -3.6f / 16f, 2.2f / 16f);
 			m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -yaw));
 			m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -roll));
 			for (int i = 0; i < SEGMENTS; i++) {
@@ -155,6 +155,7 @@ public final class SkinWings {
 	}
 
 	private static void vertex(VertexConsumer vc, MatrixStack.Entry e, int color, int light, float x, float y, float z, float u, float v, float nx, float ny, float nz) {
-		vc.vertex(e, x, y, z).color(color).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
+		int c = dev.starfall.client.module.ModuleManager.SKINS.applyTint(color);
+		vc.vertex(e, x, y, z).color(c).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
 	}
 }

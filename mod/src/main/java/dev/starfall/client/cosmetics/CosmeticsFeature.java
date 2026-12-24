@@ -1368,7 +1368,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
    // GEOMETRY PRIMITIVES (Properly ordered vertices & normals on BOTH sides)
    // =========================================================================
    private static void vertex(VertexConsumer vc, Entry e, float x, float y, float z, int color, int light, float nx, float ny, float nz) {
-      vc.vertex(e, x, y, z).color(color).texture(0.5F, 0.5F).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
+      int c = ModuleManager.COSMETICS.applyTint(color);
+      vc.vertex(e, x, y, z).color(c).texture(0.5F, 0.5F).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
    }
 
    private static int shade(int color, float k) {

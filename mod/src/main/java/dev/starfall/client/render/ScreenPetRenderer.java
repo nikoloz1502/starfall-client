@@ -37,6 +37,7 @@ public final class ScreenPetRenderer {
 	private static final int STATE_SIT = 1;
 	private static final int STATE_SLEEP = 2;
 	private static final int STATE_POPCORN = 3;
+	private static final int STATE_DRAG = 4;
 
 	private static final int TEX_W = 168;
 	private static final int TEX_H = 124;
@@ -48,12 +49,47 @@ public final class ScreenPetRenderer {
 
 	private static final Random RNG = new Random();
 	private static float petX = -1f;
+	private static float petY = -1f;
+	private static float velX = 0f;
+	private static float velY = 0f;
+	private static boolean dragging = false;
+	private static float dragOffsetX = 0f;
+	private static float dragOffsetY = 0f;
+	private static float lastMouseX = 0f;
+	private static float dragSwing = 0f;
+	private static float dragSwingVel = 0f;
+	private static float landSquash = 0f;
+	private static float lastHitX0, lastHitY0, lastHitW, lastHitH;
+	private static boolean lastRendered;
+
 	private static int facing = 1;
 	private static int autoState = STATE_WALK;
 	private static float stateTimer = 5.5f;
 	private static float animTime = 0f;
 	private static float crumbCooldown = 0f;
 	private static long lastNs = 0L;
+
+	/** Handles mouse grab & release on any open screen so the player can pick up and drag the 2D pet anywhere! */
+	public static boolean onMouseButton(double mx, double my, int button, int action) {
+		ScreenPetModule mod = ModuleManager.SCREEN_PET;
+		if (mod == null || !mod.isEnabled() || !lastRendered || button != 0) return false;
+		if (action == 1) {
+			if (mx >= lastHitX0 && mx <= lastHitX0 + lastHitW && my >= lastHitY0 && my <= lastHitY0 + lastHitH) {
+				dragging = true;
+				dragOffsetX = petX - (float) mx;
+				dragOffsetY = petY - (float) my;
+				lastMouseX = (float) mx;
+				velX = 0f;
+				velY = 0f;
+				dev.starfall.client.util.UiSounds.click(true);
+				return true;
+			}
+		} else if (action == 0 && dragging) {
+			dragging = false;
+			return true;
+		}
+		return false;
+	}
 
 	private static final class Crumb {
 		float x, y, vx, vy, age, life, size;
@@ -84,11 +120,63 @@ public final class ScreenPetRenderer {
 		float drawW = 72f * scale;
 		float drawH = drawW * (TEX_H / (float) TEX_W);
 		float margin = drawW * 0.45f;
+		float groundY = sh - mod.bottomOffset.getFloat();
 		if (petX < 0f || petX > sw - margin) petX = sw * 0.25f;
+		if (petY < 0f || petY > sh + 20f) petY = groundY;
+
+		if (mc.currentScreen == null && dragging) {
+			dragging = false;
+		}
+
+		// Live mouse tracking while dragged with swinging pendulum physics!
+		if (dragging) {
+			double scaleFac = mc.getWindow().getScaleFactor();
+			float curMx = (float) (mc.mouse.getX() / scaleFac);
+			float curMy = (float) (mc.mouse.getY() / scaleFac);
+			float dx = curMx - lastMouseX;
+			lastMouseX = curMx;
+			float targetX = Math.max(margin, Math.min(sw - margin, curMx + dragOffsetX));
+			float targetY = Math.max(drawH * 0.65f, Math.min(groundY, curMy + dragOffsetY));
+			velX = (targetX - petX) / Math.max(0.008f, dt);
+			velY = (targetY - petY) / Math.max(0.008f, dt);
+			petX = targetX;
+			petY = targetY;
+			if (Math.abs(dx) > 1.2f) facing = dx > 0 ? 1 : -1;
+			// Pendulum sway driven by horizontal drag acceleration
+			float targetAngle = Math.max(-0.55f, Math.min(0.55f, -dx * 0.055f));
+			dragSwingVel += (targetAngle - dragSwing) * 48f * dt;
+			dragSwingVel *= (float) Math.exp(-7.5 * dt);
+			dragSwing += dragSwingVel * dt;
+			landSquash = 0f;
+		} else {
+			dragSwing *= (float) Math.exp(-10.0 * dt);
+			dragSwingVel *= (float) Math.exp(-10.0 * dt);
+			if (petY < groundY - 0.5f || Math.abs(velY) > 1f) {
+				velY += 980f * dt; // Smooth gravity fall back to floor
+				petX += velX * dt * 0.55f;
+				velX *= (float) Math.exp(-3.2 * dt);
+				petY += velY * dt;
+				if (petX < margin) { petX = margin; velX = Math.abs(velX) * 0.4f; facing = 1; }
+				else if (petX > sw - margin) { petX = sw - margin; velX = -Math.abs(velX) * 0.4f; facing = -1; }
+				if (petY >= groundY) {
+					petY = groundY;
+					landSquash = Math.min(1f, Math.abs(velY) / 420f);
+					velY = 0f;
+					velX = 0f;
+				}
+			} else {
+				petY = groundY;
+				landSquash = Math.max(0f, landSquash - dt * 5.2f);
+			}
+		}
 
 		int beh = mod.behavior.get();
 		int state;
-		if (beh == 0) {
+		if (dragging) {
+			state = STATE_DRAG;
+		} else if (petY < groundY - 2f) {
+			state = STATE_DRAG;
+		} else if (beh == 0) {
 			stateTimer -= dt;
 			if (stateTimer <= 0f) {
 				int pick = RNG.nextInt(10);
@@ -175,9 +263,18 @@ public final class ScreenPetRenderer {
 			}
 		}
 
-		int x0 = Math.round(petX - drawW * 0.5f);
-		int y0 = Math.round(sh - mod.bottomOffset.getFloat() - drawH + 4f);
-		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_ID, x0, y0, 0f, 0f, Math.round(drawW), Math.round(drawH), TEX_W, TEX_H, TEX_W, TEX_H, 0xFFFFFFFF);
+		float squashX = 1f + landSquash * 0.16f;
+		float squashY = 1f - landSquash * 0.14f;
+		int rw = Math.round(drawW * squashX);
+		int rh = Math.round(drawH * squashY);
+		int x0 = Math.round(petX - rw * 0.5f);
+		int y0 = Math.round(petY - rh + 4f);
+		lastHitX0 = x0;
+		lastHitY0 = y0;
+		lastHitW = rw;
+		lastHitH = rh;
+		lastRendered = true;
+		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_ID, x0, y0, 0f, 0f, rw, rh, TEX_W, TEX_H, TEX_W, TEX_H, 0xFFFFFFFF);
 	}
 
 	private static void paintSprite(int type, int state) {
@@ -189,10 +286,12 @@ public final class ScreenPetRenderer {
 			g.fillRect(0, 0, TEX_W, TEX_H);
 			g.setComposite(java.awt.AlphaComposite.SrcOver);
 
-			// Soft elliptical ground shadow
-			int shW = state == STATE_SLEEP ? 86 : 68;
-			g.setColor(new Color(0, 0, 0, 72));
-			g.fill(new Ellipse2D.Float(TEX_W / 2f - shW / 2f, TEX_H - 18, shW, 11));
+			// Soft ground shadow (hidden while lifted in mid-air!)
+			if (state != STATE_DRAG) {
+				int shW = state == STATE_SLEEP ? 86 : 68;
+				g.setColor(new Color(0, 0, 0, 72));
+				g.fill(new RoundRectangle2D.Float(TEX_W / 2f - shW / 2f, TEX_H - 18, shW, 10, 6, 6));
+			}
 
 			// Flip horizontally when facing left (keep Zzz text readable!)
 			java.awt.geom.AffineTransform orig = g.getTransform();
@@ -204,7 +303,9 @@ public final class ScreenPetRenderer {
 			Palette pal = palette(type);
 			boolean blink = (animTime % 4.1f) > 3.94f;
 
-			if (state == STATE_SLEEP) {
+			if (state == STATE_DRAG) {
+				drawDragged(g, type, pal);
+			} else if (state == STATE_SLEEP) {
 				drawSleep(g, type, pal);
 			} else if (state == STATE_WALK) {
 				drawWalk(g, type, pal, blink);
@@ -295,64 +396,101 @@ public final class ScreenPetRenderer {
 		}
 	}
 
-	private static void drawWalk(Graphics2D g, int type, Palette pal, boolean blink) {
-		float stride = (float) Math.sin(animTime * 10.5f);
-		float bob = Math.abs(stride) * 3.8f;
-		float gy = TEX_H - 13f;
+	/** Cute picked-up / dragged animation: dangles from scruff, kicks legs rapidly, surprised eyes & pendulum sway! */
+	private static void drawDragged(Graphics2D g, int type, Palette pal) {
+		float kick = (float) Math.sin(animTime * 26.0f);
+		float gy = TEX_H - 18f;
+		// Pivot around top of head (where cursor holds the pet!)
+		g.rotate(dragSwing * (facing < 0 ? -1f : 1f), 84f, 26f);
 
-		if (type == 5) { // Cute chibi Creeper walking
-			float leg = stride * 5f;
-			drawOutlined(g, new RoundRectangle2D.Float(67 + leg, gy - 18, 12, 17, 6, 6), pal.shade, pal.outline, 2.4f);
-			drawOutlined(g, new RoundRectangle2D.Float(84 - leg, gy - 18, 12, 17, 6, 6), pal.pri, pal.outline, 2.4f);
-			drawOutlined(g, new RoundRectangle2D.Float(64, gy - 48 - bob, 36, 36, 12, 12), pal.pri, pal.outline, 2.6f);
-			drawChibiHead(g, 82, gy - 62 - bob, type, pal, blink, false);
-			return;
-		}
+		drawTail(g, 56, gy - 26, kick * 1.3f, type, pal);
 
-		if (type == 4) { // Cute waddling Penguin with winter scarf!
-			float waddle = stride * 0.08f;
-			g.rotate(waddle, 84, gy - 26);
-			drawOutlined(g, new Ellipse2D.Float(68 + stride * 4, gy - 10, 14, 9), pal.ear, pal.outline, 2.2f);
-			drawOutlined(g, new Ellipse2D.Float(86 - stride * 4, gy - 10, 14, 9), pal.ear, pal.outline, 2.2f);
-			drawOutlined(g, new Ellipse2D.Float(58, gy - 60 - bob, 50, 54), pal.pri, pal.outline, 2.6f);
-			g.setColor(pal.belly);
-			g.fill(new Ellipse2D.Float(68, gy - 47 - bob, 32, 39));
-			// Flippers
-			drawOutlined(g, new Ellipse2D.Float(52, gy - 44 - bob, 13, 25), pal.shade, pal.outline, 2.2f);
-			// Festive scarf
-			drawOutlined(g, new RoundRectangle2D.Float(61, gy - 49 - bob, 44, 9, 6, 6), pal.accent, pal.outline, 2.2f);
-			drawOutlined(g, new RoundRectangle2D.Float(63, gy - 43 - bob, 9, 17, 5, 5), pal.accent, pal.outline, 2.2f);
-			drawChibiHead(g, 85, gy - 66 - bob, type, pal, blink, false);
-			return;
-		}
+		Color pawCol = (type == 1 || type == 3) ? pal.accent : (type == 4 ? pal.ear : pal.pri);
+		// Dangling kicking square legs!
+		float k1 = kick * 7f;
+		drawOutlined(g, new RoundRectangle2D.Float(62 + k1 * 0.5f, gy - 16 + Math.abs(k1) * 0.4f, 11, 16, 4, 4), pal.shade, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(92 - k1 * 0.5f, gy - 16 + Math.abs(k1) * 0.4f, 11, 16, 4, 4), pawCol, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(68 - k1 * 0.6f, gy - 22 - k1 * 0.3f, 10, 15, 4, 4), pawCol, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(86 + k1 * 0.6f, gy - 22 + k1 * 0.3f, 10, 15, 4, 4), pawCol, pal.outline, 2.2f);
 
-		// Quadruped walking (Kitten, Fox, Axolotl, Panda)
-		drawTail(g, 58, gy - 24 - bob, stride, type, pal);
-
-		float lA = stride * 6.5f;
-		Color pawCol = (type == 1 || type == 3) ? pal.accent : pal.pri;
-		drawOutlined(g, new RoundRectangle2D.Float(58 - lA, gy - 19, 11, 18, 6, 6), pal.shade, pal.outline, 2.2f);
-		drawOutlined(g, new RoundRectangle2D.Float(92 + lA, gy - 19, 11, 18, 6, 6), pal.shade, pal.outline, 2.2f);
-
-		// Plump cute body with soft gradient
-		RoundRectangle2D body = new RoundRectangle2D.Float(54, gy - 42 - bob, 54, 29, 24, 24);
-		g.setPaint(new GradientPaint(54, gy - 42 - bob, pal.pri, 54, gy - 14 - bob, pal.shade));
+		// Stretched square Minecraft-style body while lifted!
+		RoundRectangle2D body = new RoundRectangle2D.Float(62, gy - 54, 42, 42, 6, 6);
+		g.setPaint(new GradientPaint(62, gy - 54, pal.pri, 62, gy - 12, pal.shade));
 		g.fill(body);
 		g.setColor(pal.belly);
-		g.fill(new Ellipse2D.Float(62, gy - 25 - bob, 36, 12));
-		if (type == 3) { // Panda shoulder band
-			g.setColor(pal.accent);
-			g.fill(new RoundRectangle2D.Float(84, gy - 42 - bob, 16, 28, 8, 8));
+		g.fill(new RoundRectangle2D.Float(71, gy - 44, 24, 24, 4, 4));
+		if (type == 4) {
+			drawOutlined(g, new RoundRectangle2D.Float(60, gy - 52, 46, 9, 4, 4), pal.accent, pal.outline, 2.2f);
 		}
 		g.setColor(pal.outline);
 		g.setStroke(new BasicStroke(2.6f));
 		g.draw(body);
 
-		// Front legs
-		drawOutlined(g, new RoundRectangle2D.Float(62 + lA, gy - 18, 11, 17, 6, 6), pawCol, pal.outline, 2.2f);
-		drawOutlined(g, new RoundRectangle2D.Float(88 - lA, gy - 18, 11, 17, 6, 6), pawCol, pal.outline, 2.2f);
+		// Surprised head!
+		drawChibiHead(g, 83, gy - 68, type, pal, false, true);
+		// Cute motion sweat / excitement lines around head
+		g.setColor(new Color(180, 232, 255, 220));
+		g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.drawLine(112, (int) (gy - 84), 120, (int) (gy - 90));
+		g.drawLine(114, (int) (gy - 74), 124, (int) (gy - 76));
+	}
 
-		drawChibiHead(g, 102, gy - 50 - bob, type, pal, blink, false);
+	private static void drawWalk(Graphics2D g, int type, Palette pal, boolean blink) {
+		float stride = (float) Math.sin(animTime * 10.5f);
+		float bob = Math.abs(stride) * 3.8f;
+		float gy = TEX_H - 13f;
+
+		if (type == 5) { // Square-body Creeper walking
+			float leg = stride * 5f;
+			drawOutlined(g, new RoundRectangle2D.Float(66 + leg, gy - 18, 12, 17, 4, 4), pal.shade, pal.outline, 2.4f);
+			drawOutlined(g, new RoundRectangle2D.Float(84 - leg, gy - 18, 12, 17, 4, 4), pal.pri, pal.outline, 2.4f);
+			drawOutlined(g, new RoundRectangle2D.Float(64, gy - 50 - bob, 36, 36, 5, 5), pal.pri, pal.outline, 2.6f);
+			drawChibiHead(g, 82, gy - 66 - bob, type, pal, blink, false);
+			return;
+		}
+
+		if (type == 4) { // Square-body waddling Penguin with winter scarf!
+			float waddle = stride * 0.08f;
+			g.rotate(waddle, 84, gy - 26);
+			drawOutlined(g, new RoundRectangle2D.Float(68 + stride * 4, gy - 10, 14, 9, 4, 4), pal.ear, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(86 - stride * 4, gy - 10, 14, 9, 4, 4), pal.ear, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(60, gy - 56 - bob, 46, 48, 6, 6), pal.pri, pal.outline, 2.6f);
+			g.setColor(pal.belly);
+			g.fill(new RoundRectangle2D.Float(69, gy - 44 - bob, 28, 34, 4, 4));
+			drawOutlined(g, new RoundRectangle2D.Float(52, gy - 42 - bob, 10, 22, 4, 4), pal.shade, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(59, gy - 48 - bob, 48, 9, 4, 4), pal.accent, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(62, gy - 41 - bob, 9, 16, 4, 4), pal.accent, pal.outline, 2.2f);
+			drawChibiHead(g, 84, gy - 66 - bob, type, pal, blink, false);
+			return;
+		}
+
+		// Quadruped walking (Kitten, Fox, Axolotl, Panda) — crisp SQUARE Minecraft body!
+		drawTail(g, 56, gy - 26 - bob, stride, type, pal);
+
+		float lA = stride * 6.5f;
+		Color pawCol = (type == 1 || type == 3) ? pal.accent : pal.pri;
+		drawOutlined(g, new RoundRectangle2D.Float(58 - lA, gy - 19, 11, 18, 4, 4), pal.shade, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(92 + lA, gy - 19, 11, 18, 4, 4), pal.shade, pal.outline, 2.2f);
+
+		// Square Minecraft-style body with soft gradient
+		RoundRectangle2D body = new RoundRectangle2D.Float(54, gy - 44 - bob, 52, 30, 5, 5);
+		g.setPaint(new GradientPaint(54, gy - 44 - bob, pal.pri, 54, gy - 14 - bob, pal.shade));
+		g.fill(body);
+		g.setColor(pal.belly);
+		g.fill(new RoundRectangle2D.Float(62, gy - 25 - bob, 36, 10, 3, 3));
+		if (type == 3) { // Panda shoulder band
+			g.setColor(pal.accent);
+			g.fill(new RoundRectangle2D.Float(84, gy - 44 - bob, 16, 30, 3, 3));
+		}
+		g.setColor(pal.outline);
+		g.setStroke(new BasicStroke(2.6f));
+		g.draw(body);
+
+		// Front square legs
+		drawOutlined(g, new RoundRectangle2D.Float(62 + lA, gy - 18, 11, 17, 4, 4), pawCol, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(88 - lA, gy - 18, 11, 17, 4, 4), pawCol, pal.outline, 2.2f);
+
+		drawChibiHead(g, 102, gy - 54 - bob, type, pal, blink, false);
 	}
 
 	private static void drawSitOrPopcorn(Graphics2D g, int type, Palette pal, boolean blink, boolean eating) {
@@ -362,27 +500,27 @@ public final class ScreenPetRenderer {
 
 		drawTail(g, 56, gy - 16, (float) Math.sin(animTime * 3.6f) * 0.6f, type, pal);
 
-		// Plump upright sitting body
-		Ellipse2D body = new Ellipse2D.Float(54, gy - 46 - breathe, 48, 44 + breathe);
-		g.setPaint(new GradientPaint(54, gy - 46, pal.pri, 54, gy, pal.shade));
+		// Upright SQUARE Minecraft-style sitting body!
+		RoundRectangle2D body = new RoundRectangle2D.Float(57, gy - 46 - breathe, 44, 42 + breathe, 6, 6);
+		g.setPaint(new GradientPaint(57, gy - 46, pal.pri, 57, gy, pal.shade));
 		g.fill(body);
 		g.setColor(pal.belly);
-		g.fill(new Ellipse2D.Float(64, gy - 34 - breathe * 0.5f, 28, 28));
+		g.fill(new RoundRectangle2D.Float(66, gy - 34 - breathe * 0.5f, 26, 26, 4, 4));
 		g.setColor(pal.outline);
 		g.setStroke(new BasicStroke(2.6f));
 		g.draw(body);
 
 		if (type == 4) {
-			drawOutlined(g, new RoundRectangle2D.Float(57, gy - 44 - breathe, 42, 9, 6, 6), pal.accent, pal.outline, 2.2f);
-			drawOutlined(g, new RoundRectangle2D.Float(58, gy - 38 - breathe, 9, 17, 5, 5), pal.accent, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(56, gy - 44 - breathe, 46, 9, 4, 4), pal.accent, pal.outline, 2.2f);
+			drawOutlined(g, new RoundRectangle2D.Float(59, gy - 38 - breathe, 9, 17, 4, 4), pal.accent, pal.outline, 2.2f);
 		}
 
-		// Cozy little sitting paws
+		// Square sitting paws
 		Color pawCol = (type == 1 || type == 3) ? pal.accent : (type == 4 ? pal.ear : pal.belly);
-		drawOutlined(g, new Ellipse2D.Float(58, gy - 11, 14, 10), pawCol, pal.outline, 2.2f);
-		drawOutlined(g, new Ellipse2D.Float(84, gy - 11, 14, 10), pawCol, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(58, gy - 11, 14, 10, 4, 4), pawCol, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(86, gy - 11, 14, 10, 4, 4), pawCol, pal.outline, 2.2f);
 
-		drawChibiHead(g, 79, gy - 62 - breathe, type, pal, blink, eating && chew > 0.45f);
+		drawChibiHead(g, 79, gy - 64 - breathe, type, pal, blink, eating && chew > 0.45f);
 
 		if (eating) {
 			// Classic red & white cinema popcorn bucket!
@@ -424,21 +562,21 @@ public final class ScreenPetRenderer {
 		float breathe = (float) Math.sin(animTime * 2.0f) * 2.0f;
 		float gy = TEX_H - 13f;
 
-		// Cozy curled sleeping loaf
-		Ellipse2D loaf = new Ellipse2D.Float(42, gy - 34 - breathe, 78, 34 + breathe);
-		g.setPaint(new GradientPaint(42, gy - 34, pal.pri, 42, gy, pal.shade));
+		// Square Minecraft-style sleeping loaf
+		RoundRectangle2D loaf = new RoundRectangle2D.Float(44, gy - 34 - breathe, 74, 34 + breathe, 6, 6);
+		g.setPaint(new GradientPaint(44, gy - 34, pal.pri, 44, gy, pal.shade));
 		g.fill(loaf);
 		g.setColor(pal.outline);
 		g.setStroke(new BasicStroke(2.6f));
 		g.draw(loaf);
 
 		// Wrapped fluffy tail
-		drawOutlined(g, new RoundRectangle2D.Float(46, gy - 13, 36, 11, 10, 10), type == 1 ? pal.belly : pal.shade, pal.outline, 2.2f);
+		drawOutlined(g, new RoundRectangle2D.Float(46, gy - 13, 36, 11, 4, 4), type == 1 ? pal.belly : pal.shade, pal.outline, 2.2f);
 
-		// Snuggled sleeping head
+		// Snuggled square sleeping head
 		float hx = 96f, hy = gy - 25f - breathe * 0.4f;
 		drawEars(g, hx, hy, type, pal);
-		drawOutlined(g, new Ellipse2D.Float(hx - 21, hy - 18, 42, 35), pal.pri, pal.outline, 2.6f);
+		drawOutlined(g, new RoundRectangle2D.Float(hx - 20, hy - 18, 40, 34, 6, 6), pal.pri, pal.outline, 2.6f);
 		// Rosy cheeks
 		g.setColor(pal.blush);
 		g.fill(new Ellipse2D.Float(hx - 15, hy + 2, 9, 5));
@@ -498,8 +636,8 @@ public final class ScreenPetRenderer {
 			return;
 		}
 
-		// Smooth chibi head with gradient
-		Ellipse2D head = new Ellipse2D.Float(cx - 22, cy - 20, 44, 38);
+		// Crisp Minecraft-style square chibi head with gradient
+		RoundRectangle2D head = new RoundRectangle2D.Float(cx - 21, cy - 20, 42, 38, 6, 6);
 		g.setPaint(new GradientPaint(cx, cy - 20, pal.pri, cx, cy + 18, pal.shade));
 		g.fill(head);
 

@@ -417,15 +417,34 @@ public final class HotbarTheme {
 		m.scale(a[2], a[2]);
 		if (iconStyle == 0) {
 			bar(ctx, 101, -39, 81, 8, shownFood / 20f, color, food + " ◆", true);
-			if (sat > 0) shape(ctx, 101 + 81 * (1 - sat / 20f), -31.5f, 81 * sat / 20f, 1.5f, 0xFFFFE27A, 0.75f);
+			if (ModuleManager.SATURATION.isEnabled() && ModuleManager.SATURATION.overlay.on()) {
+				// AppleSkin-style saturation bar + pulsing held-food preview on bar style!
+				if (sat > 0) shape(ctx, 101 + 81 * (1 - sat / 20f), -32.2f, 81 * sat / 20f, 2.2f, 0xFFFFD43B, 1.0f);
+				var held = dev.starfall.client.module.hud.SaturationModule.heldFood(p);
+				if (held != null && ModuleManager.SATURATION.heldPreview.on()) {
+					float pulse = (float) (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 210.0)));
+					int newFood = Math.min(20, food + held.nutrition());
+					float newSat = Math.min(newFood, sat + held.saturation());
+					if (newFood > food) {
+						float fw = 81f * (newFood - food) / 20f;
+						float fx = 101f + 81f * (1f - newFood / 20f);
+						shape(ctx, fx, -39, fw, 8, Render.withAlpha(0xFFFFC145, Math.round(pulse * 195f)), 4f);
+					}
+					if (newSat > sat + 0.05f) {
+						float sw2 = 81f * newSat / 20f;
+						shape(ctx, 101f + 81f - sw2, -32.2f, sw2, 2.2f, Render.withAlpha(0xFFFFF28A, Math.round(pulse * 235f)), 1.0f);
+					}
+				}
+			}
 		} else {
 			for (int i = 0; i < 10; i++) {
 				int fx = 101 + (9 - i) * 8;
 				int fy = -40;
 				int state = food >= (i + 1) * 2 ? 2 : (food >= i * 2 + 1 ? 1 : 0);
-				boolean hasSat = sat >= (i + 1) * 2f - 0.5f;
-				drawFoodIcon(ctx, fx, fy, state, color, hasSat, iconStyle);
+				drawFoodIcon(ctx, fx, fy, state, color, false, iconStyle);
 			}
+			// Authentic AppleSkin golden saturation outlines & pulsing held-food preview over styled food icons!
+			ModuleManager.SATURATION.drawAppleSkinIcons(ctx, 101, -40, p, food, sat, true);
 		}
 		m.popMatrix();
 	}

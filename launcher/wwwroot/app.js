@@ -267,7 +267,18 @@ function updateNavPill(instant = false) {
   }
 }
 window.addEventListener("resize", () => updateNavPill(true));
-document.addEventListener("starfall:appearance", () => requestAnimationFrame(() => updateNavPill(false)));
+document.addEventListener("starfall:appearance", () => requestAnimationFrame(() => updateNavPill(true)));
+(() => {
+  const sb = $("#sidebar"), nav = $("#sidebar nav");
+  if (sb && nav && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => updateNavPill(true)).observe(nav);
+  }
+  if (sb) {
+    sb.addEventListener("mouseenter", () => { updateNavPill(true); setTimeout(() => updateNavPill(true), 270); });
+    sb.addEventListener("mouseleave", () => { updateNavPill(true); setTimeout(() => updateNavPill(true), 270); });
+    sb.addEventListener("transitionend", () => updateNavPill(true));
+  }
+})();
 requestAnimationFrame(() => updateNavPill(true));
 
 $$(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -286,6 +297,13 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.7.0.0 · лаунчер 1.9.0.0 — Глобальные фиксы багов, AppleSkin, Шахматы, Небо из фото/видео, Кастомные настройки и Discord RPC", [
+    ["Исправлены все ключевые баги: выровнено Жидкое стекло на иконках сайдбара в лаунчере, убраны прямоугольники вместо ✦ и иконок в клиенте (добавлен fallback на minecraft:default), поправлен хват за рукоятку у всех 6 мечей Террарии и Колосса, подняты крылья элитр, развёрнут назад хвост волка, исправлено просвечивание неба с Photon-шейдером через синхронизацию Iris depth-буфера, и убраны ванильные звуки кликов Minecraft", "Fixed all key bugs: centered Liquid Glass pill on icon sidebar, eliminated □ tofu rectangles on icons with minecraft:default fallback, aligned hilt grip for all 6 Terraria swords & Colossus, raised elytra wing skins, flipped wolf tail backwards, fixed Photon sky bleed-through via Iris depth-buffer blit, and muted vanilla MC button clicks"],
+    ["2D экранные питомцы получили квадратные тела в стиле Minecraft и интерактивное перетаскивание курсором с анимацией болтающихся лапок и гравитацией; 3D компаньоны получили режим «Всегда летать»", "2D Screen Mini-Pets now have Minecraft-style square bodies and can be grabbed & dragged by the cursor with dangling-kick animation & gravity; 3D Companions gained an Always Fly mode"],
+    ["Модуль «Насыщение» переделан в стиль AppleSkin: золотые контуры насыщения поверх иконок голода, мигающий предпросмотр еды в руке и подсказки +Голод/+Насыщение в инвентаре", "Reworked Saturation into full AppleSkin style: golden saturation frames over hunger icons, pulsing held-food restoration preview, and inventory food tooltips"],
+    ["Шейдер неба получил выбор своего цвета, 2/3/4-цветные градиентные гаммы (как в лаунчере) и возможность поставить СВОЁ ФОТО или ВИДЕО (.png/.jpg/.gif/.mp4) как небо!", "Sky Shader now supports custom color tinting, 2/3/4-color gradient gammas (matching the launcher), and setting your own photo or video (.png/.jpg/.gif/.mp4) as the sky!"],
+    ["Добавлен любой цветовой оттенок для скинов оружия/крыльев и косметики, сильно расширена кастомизация Target HUD (5 стилей, цвета/гамма полосы HP, броня, дистанция, вспышка), добавлены кастомные настройки игры со свободной расстановкой иконок Drag & Drop", "Added custom color tinting for weapon/wing skins and cosmetics, deeply customizable Target HUD (5 styles, HP bar color/gamma, armor, distance, hit flash), and Custom Game Settings with Drag & Drop icon layout"],
+    ["Добавлены полноценные Шахматы (игра против бота 3 сложностей и онлайн с другом по MQTT!) и Discord Rich Presence (показывает в Discord, что ты играешь со Starfall Client)", "Added full Chess mini-game (vs 3-level AI Bot and online vs Friends over MQTT) plus native Discord Rich Presence showing your Starfall Client activity"]]],
   ["Starfall 1.6.0.0 · лаунчер 1.8.0.0 — Реалистичный Iris-шейдер, Свои гаммы (2–4 цвета), Хотбар, Экранный питомец HD и Глобальный чат в лаунчере", [
     ["Разнообразные значки хотбара (7 стилей сердечек, брони, еды и пузырьков воздуха: Полоски, Классика HD, Кристаллы, Неон Кибер, Золотой Роял, Зимние ❄, Стеклянные) + анимированный Rainbow XP Bar (и ещё 4 стиля полосы опыта)", "Diverse Hotbar Icons (7 styles for hearts, armor, food & air: Bars, Classic HD, Crystals, Cyber Neon, Royal Gold, Winter ❄, Glass) + animated Rainbow XP Bar & 4 more XP bar styles"],
     ["Полностью новый реалистичный Iris-шейдерпак «Starfall-Realistic.zip» с настоящими динамическими тенями 2048×2048 (PCF 9-tap), живой отражающей водой с Френелем, объёмными облаками, SSAO, лучами солнца (Godrays), мокрым дождём и колыханием листвы", "Brand-new realistic Iris shaderpack Starfall-Realistic.zip featuring real 2048x2048 PCF dynamic shadows, Fresnel reflective water, volumetric clouds, SSAO, Godrays, wet rain speculars & waving foliage"],
@@ -1374,7 +1392,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.8.0.0";
+const DISTRIBUTION_VERSION = "1.9.0.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

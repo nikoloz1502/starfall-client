@@ -92,6 +92,7 @@ public final class ModuleManager {
    public static final dev.starfall.client.module.visual.WorldMenu3DModule WORLD_MENU_3D = add(new dev.starfall.client.module.visual.WorldMenu3DModule());
    public static final NametagsModule NAMETAGS = add(new NametagsModule());
    public static final OptimizationModule OPTIMIZE = add(new OptimizationModule());
+   public static final dev.starfall.client.module.game.DiscordRpcModule DISCORD_RPC = add(new dev.starfall.client.module.game.DiscordRpcModule());
    public static final InterfaceModule INTERFACE = add(new InterfaceModule());
 
    private ModuleManager() {

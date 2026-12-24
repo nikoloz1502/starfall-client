@@ -379,6 +379,7 @@ public final class GlobalChat {
 					case "DEL" -> Friends.onRemoved(from);
 					case "DM" -> Friends.onGlobalDirectMessage(from, body);
 					case "GINV" -> Friends.onGroupInvite(from, body);
+					case "CHESS" -> dev.starfall.client.gui.games.ChessGame.onRemotePacket(from, body);
 				}
 			});
 			return;

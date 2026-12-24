@@ -1,13 +1,16 @@
 package dev.starfall.client.util;
 
 import dev.starfall.client.Config;
+import dev.starfall.client.mixin.FontStorageAccessor;
 import dev.starfall.client.module.ModuleManager;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.Font;
 import net.minecraft.client.font.FontFilterType;
 import net.minecraft.client.font.FontStorage;
 import net.minecraft.client.font.FreeTypeUtil;
+import net.minecraft.client.font.Glyph;
 import net.minecraft.client.font.GlyphBaker;
 import net.minecraft.client.font.TrueTypeFont;
 import net.minecraft.client.texture.TextureManager;
@@ -188,10 +191,10 @@ public final class CustomSmoothFont {
 			float size = variant == 4 ? 8.4f : (variant == 6 ? 8.6f : 9.0f);
 			TrueTypeFont primary = buildTrueType(primaryBytes, size);
 
-			List<Font.FontFilterPair> pairs = new ArrayList<>(2);
+			List<Font.FontFilterPair> pairs = new ArrayList<>();
 			pairs.add(new Font.FontFilterPair(primary, FontFilterType.FilterMap.NO_FILTER));
 
-			// Add bundled Inter as a fallback provider so Starfall icons (✦ ★ ⚙ ← →) never render as missing boxes!
+			// Add bundled Inter as a smooth fallback for Latin/Cyrillic symbols
 			try (InputStream interIn = CustomSmoothFont.class.getResourceAsStream("/assets/starfall/font/inter.ttf")) {
 				if (interIn != null) {
 					byte[] interBytes = interIn.readAllBytes();
@@ -199,6 +202,20 @@ public final class CustomSmoothFont {
 					pairs.add(new Font.FontFilterPair(interFallback, FontFilterType.FilterMap.NO_FILTER));
 				}
 			} catch (Throwable ignored) {
+			}
+
+			// CRITICAL: Append all providers from minecraft:default (non-closing wrappers!) so Starfall UI icons
+			// (✦, ★, ⚙, ⊞, ⧉, ☰, ♪, ▶, etc.) and Unicode symbols NEVER turn into missing-glyph rectangles (□)!
+			FontStorage defaultStorage = fontStorages.get(Identifier.ofVanilla("default"));
+			if (defaultStorage instanceof FontStorageAccessor acc) {
+				List<Font.FontFilterPair> defFonts = acc.starfall$getAllFonts();
+				if (defFonts != null) {
+					for (Font.FontFilterPair p : defFonts) {
+						if (p != null && p.provider() != null) {
+							pairs.add(new Font.FontFilterPair(new NonClosingFont(p.provider()), p.filter()));
+						}
+					}
+				}
 			}
 
 			FontStorage next = new FontStorage(new GlyphBaker(textureManager, Identifier.of("starfall", "smooth_custom_" + (++atlasSeq))));
@@ -275,6 +292,24 @@ public final class CustomSmoothFont {
 			MemoryUtil.memFree(buf);
 			if (t instanceof IOException io) throw io;
 			throw new IOException("Font initialization failed: " + t.getMessage(), t);
+		}
+	}
+
+	/** Wraps a shared vanilla Font provider so closing our custom FontStorage never closes minecraft:default's fonts. */
+	private record NonClosingFont(Font delegate) implements Font {
+		@Override
+		public void close() {
+			// Intentionally no-op: owned by minecraft:default
+		}
+
+		@Override
+		public Glyph getGlyph(int codePoint) {
+			return delegate.getGlyph(codePoint);
+		}
+
+		@Override
+		public IntSet getProvidedGlyphs() {
+			return delegate.getProvidedGlyphs();
 		}
 	}
 }

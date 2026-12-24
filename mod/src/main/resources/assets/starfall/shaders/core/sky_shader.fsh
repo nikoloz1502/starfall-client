@@ -457,5 +457,32 @@ void main() {
     }
 
     vec3 rgb = ModelOffset.x > 0.001 ? hueShift(col.rgb, ModelOffset.x) : col.rgb;
+
+    // Custom sky color & 2/3/4-color gradient gamma passed via TextureMat!
+    int colorMode = int(TextureMat[0].w + 0.5);
+    float strength = clamp(TextureMat[1].w, 0.0, 1.0);
+    if (colorMode >= 1 && strength > 0.01) {
+        vec3 c1 = TextureMat[0].rgb;
+        vec3 c2 = TextureMat[1].rgb;
+        vec3 c3 = TextureMat[2].rgb;
+        vec3 c4 = TextureMat[3].rgb;
+        vec3 gc = c1;
+        if (colorMode >= 2) {
+            float p = fract(atan(d.z, d.x) / 6.2831853 + d.y * 0.55 + t * 0.045);
+            if (colorMode == 2) {
+                gc = mix(c1, c2, 0.5 - 0.5 * cos(p * 6.2831853));
+            } else if (colorMode == 3) {
+                float x = p * 3.0;
+                gc = x < 1.0 ? mix(c1, c2, x) : (x < 2.0 ? mix(c2, c3, x - 1.0) : mix(c3, c1, x - 2.0));
+            } else {
+                float x = p * 4.0;
+                gc = x < 1.0 ? mix(c1, c2, x) : (x < 2.0 ? mix(c2, c3, x - 1.0) : (x < 3.0 ? mix(c3, c4, x - 2.0) : mix(c4, c1, x - 3.0)));
+            }
+        }
+        float lum = dot(rgb, vec3(0.299, 0.587, 0.114));
+        vec3 recolored = gc * (0.20 + lum * 1.15) + vec3(pow(max(0.0, lum - 0.65), 2.0) * 1.4);
+        rgb = mix(rgb, recolored, strength);
+    }
+
     fragColor = vec4(clamp(rgb, 0.0, 1.0), clamp(col.a * ColorModulator.z, 0.0, 1.0));
 }

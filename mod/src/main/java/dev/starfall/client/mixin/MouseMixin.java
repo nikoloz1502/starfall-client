@@ -16,17 +16,23 @@ public abstract class MouseMixin {
 	@Inject(method = "onMouseButton", at = @At("HEAD"), cancellable = true)
 	private void starfall$countClick(long window, MouseInput input, int action, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (action == 1) {
-			if (mc.currentScreen == null) {
-				if (WorldMenu3D.handleMouseClick(input.button())) {
-					ci.cancel();
-					return;
-				}
-				ClickCounter.click(input.button());
-			} else {
-				double scale = mc.getWindow().getScaleFactor();
-				WorldMenu3D.onVanillaScreenClick(mc.currentScreen, mc.mouse.getX() / scale, mc.mouse.getY() / scale);
+		if (mc.currentScreen != null) {
+			double scale = mc.getWindow().getScaleFactor();
+			double mx = mc.mouse.getX() / scale;
+			double my = mc.mouse.getY() / scale;
+			if (dev.starfall.client.render.ScreenPetRenderer.onMouseButton(mx, my, input.button(), action)) {
+				ci.cancel();
+				return;
 			}
+			if (action == 1) {
+				WorldMenu3D.onVanillaScreenClick(mc.currentScreen, mx, my);
+			}
+		} else if (action == 1) {
+			if (WorldMenu3D.handleMouseClick(input.button())) {
+				ci.cancel();
+				return;
+			}
+			ClickCounter.click(input.button());
 		}
 	}
 

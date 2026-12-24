@@ -202,6 +202,7 @@ public class InterfaceModule extends Module {
       )
       .visibleWhen(() -> this.customTitle.on());
    public final BoolSetting customPause = this.add(new BoolSetting("custom_pause", "Своё плавное меню паузы (Esc)", true));
+   public final BoolSetting customOptions = this.add(new BoolSetting("custom_options", "Свои настройки игры (с расстановкой иконок)", true));
    public final BoolSetting themeWidgets = this.add(new BoolSetting("theme_widgets", "Оформлять кнопки и окна игры", true));
    public final BoolSetting themeInventory = this.add(new BoolSetting("theme_inventory", "Оформлять инвентарь и сундуки", true));
    public final ModeSetting wallpaper = this.add(

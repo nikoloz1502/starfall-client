@@ -19,12 +19,16 @@ import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -65,6 +69,42 @@ public final class SkyShaderRenderer {
 		.withLocation(Identifier.of(StarfallClient.MOD_ID, "pipeline/sky_shader_add"))
 		.withVertexShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader_depth"))
 		.withFragmentShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader"))
+		.withBlend(BlendFunction.ADDITIVE)
+		.withDepthWrite(false)
+		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+		.withCull(false)
+		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.QUADS)
+		.build();
+
+	private static final RenderPipeline PIPELINE_MEDIA = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+		.withLocation(Identifier.of(StarfallClient.MOD_ID, "pipeline/sky_media"))
+		.withVertexShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader"))
+		.withFragmentShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_media"))
+		.withSampler("Sampler0")
+		.withBlend(BlendFunction.TRANSLUCENT)
+		.withDepthWrite(false)
+		.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+		.withCull(false)
+		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.QUADS)
+		.build();
+
+	private static final RenderPipeline PIPELINE_MEDIA_OVER = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+		.withLocation(Identifier.of(StarfallClient.MOD_ID, "pipeline/sky_media_over"))
+		.withVertexShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader_depth"))
+		.withFragmentShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_media"))
+		.withSampler("Sampler0")
+		.withBlend(BlendFunction.TRANSLUCENT)
+		.withDepthWrite(false)
+		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+		.withCull(false)
+		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.QUADS)
+		.build();
+
+	private static final RenderPipeline PIPELINE_MEDIA_ADD = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+		.withLocation(Identifier.of(StarfallClient.MOD_ID, "pipeline/sky_media_add"))
+		.withVertexShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_shader_depth"))
+		.withFragmentShader(Identifier.of(StarfallClient.MOD_ID, "core/sky_media"))
+		.withSampler("Sampler0")
 		.withBlend(BlendFunction.ADDITIVE)
 		.withDepthWrite(false)
 		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
@@ -209,16 +249,140 @@ public final class SkyShaderRenderer {
 		renderInternal(skyColor, RenderSystem.getModelViewMatrix(), PIPELINE, 1.0f);
 	}
 
+	private static int irisReadFbo = 0;
+	private static int irisDrawFbo = 0;
+
+	/**
+	 * Copies the real world depth buffer (depthtex0) from Iris's active WorldRenderingPipeline
+	 * into Minecraft's main framebuffer depth texture so LEQUAL depth-testing accurately hides
+	 * our sky behind ALL terrain, water, entities & hands (never shining through blocks!).
+	 */
+	private static boolean syncIrisDepthToMain(MinecraftClient mc) {
+		try {
+			int irisDepthTex = findIrisDepthTextureId();
+			if (irisDepthTex <= 0) return false;
+			Object mcDepthObj = mc.getFramebuffer().getDepthAttachment();
+			int mcDepthTex = extractGlTextureId(mcDepthObj);
+			if (mcDepthTex <= 0) return false;
+
+			int w = mc.getFramebuffer().textureWidth;
+			int h = mc.getFramebuffer().textureHeight;
+			if (w <= 0 || h <= 0) return false;
+
+			int prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+			int prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+			try {
+				if (irisReadFbo == 0) irisReadFbo = GL30.glGenFramebuffers();
+				if (irisDrawFbo == 0) irisDrawFbo = GL30.glGenFramebuffers();
+
+				GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, irisReadFbo);
+				GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, irisDepthTex, 0);
+
+				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, irisDrawFbo);
+				GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, mcDepthTex, 0);
+
+				if (GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE
+					&& GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE) {
+					GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+					return true;
+				}
+			} finally {
+				GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
+				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
+			}
+		} catch (Throwable ignored) {
+		}
+		return false;
+	}
+
+	private static int findIrisDepthTextureId() {
+		try {
+			Class<?> irisCls = Class.forName("net.irisshaders.iris.Iris");
+			Object pm = irisCls.getMethod("getPipelineManager").invoke(null);
+			if (pm == null) return 0;
+			Object pipeline = pm.getClass().getMethod("getPipelineNullable").invoke(pm);
+			if (pipeline == null) return 0;
+			Object renderTargets = findFieldOrMethod(pipeline, "renderTargets", "getRenderTargets");
+			if (renderTargets == null) return 0;
+			Object depthTexObj = findFieldOrMethod(renderTargets, "depthTexture", "getDepthTexture");
+			if (depthTexObj == null) return 0;
+			return extractGlTextureId(depthTexObj);
+		} catch (Throwable ignored) {
+			return 0;
+		}
+	}
+
+	private static Object findFieldOrMethod(Object obj, String fieldName, String methodName) {
+		Class<?> c = obj.getClass();
+		while (c != null && c != Object.class) {
+			try {
+				Method m = c.getDeclaredMethod(methodName);
+				m.setAccessible(true);
+				return m.invoke(obj);
+			} catch (Throwable ignored) {
+			}
+			try {
+				Field f = c.getDeclaredField(fieldName);
+				f.setAccessible(true);
+				return f.get(obj);
+			} catch (Throwable ignored) {
+			}
+			c = c.getSuperclass();
+		}
+		return null;
+	}
+
+	private static int extractGlTextureId(Object texObj) {
+		if (texObj == null) return 0;
+		if (texObj instanceof Integer i) return i;
+		String[] methods = {"getTextureId", "getGlId", "glId"};
+		for (String name : methods) {
+			Class<?> c = texObj.getClass();
+			while (c != null && c != Object.class) {
+				try {
+					Method m = c.getDeclaredMethod(name);
+					m.setAccessible(true);
+					Object r = m.invoke(texObj);
+					if (r instanceof Integer i && i > 0) return i;
+				} catch (Throwable ignored) {
+				}
+				c = c.getSuperclass();
+			}
+		}
+		String[] fields = {"glId", "textureId", "id"};
+		for (String name : fields) {
+			Class<?> c = texObj.getClass();
+			while (c != null && c != Object.class) {
+				try {
+					Field f = c.getDeclaredField(name);
+					f.setAccessible(true);
+					Object r = f.get(texObj);
+					if (r instanceof Integer i && i > 0) return i;
+				} catch (Throwable ignored) {
+				}
+				c = c.getSuperclass();
+			}
+		}
+		return 0;
+	}
+
 	/**
 	 * Post-shader sky pass for Photon / Iris shaderpacks:
-	 * Runs right after Iris finishes its final composite pass into the main framebuffer,
-	 * using LEQUAL depth test at far plane z = 0.999999 so terrain, hands, water & entities
-	 * stay crisp in front while Starfall's sky shines seamlessly across the sky!
+	 * Syncs Iris's true world depth buffer (depthtex0) into the main framebuffer first so
+	 * LEQUAL depth test at far plane z = 0.999999 draws Starfall sky STRICTLY on sky pixels
+	 * and NEVER bleeds through blocks, terrain, hands, water, or mobs!
 	 */
 	public static void renderPostShader() {
 		if (!usePostShaderPass()) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null || mc.player == null) return;
+
+		// When an external Iris/Photon shaderpack is active, its world depth lives inside Iris's RenderTargets;
+		// blit it into mc.getFramebuffer() so depth testing actually occludes all blocks!
+		if (isExternalShaderActive() && !syncIrisDepthToMain(mc)) {
+			// Safety guard: never draw over blocks if Iris depth could not be synced!
+			return;
+		}
 
 		Camera cam = mc.gameRenderer.getCamera();
 		Matrix4f view = new Matrix4f()
@@ -247,6 +411,22 @@ public final class SkyShaderRenderer {
 		return (v << 16) | (v << 8) | Math.min(255, v + 30);
 	}
 
+	private static Matrix4f buildColorMatrix(SkyModule sky) {
+		int mode = sky.colorMode.get();
+		if (mode <= 0) return new Matrix4f().zero();
+		int c1 = sky.skyColor1.argb();
+		int c2 = sky.skyColor2.argb();
+		int c3 = sky.skyColor3.argb();
+		int c4 = sky.skyColor4.argb();
+		float strength = sky.colorStrength.getFloat() / 100f;
+		return new Matrix4f(
+			(c1 >> 16 & 255) / 255f, (c1 >> 8 & 255) / 255f, (c1 & 255) / 255f, (float) mode,
+			(c2 >> 16 & 255) / 255f, (c2 >> 8 & 255) / 255f, (c2 & 255) / 255f, strength,
+			(c3 >> 16 & 255) / 255f, (c3 >> 8 & 255) / 255f, (c3 & 255) / 255f, 0f,
+			(c4 >> 16 & 255) / 255f, (c4 >> 8 & 255) / 255f, (c4 & 255) / 255f, 0f
+		);
+	}
+
 	private static void renderInternal(int skyColor, Matrix4f modelView, RenderPipeline pipeline, float alphaScale) {
 		SkyModule sky = ModuleManager.SKY;
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -261,21 +441,36 @@ public final class SkyShaderRenderer {
 		updateFog(sky, alpha);
 		if (alpha < 0.01f) return;
 
+		boolean isMedia = sky.style.is(SkyModule.STYLE_CUSTOM_MEDIA);
+		NativeImageBackedTexture mediaTex = isMedia ? CustomSkyMedia.currentTexture(mc, sky.speed.getFloat()) : null;
+		RenderPipeline activePipe = pipeline;
+		if (isMedia && mediaTex != null) {
+			if (pipeline == PIPELINE_SHADER_ADD) activePipe = PIPELINE_MEDIA_ADD;
+			else if (pipeline == PIPELINE_SHADER_OVER) activePipe = PIPELINE_MEDIA_OVER;
+			else activePipe = PIPELINE_MEDIA;
+		} else if (isMedia) {
+			// Fallback to Cosmos while no custom photo/video is picked yet
+			isMedia = false;
+		}
+
 		float time = ((System.nanoTime() - START) / 1_000_000_000f) % 7200f;
 		try {
 			ensureCube();
 			GpuBufferSlice uniforms = RenderSystem.getDynamicUniforms().write(
 				modelView,
-				new Vector4f(time, sky.style.get(), alpha, night),
+				new Vector4f(time, isMedia ? 1 : sky.style.get(), alpha, night),
 				new Vector3f(sky.hue.getFloat() / 360f, sky.speed.getFloat(), sunAngle),
-				new Matrix4f());
+				buildColorMatrix(sky));
 			GpuTextureView color = mc.getFramebuffer().getColorAttachmentView();
 			GpuTextureView depth = mc.getFramebuffer().getDepthAttachmentView();
 			RenderSystem.ShapeIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
 			try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "Starfall animated sky", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
-				pass.setPipeline(pipeline);
+				pass.setPipeline(activePipe);
 				RenderSystem.bindDefaultUniforms(pass);
+				if (isMedia && mediaTex != null) {
+					pass.bindTexture("Sampler0", mediaTex.getGlTextureView(), mediaTex.getSampler());
+				}
 				pass.setUniform("DynamicTransforms", uniforms);
 				pass.setVertexBuffer(0, cube);
 				pass.setIndexBuffer(indices.getIndexBuffer(indexCount), indices.getIndexType());

@@ -65,6 +65,7 @@ public final class CompanionRenderer {
 		float scale = 1.0f;
 		int side = 0;
 		boolean israelFlag;
+		int moveMode = 0;
 		Vec3d pos, prevPos;
 		Vec3d vel = Vec3d.ZERO;
 		double smoothGroundY;
@@ -93,11 +94,13 @@ public final class CompanionRenderer {
 			float sc = Math.max(0.5f, Math.min(1.8f, Integer.parseInt(p[1]) / 100f));
 			int sd = Math.max(0, Math.min(2, Integer.parseInt(p[2])));
 			boolean isr = "1".equals(p[3]);
+			int mm = p.length >= 5 ? Math.max(0, Math.min(2, Integer.parseInt(p[4]))) : 0;
 			RemotePet rp = REMOTE_PETS.computeIfAbsent(playerId, u -> new RemotePet());
 			rp.kind = k;
 			rp.scale = sc;
 			rp.side = sd;
 			rp.israelFlag = isr;
+			rp.moveMode = mm;
 		} catch (NumberFormatException ignored) {
 		}
 	}
@@ -341,7 +344,8 @@ public final class CompanionRenderer {
 				tx = pl.getX() + rightX * (dist * 0.85) * s - fwdX * (dist * 0.45);
 				tz = pl.getZ() + rightZ * (dist * 0.85) * s - fwdZ * (dist * 0.45);
 			}
-			boolean groundPet = CompanionModule.walksOnGround(rp.kind) && !pl.isGliding() && !pl.isSubmergedInWater();
+			boolean rpGround = rp.moveMode == 1 ? false : (rp.moveMode == 2 ? true : CompanionModule.walksOnGround(rp.kind));
+			boolean groundPet = rpGround && !pl.isGliding() && !pl.isSubmergedInWater();
 			double ty = groundPet ? findGroundY(w, tx, pl.getY(), tz) : pl.getY() + 1.25;
 
 			if (rp.pos == null || rp.pos.squaredDistanceTo(tx, ty, tz) > 144.0) {
@@ -410,7 +414,7 @@ public final class CompanionRenderer {
 				if (rp == null || rp.pos == null || rp.prevPos == null) continue;
 				Vec3d wp = rp.prevPos.lerp(rp.pos, partial);
 				if (wp.squaredDistanceTo(cam) > 4096.0) continue;
-				boolean gPet = CompanionModule.walksOnGround(rp.kind);
+				boolean gPet = rp.moveMode == 1 ? false : (rp.moveMode == 2 ? true : CompanionModule.walksOnGround(rp.kind));
 				float curYaw = approachAngle(rp.prevYaw, rp.yaw, partial);
 				float curPitch = MathHelper.lerp(partial, rp.prevPitch, rp.pitch);
 				float curWalk = MathHelper.lerp(partial, rp.prevWalkPhase, rp.walkPhase);
@@ -1116,10 +1120,10 @@ public final class CompanionRenderer {
 		ms.multiply(new Quaternionf().rotateX((float) (Math.PI * 0.5)));
 		texBoxColor(colVc, ms.peek(), -4.12f * u, -3.12f * u, -3.62f * u, 8.24f * u, 6.24f * u, 7.24f * u, 64f, 32f, 21, 0, 8, 6, 7, 0xFFE63939, light);
 		ms.pop();
-		// Wagging tail (2x8x2, UV 9,18)
+		// Wagging tail (2x8x2, UV 9,18) — points backwards (-Z) away from the body!
 		ms.push();
 		ms.translate(0f, 11f * u, -6.5f * u);
-		ms.multiply(new Quaternionf().rotateX(-1.15f).rotateY((float) Math.sin(t * 7.2f) * 0.42f));
+		ms.multiply(new Quaternionf().rotateX(1.12f).rotateZ((float) Math.sin(t * 7.2f) * 0.42f));
 		texBox(q, ms.peek(), -1f * u, -8f * u, -1f * u, 2f * u, 8f * u, 2f * u, 64f, 32f, 9, 18, 2, 8, 2, light);
 		ms.pop();
 		// Head (6x6x4, UV 0,0) + snout (3x3x4, UV 0,10) + ears (2x2x1, UV 16,14)

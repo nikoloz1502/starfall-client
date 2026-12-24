@@ -35,9 +35,10 @@ public class GamesScreen extends StarfallWindow {
 		new Game("merge", L.t("Слияние руд"), L.t("Соединяй руды до звезды"), "2048", 0xFF4BE0D0, 0xFF1F424A, new ItemStack(Items.DIAMOND), MergeGame::new, false),
 		new Game("blockfall", L.t("Блокопад"), L.t("Собирай ряды из блоков"), "BLOCKS", 0xFF9E6BFF, 0xFF2F234A, new ItemStack(Items.LIME_CONCRETE), BlockfallGame::new, false),
 		new Game("snake", L.t("Змейка"), L.t("Собирай яблоки и расти"), "CLASSIC", 0xFF66C94F, 0xFF223F22, new ItemStack(Items.GOLDEN_APPLE), SnakeGame::new, false),
-		new Game("battleship", L.t("Морской бой"), L.t("С ботом или с другом"), "ONLINE", 0xFF3E8DE0, 0xFF183459, new ItemStack(Items.OAK_BOAT), p -> new BattleshipScreen(p, null), false)
+		new Game("battleship", L.t("Морской бой"), L.t("С ботом или с другом"), "ONLINE", 0xFF3E8DE0, 0xFF183459, new ItemStack(Items.OAK_BOAT), p -> new BattleshipScreen(p, null), false),
+		new Game("chess", L.t("Шахматы"), L.t("С ботом или с другом"), "CHESS", 0xFFE6B84C, 0xFF3B2B14, new ItemStack(Items.GOLDEN_HELMET), ChessGame::new, false)
 	);
-	private final float[] hover = new float[6];
+	private final float[] hover = new float[7];
 	private final FrameTimer anim = new FrameTimer();
 	private float t;
 
@@ -47,7 +48,7 @@ public class GamesScreen extends StarfallWindow {
 
 	@Override
 	protected int prefWidth() {
-		return 472;
+		return 540;
 	}
 
 	@Override
@@ -56,7 +57,7 @@ public class GamesScreen extends StarfallWindow {
 	}
 
 	private int tileW() {
-		return (contentW() - 16) / 3;
+		return (contentW() - 24) / 4;
 	}
 
 	private int tileH() {
@@ -64,11 +65,14 @@ public class GamesScreen extends StarfallWindow {
 	}
 
 	private int tileX(int i) {
-		return contentX() + (i % 3) * (tileW() + 8);
+		if (i < 4) return contentX() + i * (tileW() + 8);
+		int row2Count = games.size() - 4;
+		int row2W = row2Count * tileW() + (row2Count - 1) * 8;
+		return contentX() + (contentW() - row2W) / 2 + (i - 4) * (tileW() + 8);
 	}
 
 	private int tileY(int i) {
-		return contentY() + (i / 3) * (tileH() + 10);
+		return contentY() + (i / 4) * (tileH() + 10);
 	}
 
 	@Override
@@ -133,7 +137,7 @@ public class GamesScreen extends StarfallWindow {
 			int best = GameScreen.best(g.id());
 			String b = best == 0
 				? L.t("Играть")
-				: (g.id().equals("battleship") ? L.t("Побед: ") + best : L.t("Рекорд: ") + best + (g.lowerBetter() ? L.t(" с") : ""));
+				: ((g.id().equals("battleship") || g.id().equals("chess")) ? L.t("Побед: ") + best : L.t("Рекорд: ") + best + (g.lowerBetter() ? L.t(" с") : ""));
 			int pillW = Math.min(w - 16, textRenderer.getWidth(b) + 14);
 			int pillX = x + (w - pillW) / 2;
 			int pillY = ry + h - 20;

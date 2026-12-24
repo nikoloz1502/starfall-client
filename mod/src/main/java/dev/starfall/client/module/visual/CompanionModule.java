@@ -16,6 +16,7 @@ public class CompanionModule extends Module {
 		"Крипер", "Волк", "Эндермен", "Железный голем", "Пчела", "Аксолотль",
 		"Израильский компаньон"));
 	public final ModeSetting side = add(new ModeSetting("side", "Позиция", 0, "Справа", "Слева", "Позади"));
+	public final ModeSetting moveMode = add(new ModeSetting("move_mode", "Движение питомца", 0, "Авто", "Всегда летать", "Всегда ходить"));
 	public final SliderSetting size = add(new SliderSetting("size", "Размер", 0.5, 1.8, 0.05, 1.0, "x"));
 	public final SliderSetting distance = add(new SliderSetting("distance", "Дистанция", 0.7, 2.4, 0.1, 1.2, " бл"));
 	public final SliderSetting heightOffset = add(new SliderSetting("height", "Высота полёта", -0.3, 1.0, 0.05, 0.25, ""));
@@ -40,8 +41,10 @@ public class CompanionModule extends Module {
 		return k;
 	}
 
-	/** Walking ground companions vs flying companions. */
+	/** Walking ground companions vs flying companions (respects the player's moveMode choice!). */
 	public boolean walksOnGround() {
+		if (moveMode.is(1)) return false; // Always fly!
+		if (moveMode.is(2)) return true;  // Always walk!
 		return walksOnGround(effectiveKind());
 	}
 
@@ -49,14 +52,15 @@ public class CompanionModule extends Module {
 		return t == 2 || t == 5 || t == 6 || t == 8 || t == 9 || t == 10 || t == 11 || t == 13 || t == 14;
 	}
 
-	/** Compact MQTT payload describing our active pet for friends: "kind,scalePct,side,israelFlag". */
+	/** Compact MQTT payload describing our active pet for friends: "kind,scalePct,side,israelFlag,moveMode". */
 	public String encodeLocal() {
 		if (!isEnabled() || !sharePet.on()) return "";
 		int k = effectiveKind();
 		int sc = Math.max(50, Math.min(180, Math.round(size.getFloat() * 100f)));
 		int sd = side.get();
 		int isr = ModuleManager.INTERFACE.israelMode.on() ? 1 : 0;
-		return k + "," + sc + "," + sd + "," + isr;
+		int mm = moveMode.get();
+		return k + "," + sc + "," + sd + "," + isr + "," + mm;
 	}
 
 	@Override
