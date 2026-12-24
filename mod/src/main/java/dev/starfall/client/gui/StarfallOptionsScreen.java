@@ -174,21 +174,32 @@ public class StarfallOptionsScreen extends Screen {
 	}
 
 	@Override
-	public void render(DrawContext ctx, int mx, int my, float delta) {
-		Theme.update();
+	public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
+		if (client == null) return;
 		if (client.world == null) {
 			if (!WallpaperRenderer.render()) {
 				ctx.fill(0, 0, width, height, Theme.BACKDROP);
 			}
 		} else {
-			this.applyBlur(ctx);
-			ctx.fill(0, 0, width, height, 0x5506080E);
+			if (dev.starfall.client.module.ModuleManager.INTERFACE.blur.on() || Theme.liquidGlass) {
+				this.applyBlur(ctx);
+			}
+			int dimAlpha = (int) (dev.starfall.client.module.ModuleManager.INTERFACE.dim.get() * 1.85);
+			if (dimAlpha > 0) {
+				ctx.fill(0, 0, width, height, Render.withAlpha(0x060A12, dimAlpha));
+			}
 		}
+	}
+
+	@Override
+	public void render(DrawContext ctx, int mx, int my, float delta) {
+		if (client == null) return;
+		Theme.update();
 
 		float open = Math.min(1f, (System.nanoTime() - openNs) / 1.8e8f);
 		float alpha = 1f - (1f - open) * (1f - open);
 
-		// Top bar: Title + FOV quick slider + Edit Layout + Reset + Classic
+		// Top bar: Title + FOV quick slider + Edit Layout + Reset + Disable Custom
 		int topW = Math.min(width - 24, 520);
 		int topX = (width - topW) / 2;
 		int topY = 14;
@@ -199,19 +210,19 @@ public class StarfallOptionsScreen extends Screen {
 		String fovLabel = "FOV: " + fovVal + "°";
 		ctx.drawText(textRenderer, fovLabel, topX + 12, topY + 25, Render.mulAlpha(Theme.SUBTEXT, alpha), false);
 
-		int sx = topX + 76, sy = topY + 26, sw = 128, sh = 7;
+		int sx = topX + 76, sy = topY + 26, sw = 112, sh = 7;
 		Render.round(ctx, sx, sy, sw, sh, Render.mulAlpha(0x66000000, alpha), 3);
 		float fovFrac = Math.max(0f, Math.min(1f, (fovVal - 30f) / 80f));
 		Render.round(ctx, sx, sy, Math.max(6, Math.round(sw * fovFrac)), sh, Render.mulAlpha(Theme.accent, alpha), 3);
 		Render.round(ctx, sx + Math.round(sw * fovFrac) - 4, sy - 2, 8, sh + 4, Render.mulAlpha(0xFFFFFFFF, alpha), 4);
 
 		// Top-right action pills
-		int bx3 = topX + topW - 88;
-		int bx2 = bx3 - 66;
+		int bx3 = topX + topW - 104;
+		int bx2 = bx3 - 64;
 		int bx1 = bx2 - 122;
 		drawTopBtn(ctx, bx1, topY + 11, 118, 22, editLayout ? "✓ " + L.t("Готово") : "✎ " + L.t("Расставить иконки"), editLayout, mx, my, alpha);
-		drawTopBtn(ctx, bx2, topY + 11, 62, 22, "↺ " + L.t("Сброс"), false, mx, my, alpha);
-		drawTopBtn(ctx, bx3, topY + 11, 80, 22, L.t("Классика"), false, mx, my, alpha);
+		drawTopBtn(ctx, bx2, topY + 11, 60, 22, "↺ " + L.t("Сброс"), false, mx, my, alpha);
+		drawTopBtn(ctx, bx3, topY + 11, 96, 22, L.t("Выкл. кастом"), false, mx, my, alpha);
 
 		if (editLayout) {
 			String hint = L.t("Перетаскивайте любые иконки настроек мышкой по экрану (привязка 8px) · Нажмите «Готово» для сохранения");
@@ -265,7 +276,7 @@ public class StarfallOptionsScreen extends Screen {
 	private void updateFov(double mx) {
 		int topW = Math.min(width - 24, 520);
 		int topX = (width - topW) / 2;
-		int sx = topX + 76, sw = 128;
+		int sx = topX + 76, sw = 112;
 		float f = (float) Math.max(0.0, Math.min(1.0, (mx - sx) / sw));
 		client.options.getFov().setValue(Math.round(30 + f * 80));
 	}
@@ -279,15 +290,15 @@ public class StarfallOptionsScreen extends Screen {
 		int topW = Math.min(width - 24, 520);
 		int topX = (width - topW) / 2;
 		int topY = 14;
-		int sx = topX + 76, sy = topY + 20, sw = 128, sh = 18;
+		int sx = topX + 76, sy = topY + 20, sw = 112, sh = 18;
 		if (btn == 0 && Render.inside(mx, my, sx - 4, sy, sw + 8, sh)) {
 			draggingFov = true;
 			updateFov(mx);
 			return true;
 		}
 
-		int bx3 = topX + topW - 88;
-		int bx2 = bx3 - 66;
+		int bx3 = topX + topW - 104;
+		int bx2 = bx3 - 64;
 		int bx1 = bx2 - 122;
 		if (btn == 0 && Render.inside(mx, my, bx1, topY + 11, 118, 22)) {
 			editLayout = !editLayout;
@@ -295,11 +306,13 @@ public class StarfallOptionsScreen extends Screen {
 			UiSounds.click(true);
 			return true;
 		}
-		if (btn == 0 && Render.inside(mx, my, bx2, topY + 11, 62, 22)) {
+		if (btn == 0 && Render.inside(mx, my, bx2, topY + 11, 60, 22)) {
 			resetLayout();
 			return true;
 		}
-		if (btn == 0 && Render.inside(mx, my, bx3, topY + 11, 80, 22)) {
+		if (btn == 0 && Render.inside(mx, my, bx3, topY + 11, 96, 22)) {
+			dev.starfall.client.module.ModuleManager.INTERFACE.customOptions.set(false);
+			dev.starfall.client.Config.save();
 			showVanillaOnce = true;
 			UiSounds.click(true);
 			client.setScreen(new OptionsScreen(parent, client.options));
