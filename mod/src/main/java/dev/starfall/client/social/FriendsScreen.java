@@ -166,7 +166,8 @@ public class FriendsScreen extends StarfallWindow {
 			for (String n : sorted) {
 				boolean srv = Friends.isOnline(n);
 				boolean glob = GlobalChat.isFriendGloballyOnline(n);
-				String sub = srv ? L.t("§aна этом сервере") : (glob ? L.t("§bв сети · Starfall") : L.t("не в сети (чат доступен)"));
+				String where = srv ? null : GlobalChat.friendWhere(n);
+				String sub = srv ? L.t("§aна этом сервере") : where != null ? where : (glob ? L.t("§bв сети · Starfall") : L.t("не в сети (чат доступен)"));
 				rows.add(new Row(n, sub, 3));
 			}
 		} else {
@@ -302,7 +303,8 @@ public class FriendsScreen extends StarfallWindow {
 		boolean onServer = Friends.isOnline(selectedFriend);
 		boolean glob = GlobalChat.isFriendGloballyOnline(selectedFriend);
 		ctx.drawText(textRenderer, (Friends.usesStarfall(selectedFriend) ? "✦ " : "") + selectedFriend, cx + 6, cy + 5, Render.mulAlpha(Theme.TEXT, a), false);
-		String status = onServer ? L.t("§aна этом сервере") : (glob ? L.t("§bв сети · Starfall (глобальный чат)") : L.t("чат готов · доставится когда в сети"));
+		String where = onServer ? null : GlobalChat.friendWhere(selectedFriend);
+		String status = onServer ? L.t("§aна этом сервере") : where != null ? where : (glob ? L.t("§bв сети · Starfall (глобальный чат)") : L.t("чат готов · доставится когда в сети"));
 		ctx.drawText(textRenderer, textRenderer.trimToWidth(status, cw - 110), cx + 6, cy + 16, Render.mulAlpha(Theme.SUBTEXT, a), false);
 
 		int bx = cx + cw - 4;

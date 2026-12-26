@@ -19,6 +19,7 @@ public class InterfaceModule extends Module {
    public final BoolSetting borderlessFullscreen = this.add(new BoolSetting("borderless_fullscreen", "Полный экран без чёрного экрана (F11)", true));
    public final ActionSetting hdrSettings = this.add(new ActionSetting("hdr_settings", "Настройки HDR", "Открыть", dev.starfall.client.util.HdrCompat::openSettings))
       .visibleWhen(dev.starfall.client.util.HdrCompat::installed);
+   public final BoolSetting shareServer = this.add(new BoolSetting("share_server", "Друзья видят, на каком сервере я играю", true));
    public final BoolSetting israelMode = this.add(new BoolSetting("israel_mode", "Режим Израиля", false));
    public final ModeSetting themePack = this.add(new ModeSetting("theme_pack", "Набор тем", 0, "Новые", "Legacy")).visibleWhen(() -> !this.israelMode.on());
    public final ModeSetting theme = this.add(

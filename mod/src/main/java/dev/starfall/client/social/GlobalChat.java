@@ -38,6 +38,10 @@ public final class GlobalChat {
 	private static final ConcurrentLinkedQueue<String> SUB_QUEUE = new ConcurrentLinkedQueue<>();
 	private static final Set<String> SUBSCRIBED = ConcurrentHashMap.newKeySet();
 	private static final Map<String, Long> ONLINE_FRIENDS = new ConcurrentHashMap<>();
+	/** Where friends play: their topic → {"server"|"single"|"lan"|"menu", address}. */
+	private static final Map<String, String[]> FRIEND_WHERE = new ConcurrentHashMap<>();
+	private static volatile String lastWhere;
+	private static long lastWhereCheckMs;
 	private static final Object WRITE = new Object();
 
 	private static volatile String activeNick = "";
@@ -89,12 +93,49 @@ public final class GlobalChat {
 			lastSyncCheckMs = now;
 			syncSubscriptions();
 		}
+		if (connected && now - lastWhereCheckMs > 2000L) {
+			lastWhereCheckMs = now;
+			String where = whereNow(mc);
+			if (!where.equals(lastWhere)) {
+				lastWhere = where;
+				enqueue(whereTopic(me), where.isEmpty() ? "" : me + "|" + (now / 1000L) + "|" + where, true);
+			}
+		}
+	}
+
+	/** "server|address", "single|", "lan|", "menu|" or "" when the player hides it. */
+	private static String whereNow(MinecraftClient mc) {
+		if (!dev.starfall.client.module.ModuleManager.INTERFACE.shareServer.on()) return "";
+		if (mc.world == null) return "menu|";
+		if (mc.isInSingleplayer()) return "single|";
+		net.minecraft.client.network.ServerInfo srv = mc.getCurrentServerEntry();
+		if (srv == null || srv.address == null || srv.address.isBlank()) return "lan|";
+		String addr = srv.address.trim().toLowerCase(Locale.ROOT);
+		if (addr.endsWith(":25565")) addr = addr.substring(0, addr.length() - 6);
+		boolean local = addr.startsWith("localhost") || addr.startsWith("127.") || addr.startsWith("192.168.") || addr.startsWith("10.")
+			|| addr.startsWith("172.") || addr.startsWith("26.") || addr.contains(".local") || addr.startsWith("[");
+		return local || !addr.matches("[a-z0-9._:-]{1,80}") ? "lan|" : "server|" + addr;
+	}
+
+	/** Short text of where an online friend plays, or null when unknown or offline. */
+	public static String friendWhere(String name) {
+		if (name == null || !isFriendGloballyOnline(name)) return null;
+		String[] w = FRIEND_WHERE.get(whereTopic(name));
+		if (w == null) return null;
+		return switch (w[0]) {
+			case "server" -> dev.starfall.client.util.L.t("§bиграет на ") + w[1];
+			case "single" -> dev.starfall.client.util.L.t("§bв одиночной игре");
+			case "lan" -> dev.starfall.client.util.L.t("§bв сетевой игре");
+			case "menu" -> dev.starfall.client.util.L.t("§bв главном меню");
+			default -> null;
+		};
 	}
 
 	public static void syncSubscriptions() {
 		if (!connected) return;
 		for (String f : Friends.all()) {
 			ensureSub(onlineTopic(f));
+			ensureSub(whereTopic(f));
 		}
 		for (Friends.GroupChat g : Friends.groups()) {
 			ensureSub(groupTopic(g.code));
@@ -106,7 +147,10 @@ public final class GlobalChat {
 	}
 
 	public static void subscribeFriendOnline(String name) {
-		if (name != null && !name.isBlank()) ensureSub(onlineTopic(name));
+		if (name != null && !name.isBlank()) {
+			ensureSub(onlineTopic(name));
+			ensureSub(whereTopic(name));
+		}
 	}
 
 	private static void ensureSub(String topic) {
@@ -168,6 +212,10 @@ public final class GlobalChat {
 
 	private static String onlineTopic(String nick) {
 		return "starfall/c2/on/" + hash("on:" + nick.trim().toLowerCase(Locale.ROOT));
+	}
+
+	private static String whereTopic(String nick) {
+		return "starfall/c2/srv/" + hash("srv:" + nick.trim().toLowerCase(Locale.ROOT));
 	}
 
 	private static String groupTopic(String code) {
@@ -268,10 +316,12 @@ public final class GlobalChat {
 		subscribeNow(pktId++, myMb);
 		SUBSCRIBED.add(myMb);
 		for (String f : Friends.all()) {
-			String t = onlineTopic(f);
-			subscribeNow(pktId++, t);
-			SUBSCRIBED.add(t);
+			for (String t : new String[]{onlineTopic(f), whereTopic(f)}) {
+				subscribeNow(pktId++, t);
+				SUBSCRIBED.add(t);
+			}
 		}
+		lastWhere = null; // tell friends again after every reconnect
 		for (Friends.GroupChat g : Friends.groups()) {
 			String t = groupTopic(g.code);
 			subscribeNow(pktId++, t);
@@ -319,6 +369,7 @@ public final class GlobalChat {
 		// Cleanly clear retained online presence before disconnecting
 		try {
 			publishNow(myOnTopic, "", true);
+			publishNow(whereTopic(nick), "", true);
 		} catch (Exception ignored) {
 		}
 	}
@@ -337,6 +388,12 @@ public final class GlobalChat {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc == null) return;
 
+		if (topic.startsWith("starfall/c2/srv/")) {
+			String[] p = msg.split("\\|", 4);
+			if (p.length == 4 && !p[0].isBlank()) FRIEND_WHERE.put(topic, new String[]{p[2], p[3]});
+			else FRIEND_WHERE.remove(topic); // cleared: the friend left the game
+			return;
+		}
 		if (topic.startsWith("starfall/c2/on/")) {
 			if (msg.isEmpty()) return;
 			int bar = msg.indexOf('|');

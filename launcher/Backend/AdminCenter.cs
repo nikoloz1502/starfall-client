@@ -12,7 +12,8 @@ namespace StarfallLauncher.Backend;
 ///
 /// Anyone can write to those brokers, so nothing is trusted by name: a document counts only when it is signed with
 /// the player key that Mojang issues for a paid account, and Mojang's own signature ties that key to the UUID.
-/// The root of trust is <see cref="OwnerUuid"/>; everybody else is an admin only through a signed chain from the owner.
+/// The root of trust is <see cref="OwnerUuid"/>. The root may name more owners. Nobody can remove an owner: only the
+/// owner himself can step down ("retire"), and what he decided before that stays in force. Everybody else is an admin only through a signed chain from an owner.
 ///
 /// This gives rights inside Starfall only. It never gives operator rights or any access on Minecraft servers.
 /// </summary>
@@ -34,6 +35,7 @@ public sealed class AdminCenter
         public int QuietMs = 1500;
         public int MaxMs = 9000;
         public int GraceMs = 1500;
+        public Func<Task<int>> Downloads = CountDownloads;
     }
 
     /// <summary>A player's signing key plus Mojang's signature that it belongs to this UUID.</summary>
@@ -52,6 +54,12 @@ public sealed class AdminCenter
     private readonly Dictionary<string, Doc> docs = new();
     private readonly Dictionary<string, long> installs = new();
     private Dictionary<string, Admin> admins = new();
+    private readonly Dictionary<string, string> knownOwners = new();            // uuid → nick, only ever grows
+    private HashSet<string> owners = new();
+    private Dictionary<string, long> retiredAt = new();                          // former owners → when they stepped down
+    private readonly Dictionary<string, (string Nick, long Seen)> presence = new(); // chat presence of every version, by nick
+    private int downloads = -1;
+    private long downloadsAt;
     private Dictionary<string, Ban> bans = new();
     private List<byte[]> mojangKeys = new();
     private Signer? signer;
@@ -76,14 +84,20 @@ public sealed class AdminCenter
     {
         while (true)
         {
-            try { await Sync(false); } catch { /* offline: the last known signed state stays in force */ }
+            try { await Sync(true); } catch { /* offline: the last known signed state stays in force */ }
             await Task.Delay(TimeSpan.FromMinutes(4));
         }
     });
 
     // ================================================================ who may do what
 
-    public bool IsOwner(Account? a) => a is { Type: "msa" } && a.Uuid == opt.Owner;
+    public bool IsOwner(Account? a)
+    {
+        if (a is not { Type: "msa" }) return false;
+        lock (state) return a.Uuid == opt.Owner || owners.Contains(a.Uuid);
+    }
+
+    private bool Owns(string uuid) => uuid == opt.Owner || owners.Contains(uuid);
 
     private Admin? AdminOf(Account? a)
     {
@@ -118,6 +132,7 @@ public sealed class AdminCenter
         {
             ["role"] = owner ? "owner" : admin != null ? "admin" : null,
             ["canOp"] = owner || admin?.CanOp == true,
+            ["root"] = a is { Type: "msa" } && a.Uuid == opt.Owner,
             ["ban"] = ban == null ? null : new JsonObject { ["until"] = ban.Until, ["reason"] = ban.Reason },
         };
     }
@@ -127,26 +142,35 @@ public sealed class AdminCenter
         var o = Me();
         if (o["role"] == null) throw new Exception("Это доступно только админам Starfall");
         string me = accounts.Current!.Uuid;
-        bool owner = me == opt.Owner;
         lock (state)
         {
+            bool owner = Owns(me);
             var list = new JsonArray { new JsonObject { ["uuid"] = opt.Owner, ["name"] = opt.OwnerNick, ["owner"] = true } };
+            foreach (var (uuid, nick) in knownOwners.Where(x => x.Key != opt.Owner).OrderBy(x => x.Value, StringComparer.OrdinalIgnoreCase))
+                if (owners.Contains(uuid)) list.Add(new JsonObject { ["uuid"] = uuid, ["name"] = nick, ["owner"] = true, ["self"] = uuid == me });
             foreach (var a in admins.Values.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
                 list.Add(new JsonObject { ["uuid"] = a.Uuid, ["name"] = a.Name, ["canOp"] = a.CanOp, ["by"] = NameOf(a.By), ["mine"] = owner || a.By == me });
             var banned = new JsonArray();
             foreach (var b in bans.Values.Where(b => b.Until == 0 || b.Until > NowMs).OrderByDescending(b => b.Time))
-                banned.Add(new JsonObject { ["key"] = b.Key, ["name"] = b.Name, ["reason"] = b.Reason, ["until"] = b.Until, ["by"] = NameOf(b.By), ["mine"] = owner || b.By != opt.Owner });
+                banned.Add(new JsonObject { ["key"] = b.Key, ["name"] = b.Name, ["reason"] = b.Reason, ["until"] = b.Until, ["by"] = NameOf(b.By), ["mine"] = owner || !OwnerLevel(b.By) });
             long now = NowMs / 1000;
+            var online = new JsonArray();
+            foreach (var p in presence.Values.Where(p => now - p.Seen < OnlineSec).OrderBy(p => p.Nick, StringComparer.OrdinalIgnoreCase)) online.Add(p.Nick);
             o["admins"] = list;
             o["bans"] = banned;
-            o["total"] = installs.Count;
-            o["online"] = installs.Values.Count(t => now - t < 600);
+            o["online"] = online;
+            o["seen"] = presence.Count;
+            o["installs"] = installs.Count;
+            o["downloads"] = downloads;
             o["synced"] = syncedAt;
         }
         return o;
     }
 
-    private string NameOf(string uuid) => uuid == opt.Owner ? opt.OwnerNick : admins.GetValueOrDefault(uuid)?.Name ?? "?";
+    private string NameOf(string uuid) => uuid == opt.Owner ? opt.OwnerNick : knownOwners.GetValueOrDefault(uuid) ?? admins.GetValueOrDefault(uuid)?.Name ?? "?";
+
+    /// <summary>A chat client counts as online while its heartbeat (every 55 s) is fresh.</summary>
+    private const long OnlineSec = 240;
 
     // ================================================================ actions
 
@@ -155,23 +179,22 @@ public sealed class AdminCenter
         var player = await opt.Lookup(CheckNick(name)) ?? throw new Exception("Лицензионного аккаунта с таким ником нет. Опку можно выдать только на лицензию");
         return await Change((me, data) =>
         {
-            if (!(me == opt.Owner || admins.GetValueOrDefault(me)?.CanOp == true)) throw new Exception("Выдавать опку тебе не разрешено");
-            if (player.Uuid == opt.Owner) throw new Exception("Это владелец Starfall");
-            if (me != opt.Owner && Section(docs.GetValueOrDefault(opt.Owner)?.Data, "ops").ContainsKey(player.Uuid))
-                throw new Exception("Этим игроком управляет только владелец");
-            Section(data, "ops")[player.Uuid] = new JsonObject { ["n"] = player.Name, ["on"] = true, ["op"] = canOp && me == opt.Owner };
+            if (!(Owns(me) || admins.GetValueOrDefault(me)?.CanOp == true)) throw new Exception("Выдавать опку тебе не разрешено");
+            if (Owns(player.Uuid)) throw new Exception("Это владелец Starfall");
+            if (!Owns(me) && OwnerOps().ContainsKey(player.Uuid)) throw new Exception("Этим игроком управляет только владелец");
+            Section(data, "ops")[player.Uuid] = new JsonObject { ["n"] = player.Name, ["on"] = true, ["op"] = canOp && Owns(me), ["t"] = NowMs };
         });
     }
 
     public Task<JsonObject> Deop(string uuid) => Change((me, data) =>
     {
         var target = admins.GetValueOrDefault(uuid) ?? throw new Exception("Этот игрок уже не админ");
-        if (me != opt.Owner && target.By != me) throw new Exception("Забрать опку может только тот, кто её выдал, или владелец");
+        if (!Owns(me) && target.By != me) throw new Exception("Забрать опку может только тот, кто её выдал, или владелец");
         // the bans this admin made (and those of admins they appointed) stay in force: the owner takes them over
-        if (me == opt.Owner)
+        if (Owns(me))
             foreach (var b in bans.Values.Where(b => b.By == uuid || admins.GetValueOrDefault(b.By)?.By == uuid))
                 Section(data, "bans")[b.Key] = BanJson(b.Name, b.Uuid, b.Reason, b.Until, b.Time);
-        Section(data, "ops")[uuid] = new JsonObject { ["n"] = target.Name, ["on"] = false };
+        Section(data, "ops")[uuid] = new JsonObject { ["n"] = target.Name, ["on"] = false, ["t"] = NowMs };
     });
 
     public async Task<JsonObject> BanPlayer(string name, string reason, int hours)
@@ -183,10 +206,10 @@ public sealed class AdminCenter
         return await Change((me, data) =>
         {
             string key = name.ToLowerInvariant();
-            if (player?.Uuid == opt.Owner || key == opt.OwnerNick.ToLowerInvariant()) throw new Exception("Владельца забанить нельзя");
+            if (IsOwnerTarget(player?.Uuid, key)) throw new Exception("Владельца забанить нельзя");
             if (player != null && player.Value.Uuid == me) throw new Exception("Себя забанить нельзя");
             if (player != null && admins.ContainsKey(player.Value.Uuid)) throw new Exception("Это админ. Сначала забери у него опку");
-            if (me != opt.Owner && bans.GetValueOrDefault(key)?.By == opt.Owner) throw new Exception("Этот бан выдал владелец, менять его может только он");
+            if (!Owns(me) && bans.GetValueOrDefault(key) is { } old && OwnerLevel(old.By)) throw new Exception("Этот бан выдал владелец, менять его может только он");
             Section(data, "bans")[key] = BanJson(player?.Name ?? name, player?.Uuid, reason, hours <= 0 ? 0 : NowMs + hours * 3600_000L, NowMs);
         });
     }
@@ -194,9 +217,50 @@ public sealed class AdminCenter
     public Task<JsonObject> Unban(string key) => Change((me, data) =>
     {
         var b = bans.GetValueOrDefault(key) ?? throw new Exception("Этот игрок уже не в бане");
-        if (me != opt.Owner && b.By == opt.Owner) throw new Exception("Этот бан выдал владелец, снять его может только он");
+        if (!Owns(me) && OwnerLevel(b.By)) throw new Exception("Этот бан выдал владелец, снять его может только он");
         Section(data, "bans")[key] = new JsonObject { ["n"] = b.Name, ["on"] = false, ["t"] = Math.Max(NowMs, b.Time + 1) };
     });
+
+    /// <summary>Only the first owner can name more owners. It cannot be undone: there is no way to remove an owner.</summary>
+    public async Task<JsonObject> AddOwner(string name)
+    {
+        var player = await opt.Lookup(CheckNick(name)) ?? throw new Exception("Лицензионного аккаунта с таким ником нет. Владельцем может быть только лицензия");
+        return await Change((me, data) =>
+        {
+            if (me != opt.Owner) throw new Exception("Добавлять владельцев может только " + opt.OwnerNick);
+            if (Owns(player.Uuid)) throw new Exception("Он уже владелец");
+            Section(data, "owners")[player.Uuid] = new JsonObject { ["n"] = player.Name, ["t"] = NowMs };
+        });
+    }
+
+    /// <summary>An owner (not the first one) steps down by himself. Nobody else can do it for him.</summary>
+    public Task<JsonObject> Retire() => Change((me, data) =>
+    {
+        if (me == opt.Owner) throw new Exception("Первый владелец прописан в самом лаунчере, уйти с поста он не может");
+        if (!Owns(me)) throw new Exception("Ты не владелец");
+        data["retired"] = NowMs;
+    });
+
+    private bool IsOwnerTarget(string? uuid, string key) =>
+        (uuid != null && Owns(uuid)) || key == opt.OwnerNick.ToLowerInvariant() || knownOwners.Any(o => owners.Contains(o.Key) && o.Value.ToLowerInvariant() == key);
+
+    /// <summary>Bans by owners, also by former owners from before they stepped down, can be changed only by an owner.</summary>
+    private bool OwnerLevel(string uuid) => Owns(uuid) || retiredAt.ContainsKey(uuid);
+
+    /// <summary>For every player the newest decision of any owner: true = admin, false = taken away.</summary>
+    private Dictionary<string, (bool On, bool CanOp, string Name, long Time, string By)> OwnerOps()
+    {
+        var result = new Dictionary<string, (bool, bool, string, long, string)>();
+        foreach (string owner in owners.Concat(retiredAt.Keys).Append(opt.Owner).Distinct())
+            if (docs.GetValueOrDefault(owner) is { } doc)
+                foreach (var (uuid, v) in Section(doc.Data, "ops"))
+                {
+                    long t = Num(v, "t") is > 0 and var x ? x : doc.Time;
+                    if (retiredAt.TryGetValue(owner, out long gone) && t > gone) continue;
+                    if (!result.TryGetValue(uuid, out var old) || t > old.Item4) result[uuid] = (Flag(v, "on"), Flag(v, "op"), Str(v, "n"), t, owner);
+                }
+        return result;
+    }
 
     private static JsonObject BanJson(string name, string? uuid, string reason, long until, long time) =>
         new() { ["n"] = name, ["u"] = uuid, ["r"] = reason, ["until"] = until, ["on"] = true, ["t"] = time };
@@ -228,6 +292,10 @@ public sealed class AdminCenter
                 var mine = docs.GetValueOrDefault(acc.Uuid);
                 var data = mine == null ? new JsonObject() : JsonNode.Parse(mine.Data.ToJsonString())!.AsObject();
                 edit(acc.Uuid, data);
+                // owners are forever: whatever happens, the first owner's document keeps every owner it ever named
+                if (acc.Uuid == opt.Owner)
+                    foreach (var (uuid, nick) in knownOwners.Where(x => x.Key != opt.Owner))
+                        if (Section(data, "owners")[uuid] == null) Section(data, "owners")[uuid] = new JsonObject { ["n"] = nick, ["t"] = 1 };
                 data["t"] = Math.Max(NowMs, (mine?.Time ?? 0) + 1);
                 data["n"] = acc.Name;
                 raw = Sign(signer, data.ToJsonString());
@@ -238,7 +306,7 @@ public sealed class AdminCenter
             lock (state) { docs[acc.Uuid] = doc; Resolve(); }
             SaveCache();
             Announce();
-            return Panel();
+            return Me()["role"] == null ? Me() : Panel();
         }
         finally { gate.Release(); }
     }
@@ -337,29 +405,44 @@ public sealed class AdminCenter
 
     private void Resolve()
     {
+        // owners: the first one, everyone his document names, and everyone this launcher has ever seen named
+        var since = new Dictionary<string, long>();
+        foreach (var (uuid, v) in Section(docs.GetValueOrDefault(opt.Owner)?.Data, "owners"))
+            if (uuid.Length == 32 && uuid != opt.Owner)
+            {
+                knownOwners[uuid] = Str(v, "n") is { Length: > 0 } n ? n : knownOwners.GetValueOrDefault(uuid) ?? "?";
+                since[uuid] = Num(v, "t");
+            }
+        // an owner is gone only by his own signed word, unless the first owner named him again after that
+        retiredAt = new();
+        foreach (string uuid in knownOwners.Keys)
+            if (Num(docs.GetValueOrDefault(uuid)?.Data, "retired") is > 0 and var gone && since.GetValueOrDefault(uuid) < gone) retiredAt[uuid] = gone;
+        owners = knownOwners.Keys.Where(u => !retiredAt.ContainsKey(u)).Append(opt.Owner).ToHashSet();
+
         var found = new Dictionary<string, Admin>();
-        var ownerOps = Section(docs.GetValueOrDefault(opt.Owner)?.Data, "ops");
+        var ownerOps = OwnerOps();
         foreach (var (uuid, v) in ownerOps)
-            if (uuid != opt.Owner && Flag(v, "on")) found[uuid] = new Admin(uuid, Str(v, "n"), Flag(v, "op"), opt.Owner);
+            if (v.On && !owners.Contains(uuid)) found[uuid] = new Admin(uuid, v.Name, v.CanOp, v.By);
         // one step further only: people appointed by an admin can never appoint others
         foreach (var chief in found.Values.Where(a => a.CanOp).ToList())
             foreach (var (uuid, v) in Section(docs.GetValueOrDefault(chief.Uuid)?.Data, "ops"))
-                if (uuid != opt.Owner && !ownerOps.ContainsKey(uuid) && !found.ContainsKey(uuid) && Flag(v, "on"))
+                if (!owners.Contains(uuid) && !ownerOps.ContainsKey(uuid) && !found.ContainsKey(uuid) && Flag(v, "on"))
                     found[uuid] = new Admin(uuid, Str(v, "n"), false, chief.Uuid);
 
-        // for every nickname the newest decision wins, but a ban by the owner cannot be lifted by anyone else
-        var latest = new Dictionary<string, (Ban Ban, bool On)>();
-        foreach (string author in found.Keys.Append(opt.Owner))
+        // for every nickname the newest decision of an owner wins; without one, the newest decision of an admin
+        var latest = new Dictionary<string, (Ban Ban, bool On, bool ByOwner)>();
+        foreach (string author in found.Keys.Concat(owners).Concat(retiredAt.Keys).Distinct())
             foreach (var (key, v) in Section(docs.GetValueOrDefault(author)?.Data, "bans"))
             {
                 string uuid = Str(v, "u");
-                bool on = Flag(v, "on");
-                if (key == opt.OwnerNick.ToLowerInvariant() || uuid == opt.Owner || (author != opt.Owner && found.ContainsKey(uuid))) continue;
+                bool on = Flag(v, "on"), byOwner = owners.Contains(author) || retiredAt.ContainsKey(author);
+                if (retiredAt.TryGetValue(author, out long gone) && Num(v, "t") > gone) continue;
+                if (IsOwnerTarget(uuid.Length == 0 ? null : uuid, key) || (!byOwner && found.ContainsKey(uuid))) continue;
                 var ban = new Ban(key, Str(v, "n"), uuid.Length == 0 ? null : uuid, Str(v, "r"), Num(v, "until"), Num(v, "t"), author);
                 bool wins = !latest.TryGetValue(key, out var old)
-                    || (author == opt.Owner && on)
-                    || (!(old.Ban.By == opt.Owner && old.On) && ban.Time > old.Ban.Time);
-                if (wins) latest[key] = (ban, on);
+                    || (byOwner && !old.ByOwner)
+                    || (byOwner == old.ByOwner && ban.Time > old.Ban.Time);
+                if (wins) latest[key] = (ban, on, byOwner);
             }
         admins = found;
         bans = latest.Where(x => x.Value.On).ToDictionary(x => x.Key, x => x.Value.Ban);
@@ -367,7 +450,7 @@ public sealed class AdminCenter
 
     private HashSet<string> Authors()
     {
-        lock (state) return admins.Keys.Append(opt.Owner).ToHashSet();
+        lock (state) return admins.Keys.Concat(knownOwners.Keys).Append(opt.Owner).ToHashSet();
     }
 
     // ================================================================ exchange with the brokers
@@ -388,6 +471,8 @@ public sealed class AdminCenter
         }
         catch { /* the keys from the cache still work */ }
         if (await AnyBroker(opt.Brokers.Select(b => Visit(b, stats)))) syncedAt = NowMs;
+        if (stats && NowMs - downloadsAt > 600_000)
+            try { downloads = await opt.Downloads(); downloadsAt = NowMs; } catch { /* GitHub busy: the old number stays */ }
         SaveCache();
         Announce();
     }
@@ -425,7 +510,12 @@ public sealed class AdminCenter
                     if (asked.Add(uuid)) await m.Subscribe(DocTopic(uuid), cts.Token);
             }
             await Ask();
-            if (stats) await m.Subscribe(opt.Prefix + "/r/+", cts.Token);
+            if (stats)
+            {
+                await m.Subscribe(opt.Prefix + "/r/+", cts.Token);
+                // every launcher since 1.8.0.0 and every client since 1.5.0.0 keeps "nick|time" here while its chat is on
+                await m.Subscribe(PresencePrefix + "+", cts.Token);
+            }
             string id = InstallId();
             if (countMe()) await m.Publish($"{opt.Prefix}/r/{id}", (NowMs / 1000).ToString(), cts.Token);
             else await m.Publish($"{opt.Prefix}/r/{id}", "", cts.Token); // an empty retained message erases the mark
@@ -435,6 +525,12 @@ public sealed class AdminCenter
             {
                 var msg = await m.Next(opt.QuietMs, cts.Token);
                 if (msg == null) break;
+                if (msg.Value.Topic.StartsWith(PresencePrefix, StringComparison.Ordinal))
+                {
+                    Presence(msg.Value.Text);
+                    continue;
+                }
+                if (!msg.Value.Topic.StartsWith(opt.Prefix + "/", StringComparison.Ordinal)) continue;
                 string[] t = msg.Value.Topic[(opt.Prefix.Length + 1)..].Split('/');
                 if (t.Length != 2) continue;
                 if (t[0] == "r")
@@ -458,6 +554,29 @@ public sealed class AdminCenter
             return true;
         }
         catch { return false; }
+    }
+
+    private const string PresencePrefix = "starfall/c2/on/";
+
+    private void Presence(string text)
+    {
+        int bar = text.IndexOf('|');
+        if (bar < 1 || bar > 16 || !long.TryParse(text[(bar + 1)..], out long seen)) return;
+        string nick = text[..bar];
+        if (!System.Text.RegularExpressions.Regex.IsMatch(nick, "^[A-Za-z0-9_]{1,16}$")) return;
+        seen = Math.Min(seen, NowMs / 1000);
+        lock (state)
+            if (presence.Count < 100_000 || presence.ContainsKey(nick.ToLowerInvariant()))
+                if (!presence.TryGetValue(nick.ToLowerInvariant(), out var old) || old.Seen < seen) presence[nick.ToLowerInvariant()] = (nick, seen);
+    }
+
+    /// <summary>All downloads of the installer from every release on GitHub.</summary>
+    private static async Task<int> CountDownloads()
+    {
+        var releases = await Http.GetJson("https://api.github.com/repos/nikoloz1502/starfall-client/releases?per_page=100", new() { ["Accept"] = "application/vnd.github+json" });
+        return releases.AsArray().SelectMany(r => r?["assets"]?.AsArray() ?? new JsonArray())
+            .Where(a => a?["name"]?.ToString() is { } n && n.StartsWith("StarfallSetup-") && n.EndsWith(".exe"))
+            .Sum(a => a!["download_count"]!.GetValue<int>());
     }
 
     private static async Task<bool> Send(string broker, string topic, string text)
@@ -510,12 +629,16 @@ public sealed class AdminCenter
             lock (state)
             {
                 var d = new JsonObject();
-                foreach (string a in admins.Keys.Append(opt.Owner)) if (docs.TryGetValue(a, out var doc)) d[a] = doc.Raw;
+                foreach (string a in admins.Keys.Concat(knownOwners.Keys).Append(opt.Owner).Distinct()) if (docs.TryGetValue(a, out var doc)) d[a] = doc.Raw;
                 var k = new JsonArray();
                 foreach (byte[] key in mojangKeys) k.Add(Convert.ToBase64String(key));
                 var i = new JsonObject();
                 foreach (var (id, seen) in installs) i[id] = seen;
-                json = new JsonObject { ["keys"] = k, ["docs"] = d, ["installs"] = i }.ToJsonString();
+                var o = new JsonObject();
+                foreach (var (uuid, nick) in knownOwners) o[uuid] = nick;
+                var p = new JsonObject();
+                foreach (var (key, v) in presence) p[v.Nick] = v.Seen;
+                json = new JsonObject { ["keys"] = k, ["docs"] = d, ["installs"] = i, ["owners"] = o, ["presence"] = p, ["downloads"] = downloads }.ToJsonString();
             }
             Directory.CreateDirectory(opt.Dir);
             File.WriteAllText(CachePath, json);
@@ -531,6 +654,9 @@ public sealed class AdminCenter
             var o = JsonNode.Parse(File.ReadAllText(CachePath))!;
             mojangKeys = o["keys"]!.AsArray().Select(k => Convert.FromBase64String(k!.ToString())).ToList();
             foreach (var (id, seen) in o["installs"]!.AsObject()) installs[id] = seen!.GetValue<long>();
+            foreach (var (uuid, nick) in o["owners"]?.AsObject() ?? new JsonObject()) knownOwners[uuid] = nick!.ToString();
+            foreach (var (nick, seen) in o["presence"]?.AsObject() ?? new JsonObject()) presence[nick.ToLowerInvariant()] = (nick, seen!.GetValue<long>());
+            downloads = o["downloads"]?.GetValue<int>() ?? -1;
             foreach (var (author, raw) in o["docs"]!.AsObject())
                 if (Verify(author, raw!.ToString()) is { } doc) docs[author] = doc;
             Resolve();

@@ -21,6 +21,8 @@ public sealed class GlobalChatClient : IDisposable
     private readonly ConcurrentQueue<string> subQueue = new();
     private readonly ConcurrentDictionary<string, byte> subscribed = new();
     private readonly ConcurrentDictionary<string, long> onlineFriends = new(StringComparer.OrdinalIgnoreCase);
+    // where a friend plays, published by the Starfall client in game (1.7.1.0+): topic → (kind, address)
+    private readonly ConcurrentDictionary<string, (string Kind, string Address)> friendWhere = new();
     private readonly object writeLock = new();
 
     private volatile bool disposed;
@@ -48,6 +50,13 @@ public sealed class GlobalChatClient : IDisposable
         return onlineFriends.TryGetValue(nick, out long ts) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ts < 180;
     }
 
+    /// <summary>Where an online friend plays: {kind: server|single|lan|menu, address}, or null.</summary>
+    public System.Text.Json.Nodes.JsonObject? Where(string nick)
+    {
+        if (!IsOnline(nick) || !friendWhere.TryGetValue(WhereTopic(nick), out var w)) return null;
+        return new System.Text.Json.Nodes.JsonObject { ["kind"] = w.Kind, ["address"] = w.Address };
+    }
+
     public void NotifyNickOrListsChanged()
     {
         string nick = (getMyNick() ?? "").Trim();
@@ -66,7 +75,7 @@ public sealed class GlobalChatClient : IDisposable
     public void SyncSubscriptions()
     {
         if (!connected) return;
-        foreach (string f in store.FriendNames()) EnsureSub(OnlineTopic(f));
+        foreach (string f in store.FriendNames()) { EnsureSub(OnlineTopic(f)); EnsureSub(WhereTopic(f)); }
         foreach (string g in store.GroupCodes()) EnsureSub(GroupTopic(g));
     }
 
@@ -112,6 +121,7 @@ public sealed class GlobalChatClient : IDisposable
     private static string MailboxTopic(string to, string from) => $"starfall/c2/mb/{Hash("u:" + to.Trim().ToLowerInvariant())}/{Hash("u:" + from.Trim().ToLowerInvariant())}";
     private static string MailboxWildcard(string me) => $"starfall/c2/mb/{Hash("u:" + me.Trim().ToLowerInvariant())}/+";
     private static string OnlineTopic(string nick) => "starfall/c2/on/" + Hash("on:" + nick.Trim().ToLowerInvariant());
+    private static string WhereTopic(string nick) => "starfall/c2/srv/" + Hash("srv:" + nick.Trim().ToLowerInvariant());
     private static string GroupTopic(string code) => "starfall/c2/g/" + Hash("g:" + code.Trim().ToUpperInvariant());
 
     private static string Hash(string s)
@@ -206,7 +216,8 @@ public sealed class GlobalChatClient : IDisposable
         int pktId = 1;
         SubscribeNow(pktId++, myInbox); subscribed.TryAdd(myInbox, 0);
         SubscribeNow(pktId++, myMb); subscribed.TryAdd(myMb, 0);
-        foreach (string f in store.FriendNames()) { string t = OnlineTopic(f); SubscribeNow(pktId++, t); subscribed.TryAdd(t, 0); }
+        foreach (string f in store.FriendNames())
+            foreach (string t in new[] { OnlineTopic(f), WhereTopic(f) }) { SubscribeNow(pktId++, t); subscribed.TryAdd(t, 0); }
         foreach (string g in store.GroupCodes()) { string t = GroupTopic(g); SubscribeNow(pktId++, t); subscribed.TryAdd(t, 0); }
 
         PublishNow(myOn, $"{nick}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}", true);
@@ -250,6 +261,16 @@ public sealed class GlobalChatClient : IDisposable
         if (((flags >> 1) & 3) > 0) pos += 2;
         if (pos > data.Length) return;
         string msg = Encoding.UTF8.GetString(data, pos, data.Length - pos);
+
+        if (topic.StartsWith("starfall/c2/srv/", StringComparison.Ordinal))
+        {
+            string[] w = msg.Split('|', 4);
+            if (w.Length == 4 && w[2] is "server" or "single" or "lan" or "menu" && (w[2] != "server" || System.Text.RegularExpressions.Regex.IsMatch(w[3], "^[a-z0-9._:-]{1,80}$")))
+                friendWhere[topic] = (w[2], w[2] == "server" ? w[3] : "");
+            else friendWhere.TryRemove(topic, out _);
+            emit("chat", new System.Text.Json.Nodes.JsonObject { ["kind"] = "presence" });
+            return;
+        }
 
         if (topic.StartsWith("starfall/c2/on/", StringComparison.Ordinal))
         {
@@ -310,7 +331,7 @@ public sealed class GlobalChatClient : IDisposable
         };
         if (changed)
         {
-            if (kind == "ACC") EnsureSub(OnlineTopic(from));
+            if (kind == "ACC") { EnsureSub(OnlineTopic(from)); EnsureSub(WhereTopic(from)); }
             emit("chat", new System.Text.Json.Nodes.JsonObject { ["kind"] = kind, ["from"] = from });
         }
     }

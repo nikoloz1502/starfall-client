@@ -303,6 +303,12 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.7.1.0 · лаунчер 1.9.3.0: сервер друга, совладельцы и счётчик всех игроков", [
+    ["В «Друзьях» видно, где играет друг: на каком сервере, в одиночке или в меню. Кнопка «Зайти к нему» сразу запускает игру на его сервер", "Friends now show where a friend plays: which server, singleplayer or the menu. The Join button starts the game straight on their server"],
+    ["Если не хочешь, чтобы друзья видели сервер, выключи «Друзья видят, на каком сервере я играю» в настройках интерфейса клиента", "To hide your server from friends, turn off \"Friends see which server I play on\" in the client's interface settings"],
+    ["Владелец может назначить ещё владельцев. Снять владельца нельзя никому, уйти с поста он может только сам", "The owner can name more owners. Nobody can remove an owner, only they can step down"],
+    ["Счётчик в админке видит игроков всех версий, у которых включён чат, и показывает, кто сейчас в сети", "The admin counter now sees players of every version with the chat on and shows who is online"],
+  ]],
   ["Лаунчер 1.9.2.0 — Видеофон на всех вкладках", [
     ["Видео как фон теперь работает ВЕЗДЕ в лаунчере (Играть, Сборки, Скин, Друзья, Музыка, Настройки и Админ-панель), а не только на главном экране — с лёгким прозрачным стеклом на всех вкладках", "Video wallpaper now plays across EVERY launcher tab (Play, Builds, Skin, Friends, Music, Settings & Admin) instead of only the home screen, with a clean translucent backdrop"],
   ]],
@@ -756,15 +762,19 @@ async function openAdmin() {
     const person = (name, meta, button) => `<div class="accrow">${avatar(name)}<div><div class="bname">${esc(name)}</div><div class="bmeta">${esc(meta)}</div></div>${button}</div>`;
     modal(`<div class="admin-head"><h2>${esc(T("Админ"))}</h2><span class="bmeta" role="status">${esc(loading ? T("Обновляю…") : p.synced ? "" : T("Нет связи, показано последнее известное"))}</span></div>
       <div class="admin-stats">
-        <div class="admin-stat"><b>${+p.total}</b><span>${esc(T("всего установок"))}</span></div>
-        <div class="admin-stat"><b>${+p.online}</b><span>${esc(T("лаунчер открыт сейчас"))}</span></div>
+        <div class="admin-stat"><b>${p.online.length}</b><span>${esc(T("в сети сейчас"))}</span></div>
+        <div class="admin-stat"><b>${+p.seen}</b><span>${esc(T("всего видели"))}</span></div>
+        <div class="admin-stat"><b>${p.downloads >= 0 ? +p.downloads : "?"}</b><span>${esc(T("скачали установщик"))}</span></div>
       </div>
-      <div class="hint">${esc(T("Примерное число: считаются только лаунчеры с этой версией и новее."))}</div>
+      <div class="hint">${esc(T("Считаются все, у кого включён чат Starfall: лаунчер с 1.8.0.0 и клиент с 1.5.0.0, любая версия. «Всего видели» растёт, пока открыт лаунчер у кого-то из админов."))}</div>
+      ${p.online.length ? `<div class="admin-online">${p.online.map(n => `<button class="chip" data-nick="${esc(n)}" title="${esc(T("Вписать в бан"))}">${esc(n)}</button>`).join("")}</div>` : ""}
       <div class="section-title">${esc(T("Админы"))}</div>
       ${p.canOp ? `<div class="admin-form"><input id="ad-op" data-keep maxlength="16" placeholder="${esc(T("Ник с лицензией"))}"><button class="btn" id="ad-op-go">${esc(T("Выдать опку"))}</button></div>
         ${p.role === "owner" ? `<label class="admin-check"><input type="checkbox" id="ad-canop" data-keep>${esc(T("Он тоже сможет выдавать опку другим"))}</label>` : ""}` : ""}
+      ${p.root ? `<div class="admin-form"><input id="ad-own" data-keep maxlength="16" placeholder="${esc(T("Ник нового владельца"))}"><button class="btn" id="ad-own-go">${esc(T("Сделать владельцем"))}</button></div>
+        <div class="hint">${esc(T("Владелец может всё то же, что и ты, кроме добавления владельцев. Снять владельца нельзя никому, даже тебе: уйти с поста он может только сам."))}</div>` : ""}
       <div class="acclist">${p.admins.map(a => person(a.name, a.owner ? T("Владелец") : T("Выдал") + " " + a.by + (a.canOp ? ". " + T("Может выдавать опку") : ""),
-        a.owner || !a.mine || !p.canOp ? "" : `<button class="btn small danger x" data-deop="${esc(a.uuid)}">${esc(T("Забрать"))}</button>`)).join("")}</div>
+        a.self ? `<button class="btn small danger x" id="ad-retire">${esc(T("Уйти с поста"))}</button>` : a.owner || !a.mine || !p.canOp ? "" : `<button class="btn small danger x" data-deop="${esc(a.uuid)}">${esc(T("Забрать"))}</button>`)).join("")}</div>
       <div class="section-title">${esc(T("Баны"))}</div>
       <div class="admin-form"><input id="ad-ban" data-keep maxlength="16" placeholder="${esc(T("Ник"))}"><input id="ad-why" data-keep maxlength="120" placeholder="${esc(T("Причина"))}">
         <select id="ad-term" data-keep aria-label="${esc(T("Срок"))}">${[[0, "Навсегда"], [1, "1 час"], [24, "1 день"], [168, "7 дней"], [720, "30 дней"]].map(([h, n]) => `<option value="${h}">${esc(T(n))}</option>`).join("")}</select>
@@ -782,6 +792,7 @@ async function openAdmin() {
       box.classList.add("busy");
       try {
         p = await api(method, args);
+        if (!p.admins) { onAdmin(p); toast(T(done)); return; } // no rights any more: the panel closes
         clear.forEach(id => { const x = $("#" + id); if (x) x.value = ""; });
         toast(T(done));
         if (isOpen()) draw();
@@ -794,6 +805,33 @@ async function openAdmin() {
     $("#ad-ban-go").onclick = ban;
     $$("[data-deop]").forEach(b => b.onclick = () => run("admin.deop", { uuid: b.dataset.deop }, "Опка снята"));
     $$("[data-unban]").forEach(b => b.onclick = () => run("admin.unban", { key: b.dataset.unban }, "Бан снят"));
+    if ($("#ad-retire")) $("#ad-retire").onclick = () => {
+      const btn = $("#ad-retire");
+      if (!btn.dataset.sure) {
+        btn.dataset.sure = "1";
+        btn.textContent = T("Точно? Вернуть может только первый владелец");
+        setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; btn.textContent = T("Уйти с поста"); } }, 5000);
+        return;
+      }
+      run("admin.retire", {}, "Ты больше не владелец");
+    };
+    $$("[data-nick]").forEach(b => b.onclick = () => { $("#ad-ban").value = b.dataset.nick; $("#ad-why").focus(); });
+    if ($("#ad-own-go")) {
+      // permanent: the first click only asks, the second one within 5 seconds does it
+      const own = () => {
+        const btn = $("#ad-own-go"), name = $("#ad-own").value.trim();
+        if (!name) return;
+        if (btn.dataset.sure !== name) {
+          btn.dataset.sure = name;
+          btn.textContent = T("Точно? Это навсегда");
+          btn.classList.add("danger");
+          setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; btn.textContent = T("Сделать владельцем"); btn.classList.remove("danger"); } }, 5000);
+          return;
+        }
+        run("admin.addOwner", { name }, "Теперь он владелец", ["ad-own"]);
+      };
+      $("#ad-own-go").onclick = own;
+    }
     $("#ad-close").onclick = closeModal;
   };
   draw();
@@ -1489,7 +1527,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.9.2.0";
+const DISTRIBUTION_VERSION = "1.9.3.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
@@ -1999,6 +2037,22 @@ function findChatMsgs(name) {
   const k = Object.keys(FR.chats).find(x => x.toLowerCase() === name.toLowerCase());
   return k ? (FR.chats[k] || []) : [];
 }
+/** Where an online friend plays, as a short line; the Join button needs a real server address. */
+function friendWhere(n) {
+  const w = FR.where && FR.where[n];
+  if (!w) return "";
+  return w.kind === "server" ? T("играет на") + " " + w.address : w.kind === "single" ? T("в одиночной игре") : w.kind === "lan" ? T("в сетевой игре") : T("в главном меню");
+}
+async function joinFriend(n) {
+  const w = FR.where && FR.where[n];
+  if (!w || w.kind !== "server") return;
+  if (!ACC.active) return openAccounts();
+  if (INFO.running) return toast(T("Игра уже запущена. Закрой её, чтобы зайти к другу"), true);
+  const id = S.MainBuild;
+  if (!id) { toast(T("Сначала создайте сборку"), true); return showTab("builds"); }
+  toast(T("Захожу на") + " " + w.address + "…");
+  try { await api("play.launch", { id, server: w.address }); INFO.running = true; } catch (e) { fail(e); }
+}
 function renderFriends() {
   const list = $("#friend-list");
   const inp = $("#friend-name");
@@ -2025,7 +2079,7 @@ function renderFriends() {
       return `
       <div class="fcard ${n === selFriend ? "sel" : ""}" data-n="${esc(n)}">${avatar(n)}
         <div><div class="bname">${on ? '<span style="color:#4cd97b">●</span> ' : ""}${esc(n)}</div>
-        <div class="bmeta">${msgs.length ? esc(((msgs.slice(-1)[0] || {}).t || "").slice(0, 32)) : (on ? esc(T("в сети · Starfall")) : esc(T("чат доступен всегда")))}</div></div>
+        <div class="bmeta">${on && friendWhere(n) ? esc(friendWhere(n)) : msgs.length ? esc(((msgs.slice(-1)[0] || {}).t || "").slice(0, 32)) : (on ? esc(T("в сети · Starfall")) : esc(T("чат доступен всегда")))}</div></div>
         <button class="btn small danger x" title="${esc(T("Удалить из друзей"))}">✕</button></div>`;
     }).join("") : `<div class="hint">${esc(T("Пока нет друзей"))}</div>`;
     if ((FR.outgoing || []).length) {
@@ -2081,13 +2135,15 @@ function renderChat() {
     const msgs = findChatMsgs(selFriend);
     const on = FR.online && FR.online[selFriend];
     box.innerHTML = `
-      <div class="dhead">${avatar(selFriend)}<div><div class="dtitle">${esc(selFriend)}</div><div class="bmeta">${on ? esc(T("в сети · Starfall")) : esc(T("глобальный чат активен"))}</div></div></div>
+      <div class="dhead">${avatar(selFriend)}<div style="flex:1;min-width:0"><div class="dtitle">${esc(selFriend)}</div><div class="bmeta">${on ? esc(friendWhere(selFriend) || T("в сети · Starfall")) : esc(T("глобальный чат активен"))}</div></div>
+        ${on && FR.where?.[selFriend]?.kind === "server" ? `<button class="btn accent small" id="friend-join">${esc(T("Зайти к нему"))}</button>` : ""}</div>
       <div class="chat" id="chat">${msgs.length ? msgs.map(m => `<div class="bubble ${m.m ? "mine" : ""}">${esc(m.t)}<time>${m.at ? esc(new Date(m.at).toLocaleTimeString()) : ""}</time></div>`).join("") : `<div class="empty">${esc(T("Напишите первое сообщение!"))}</div>`}</div>
       <div class="row gap" style="padding:10px 0 0">
         <input id="chat-send-input" maxlength="200" placeholder="${esc(T("Написать сообщение…"))}" style="flex:1">
         <button class="btn accent" id="chat-send-btn">${esc(T("Отправить"))}</button>
       </div>`;
     const c = $("#chat"); c.scrollTop = c.scrollHeight;
+    if ($("#friend-join")) $("#friend-join").onclick = () => joinFriend(selFriend);
     const doSend = async () => {
       const v = $("#chat-send-input").value.trim(); if (!v) return;
       $("#chat-send-input").value = "";
@@ -2416,7 +2472,7 @@ function MOCK(method, a) {
       { id: "starfall client", name: "starfall client", minecraft: "1.21.11", loader: "fabric", loaderVersion: "0.18.1", mods: 9, resourcepacks: 1, shaders: 2, starfall: "1.0.7", lastLaunch: Date.now() - 3600e3, isMain: true },
       { id: "survival", name: "Survival+", minecraft: "1.21.4", loader: "fabric", loaderVersion: "0.16.10", mods: 42, resourcepacks: 3, shaders: 1, starfall: null, lastLaunch: null, isMain: false },
     ],
-    friends: { friends: ["Steve_Pro", "Alex2010", "NightFox"], outgoing: ["Builder_7"], chats: { Steve_Pro: [{ m: false, t: "го на сервер?", at: Date.now() - 6e5 }, { m: true, t: "иду, 5 минут", at: Date.now() - 5e5 }] }, configFound: true },
+    friends: { where: { Steve_Pro: { kind: "server", address: "play.example.net" }, Alex2010: { kind: "single", address: "" } }, online: { Steve_Pro: true, Alex2010: true }, friends: ["Steve_Pro", "Alex2010", "NightFox"], outgoing: ["Builder_7"], chats: { Steve_Pro: [{ m: false, t: "го на сервер?", at: Date.now() - 6e5 }, { m: true, t: "иду, 5 минут", at: Date.now() - 5e5 }] }, configFound: true },
   });
   const ok = v => new Promise(r => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 120));
   const a0 = () => Math.random().toString(16).slice(2);
@@ -2457,6 +2513,7 @@ function MOCK(method, a) {
     case "admin.op": M.admin.admins.push({ uuid: a0(), name: argName(), canOp: a.canOp, by: "Owner", mine: true }); return ok(M.admin);
     case "admin.deop": M.admin.admins = M.admin.admins.filter(x => x.uuid !== a.uuid); return ok(M.admin);
     case "admin.ban": M.admin.bans.unshift({ key: argName().toLowerCase(), name: a.name, reason: a.reason, until: a.hours ? Date.now() + a.hours * 3600e3 : 0, by: "Owner", mine: true }); return ok(M.admin);
+    case "admin.addOwner": M.admin.admins.splice(1, 0, { uuid: a0(), name: argName(), owner: true }); return ok(M.admin);
     case "admin.unban": M.admin.bans = M.admin.bans.filter(x => x.key !== a.key); return ok(M.admin);
     case "accounts.skinInfo": return ok({ supported: true, url: null, variant: "classic", capes: [{ id: "c1", alias: "Migrator", url: null, active: false }] });
     case "accounts.setCape": return ok({ supported: true, url: null, variant: "classic", capes: [{ id: "c1", alias: "Migrator", url: null, active: !!a.id }] });

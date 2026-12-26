@@ -91,10 +91,15 @@ public sealed class FriendsStore
             foreach (var gi in groupInvites)
                 ginv.Add(new JsonObject { ["code"] = gi.Code, ["name"] = gi.Name, ["from"] = gi.From });
             var onlineMap = new JsonObject();
+            var whereMap = new JsonObject();
             if (chat != null && f["friends"] is JsonArray fa)
             {
                 foreach (var n in fa)
-                    if (n?.ToString() is { Length: > 0 } fn) onlineMap[fn] = chat.IsOnline(fn);
+                    if (n?.ToString() is { Length: > 0 } fn)
+                    {
+                        onlineMap[fn] = chat.IsOnline(fn);
+                        if (chat.Where(fn) is { } w) whereMap[fn] = w;
+                    }
             }
             return new JsonObject
             {
@@ -105,6 +110,7 @@ public sealed class FriendsStore
                 ["groups"] = Clone(f["groups"]) ?? new JsonArray(),
                 ["groupInvites"] = ginv,
                 ["online"] = onlineMap,
+                ["where"] = whereMap,
                 ["connected"] = chat?.IsConnected ?? false,
                 ["configFound"] = File.Exists(ConfigFile),
             };

@@ -379,6 +379,8 @@ public sealed class Api
             case "admin.deop": return await admin.Deop(S(a, "uuid"));
             case "admin.ban": return await admin.BanPlayer(S(a, "name"), S(a, "reason"), I(a, "hours"));
             case "admin.unban": return await admin.Unban(S(a, "key"));
+            case "admin.addOwner": return await admin.AddOwner(S(a, "name"));
+            case "admin.retire": return await admin.Retire();
 
             // ---- friends & global chat + groups (free public MQTT servers — works everywhere!)
             case "friends.get": globalChat.NotifyNickOrListsChanged(); return friends.Get(globalChat);
