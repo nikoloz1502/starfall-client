@@ -303,6 +303,9 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Лаунчер 1.9.2.0 — Видеофон на всех вкладках", [
+    ["Видео как фон теперь работает ВЕЗДЕ в лаунчере (Играть, Сборки, Скин, Друзья, Музыка, Настройки и Админ-панель), а не только на главном экране — с лёгким прозрачным стеклом на всех вкладках", "Video wallpaper now plays across EVERY launcher tab (Play, Builds, Skin, Friends, Music, Settings & Admin) instead of only the home screen, with a clean translucent backdrop"],
+  ]],
   ["Лаунчер 1.9.1.0: админка, баны и счётчик игроков", [
     ["Рядом с ником появилась кнопка со щитом. Её видит только владелец Starfall и те, кому он выдал админку", "A shield button next to your nickname. Only the Starfall owner and the admins they appoint can see it"],
     ["Админы могут банить игроков на час, день, неделю, месяц или навсегда. У забаненного не запускается игра и не работает чат в лаунчере", "Admins can ban players for an hour, a day, a week, a month or forever. A banned account cannot start the game or use the launcher chat"],
@@ -1486,7 +1489,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.9.1.0";
+const DISTRIBUTION_VERSION = "1.9.2.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

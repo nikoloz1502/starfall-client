@@ -328,6 +328,10 @@ button:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
   background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 78%, transparent), color-mix(in srgb, var(--bg) 90%, transparent));
   backdrop-filter: blur(10px);
 }
+:root[data-video-bg="on"] .page:not(#tab-play) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 16%, transparent), color-mix(in srgb, var(--bg) 30%, transparent));
+  backdrop-filter: blur(2.5px);
+}
 
 .glass {
   background: var(--glass);

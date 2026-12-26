@@ -29,6 +29,7 @@ const VideoWallpaper = (() => {
   }
 
   function visible(show) {
+    document.documentElement.dataset.videoBg = show ? "on" : "off";
     if (video.hidden === !show) return;
     video.hidden = !show;
     document.dispatchEvent(new Event("starfall:video"));
@@ -52,8 +53,7 @@ const VideoWallpaper = (() => {
   }
 
   function sync() {
-    const useVideo = !!record && S.VideoWallpaper && !israelLook()
-      && $("#tab-play").classList.contains("active") && !document.hidden && !failed;
+    const useVideo = !!record && S.VideoWallpaper && !israelLook() && !document.hidden && !failed;
     if (!useVideo) {
       if (currentUrl && !S.VideoWallpaper) clearSource();
       else pause();
