@@ -32,6 +32,7 @@ public sealed class Settings
     public int Radius { get; set; } = 12;                  // corner roundness in the smooth style
     public bool ReduceMotion { get; set; } = false;
     public bool ShowNews { get; set; } = true;
+    public bool CountMe { get; set; } = true;              // include this installation in the anonymous number of players
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

@@ -33,6 +33,7 @@ if (HOST) HOST.addEventListener("message", e => {
   const m = e.data;
   if (m.event === "progress") return onProgress(m.text, m.value);
   if (m.event === "game") return onGame(m);
+  if (m.event === "admin") return onAdmin(m);
   if (m.event === "chat") { if (currentTab === "friends") loadFriends(); return; }
   const p = pending.get(m.id);
   if (!p) return;
@@ -57,6 +58,11 @@ function fail(e) {
     return;
   }
   if (msg === "NO_CF_KEY") msg = T("Введите ключ CurseForge в настройках");
+  if (msg.startsWith("BANNED|")) {
+    const [, until, ...reason] = msg.split("|");
+    showBan({ until: +until, reason: reason.join("|") });
+    return;
+  }
   if (msg === "NO_ACCOUNT") { openAccounts(); msg = T("Сначала войдите в аккаунт"); }
   toast(T("Ошибка") + ": " + msg, true);
 }
@@ -297,6 +303,13 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Лаунчер 1.9.1.0: админка, баны и счётчик игроков", [
+    ["Рядом с ником появилась кнопка со щитом. Её видит только владелец Starfall и те, кому он выдал админку", "A shield button next to your nickname. Only the Starfall owner and the admins they appoint can see it"],
+    ["Админы могут банить игроков на час, день, неделю, месяц или навсегда. У забаненного не запускается игра и не работает чат в лаунчере", "Admins can ban players for an hour, a day, a week, a month or forever. A banned account cannot start the game or use the launcher chat"],
+    ["В админке видно, сколько всего установок и сколько лаунчеров открыто прямо сейчас. Лаунчер отправляет только случайный номер, без ника. В настройках это можно выключить", "The admin panel shows how many installs there are and how many launchers are open now. Only a random number is sent, never your nickname, and you can turn it off in settings"],
+    ["Каждая команда админа подписана его аккаунтом Minecraft, поэтому выдать себе админку или забанить кого-то от чужого имени не получится", "Every admin command is signed with the admin's Minecraft account, so nobody can make themselves admin or ban someone in another person's name"],
+    ["В установщик вернулись версии для 1.16.5 и 1.8.9", "The 1.16.5 and 1.8.9 versions are back in the installer"],
+  ]],
   ["Starfall 1.7.0.0 · лаунчер 1.9.0.0 — Глобальные фиксы багов, AppleSkin, Шахматы, Небо из фото/видео, Кастомные настройки и Discord RPC", [
     ["Исправлены все ключевые баги: выровнено Жидкое стекло на иконках сайдбара в лаунчере, убраны прямоугольники вместо ✦ и иконок в клиенте (добавлен fallback на minecraft:default), поправлен хват за рукоятку у всех 6 мечей Террарии и Колосса, подняты крылья элитр, развёрнут назад хвост волка, исправлено просвечивание неба с Photon-шейдером через синхронизацию Iris depth-буфера, и убраны ванильные звуки кликов Minecraft", "Fixed all key bugs: centered Liquid Glass pill on icon sidebar, eliminated □ tofu rectangles on icons with minecraft:default fallback, aligned hilt grip for all 6 Terraria swords & Colossus, raised elytra wing skins, flipped wolf tail backwards, fixed Photon sky bleed-through via Iris depth-buffer blit, and muted vanilla MC button clicks"],
     ["2D экранные питомцы получили квадратные тела в стиле Minecraft и интерактивное перетаскивание курсором с анимацией болтающихся лапок и гравитацией; 3D компаньоны получили режим «Всегда летать»", "2D Screen Mini-Pets now have Minecraft-style square bodies and can be grabbed & dragged by the cursor with dangling-kick animation & gravity; 3D Companions gained an Always Fly mode"],
@@ -659,6 +672,7 @@ function renderAccountCard() {
   $("#acc-avatar").outerHTML = a ? avatar(a.name).replace('class="avatar"', 'class="avatar" id="acc-avatar"') : `<div class="avatar" id="acc-avatar" style="background:var(--line)">?</div>`;
   $("#acc-name").textContent = a ? a.name : T("Войти");
   $("#acc-type").textContent = a ? (a.type === "msa" ? T("Аккаунт Microsoft") : T("Офлайн")) : T("Аккаунты");
+  refreshAdmin();
   if (currentTab === "play") updatePlayButton();
   if (currentTab === "skin") { SKIN.picked = null; SKIN.loaded = false; renderSkinPage(); }
 }
@@ -703,6 +717,86 @@ function openAccounts() {
   };
   $("#acc-off-add").onclick = addOff;
   $("#acc-off").onkeydown = e => { if (e.key === "Enter") addOff(); };
+}
+
+/* ================================================================ admins and bans */
+let ADMIN = { role: null, canOp: false, ban: null };
+let banShown = "";
+async function refreshAdmin() {
+  try { onAdmin(await api("admin.me")); } catch { onAdmin({ role: null }); }
+}
+function onAdmin(m) {
+  ADMIN = { role: m.role || null, canOp: !!m.canOp, ban: m.ban || null };
+  $("#admin-open").classList.toggle("hidden", !ADMIN.role);
+  if (!ADMIN.role && $("#modal-box").classList.contains("admin-box")) closeModal();
+  const key = ADMIN.ban ? ACC.active + ADMIN.ban.until + ADMIN.ban.reason : "";
+  if (key && key !== banShown) showBan(ADMIN.ban);
+  banShown = key;
+}
+const banTerm = until => until ? T("до") + " " + new Date(until).toLocaleString([], { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : T("навсегда");
+function showBan(ban) {
+  modal(`<h2>${esc(T("Этот аккаунт забанен в Starfall"))}</h2>
+    <div style="color:var(--sub);line-height:1.6">${esc(T("Срок"))}: ${esc(banTerm(ban.until))}${ban.reason ? `<br>${esc(T("Причина"))}: ${esc(ban.reason)}` : ""}<br>${esc(T("Запуск игры и чат для него закрыты."))}</div>
+    <div class="foot"><button class="btn" id="ban-ok">${esc(T("Понятно"))}</button></div>`);
+  $("#ban-ok").onclick = closeModal;
+}
+$("#admin-open").onclick = () => openAdmin();
+async function openAdmin() {
+  let p;
+  try { p = await api("admin.panel"); } catch (e) { return fail(e); }
+  let loading = true;
+  const isOpen = () => $("#modal-box").classList.contains("admin-box") && !$("#modal").classList.contains("hidden");
+  const draw = () => {
+    // what the user is typing survives a redraw
+    const kept = Object.fromEntries($$("#modal-box.admin-box [data-keep]").map(x => [x.id, x.type === "checkbox" ? x.checked : x.value]));
+    const focus = document.activeElement?.id;
+    const person = (name, meta, button) => `<div class="accrow">${avatar(name)}<div><div class="bname">${esc(name)}</div><div class="bmeta">${esc(meta)}</div></div>${button}</div>`;
+    modal(`<div class="admin-head"><h2>${esc(T("Админ"))}</h2><span class="bmeta" role="status">${esc(loading ? T("Обновляю…") : p.synced ? "" : T("Нет связи, показано последнее известное"))}</span></div>
+      <div class="admin-stats">
+        <div class="admin-stat"><b>${+p.total}</b><span>${esc(T("всего установок"))}</span></div>
+        <div class="admin-stat"><b>${+p.online}</b><span>${esc(T("лаунчер открыт сейчас"))}</span></div>
+      </div>
+      <div class="hint">${esc(T("Примерное число: считаются только лаунчеры с этой версией и новее."))}</div>
+      <div class="section-title">${esc(T("Админы"))}</div>
+      ${p.canOp ? `<div class="admin-form"><input id="ad-op" data-keep maxlength="16" placeholder="${esc(T("Ник с лицензией"))}"><button class="btn" id="ad-op-go">${esc(T("Выдать опку"))}</button></div>
+        ${p.role === "owner" ? `<label class="admin-check"><input type="checkbox" id="ad-canop" data-keep>${esc(T("Он тоже сможет выдавать опку другим"))}</label>` : ""}` : ""}
+      <div class="acclist">${p.admins.map(a => person(a.name, a.owner ? T("Владелец") : T("Выдал") + " " + a.by + (a.canOp ? ". " + T("Может выдавать опку") : ""),
+        a.owner || !a.mine || !p.canOp ? "" : `<button class="btn small danger x" data-deop="${esc(a.uuid)}">${esc(T("Забрать"))}</button>`)).join("")}</div>
+      <div class="section-title">${esc(T("Баны"))}</div>
+      <div class="admin-form"><input id="ad-ban" data-keep maxlength="16" placeholder="${esc(T("Ник"))}"><input id="ad-why" data-keep maxlength="120" placeholder="${esc(T("Причина"))}">
+        <select id="ad-term" data-keep aria-label="${esc(T("Срок"))}">${[[0, "Навсегда"], [1, "1 час"], [24, "1 день"], [168, "7 дней"], [720, "30 дней"]].map(([h, n]) => `<option value="${h}">${esc(T(n))}</option>`).join("")}</select>
+        <button class="btn" id="ad-ban-go">${esc(T("Забанить"))}</button></div>
+      <div class="hint">${esc(T("Бан закрывает запуск игры и чат в этом лаунчере. Он действует на ник и на лицензию с этим ником."))}</div>
+      <div class="acclist">${p.bans.map(b => person(b.name, [banTerm(b.until), b.reason, T("Выдал") + " " + b.by].filter(Boolean).join(". "),
+        b.mine ? `<button class="btn small x" data-unban="${esc(b.key)}">${esc(T("Разбанить"))}</button>` : "")).join("") || `<div class="hint">${esc(T("Никто не забанен"))}</div>`}</div>
+      <div class="foot"><button class="btn" id="ad-close">${esc(T("Закрыть"))}</button></div>`);
+    $("#modal-box").classList.add("admin-box");
+    for (const [id, v] of Object.entries(kept)) { const x = $("#" + id); if (x) x.type === "checkbox" ? x.checked = v : x.value = v; }
+    if (focus && focus.startsWith("ad-")) $("#" + focus)?.focus();
+    const run = async (method, args, done, clear = []) => {
+      const box = $("#modal-box");
+      if (box.classList.contains("busy")) return;
+      box.classList.add("busy");
+      try {
+        p = await api(method, args);
+        clear.forEach(id => { const x = $("#" + id); if (x) x.value = ""; });
+        toast(T(done));
+        if (isOpen()) draw();
+      } catch (e) { fail(e); }
+      box.classList.remove("busy");
+    };
+    const op = () => run("admin.op", { name: $("#ad-op").value, canOp: !!$("#ad-canop")?.checked }, "Опка выдана", ["ad-op"]);
+    const ban = () => run("admin.ban", { name: $("#ad-ban").value, reason: $("#ad-why").value, hours: +$("#ad-term").value }, "Игрок забанен", ["ad-ban", "ad-why"]);
+    if ($("#ad-op-go")) { $("#ad-op-go").onclick = op; $("#ad-op").onkeydown = e => { if (e.key === "Enter") op(); }; }
+    $("#ad-ban-go").onclick = ban;
+    $$("[data-deop]").forEach(b => b.onclick = () => run("admin.deop", { uuid: b.dataset.deop }, "Опка снята"));
+    $$("[data-unban]").forEach(b => b.onclick = () => run("admin.unban", { key: b.dataset.unban }, "Бан снят"));
+    $("#ad-close").onclick = closeModal;
+  };
+  draw();
+  try { const fresh = await api("admin.panel", { fresh: true }); if (!$("#modal-box").classList.contains("busy")) p = fresh; } catch (e) { if (isOpen()) fail(e); }
+  loading = false;
+  if (isOpen()) draw();
 }
 
 /** Face of a skin (base + hat layer) drawn from the texture with CSS, pixel-sharp. */
@@ -1392,7 +1486,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.9.0.0";
+const DISTRIBUTION_VERSION = "1.9.1.0";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;
@@ -1867,7 +1961,7 @@ function showBlocked(buildId, files) {
 }
 
 /* ================================================================ modal */
-function modal(html) { $("#modal-box").innerHTML = html; $("#modal").classList.remove("hidden"); }
+function modal(html) { $("#modal-box").classList.remove("admin-box", "busy"); $("#modal-box").innerHTML = html; $("#modal").classList.remove("hidden"); }
 function closeModal() { $("#modal").classList.add("hidden"); }
 $("#modal").addEventListener("mousedown", e => { if (e.target.id === "modal") closeModal(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
@@ -2147,6 +2241,7 @@ function renderSettings() {
       ${row("Автообновление", sw("AutoUpdate"), esc(T("Клиент и лаунчер обновляются сами, когда выходит новая версия")))}
       ${row("Репозиторий GitHub", `<input data-in="UpdateRepo" value="${esc(S.UpdateRepo || "")}" placeholder="${esc(S.defaultRepo || "owner/repo")}">`, esc(T("Откуда брать релизы: владелец/репозиторий")))}
       ${row("Папка обновлений", `<button class="btn small" id="pick-upd">${esc(T("Выбрать"))}</button>`, esc(S.UpdateFolder))}
+      ${row("Считать меня в числе игроков", sw("CountMe"), esc(T("Отправляется только случайный номер этой установки и время. Ника и аккаунта там нет")))}
       ${row("Проверить сейчас", `<button class="btn small" id="upd-now">${esc(T("Проверить"))}</button>`)}
     </div>
     <div class="sgroup" style="animation-delay:160ms"><h3>CurseForge</h3>
@@ -2354,6 +2449,12 @@ function MOCK(method, a) {
     case "support.copy": case "support.logs": case "builds.open": return ok(null);
     case "support.mail": return Promise.reject(new Error("NO_MAIL_APP"));
     case "accounts.list": return ok(M.acc);
+    case "admin.me": return ok(M.admin ? { role: M.admin.role, canOp: M.admin.canOp } : { role: null, ban: M.ban || null });
+    case "admin.panel": return ok(M.admin);
+    case "admin.op": M.admin.admins.push({ uuid: a0(), name: argName(), canOp: a.canOp, by: "Owner", mine: true }); return ok(M.admin);
+    case "admin.deop": M.admin.admins = M.admin.admins.filter(x => x.uuid !== a.uuid); return ok(M.admin);
+    case "admin.ban": M.admin.bans.unshift({ key: argName().toLowerCase(), name: a.name, reason: a.reason, until: a.hours ? Date.now() + a.hours * 3600e3 : 0, by: "Owner", mine: true }); return ok(M.admin);
+    case "admin.unban": M.admin.bans = M.admin.bans.filter(x => x.key !== a.key); return ok(M.admin);
     case "accounts.skinInfo": return ok({ supported: true, url: null, variant: "classic", capes: [{ id: "c1", alias: "Migrator", url: null, active: false }] });
     case "accounts.setCape": return ok({ supported: true, url: null, variant: "classic", capes: [{ id: "c1", alias: "Migrator", url: null, active: !!a.id }] });
     case "starfall.cosmetics": return ok({ builds: 1, hat: 7, wings: 0, aura: 4 });

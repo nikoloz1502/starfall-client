@@ -276,6 +276,36 @@ button:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
 .acc-chevron { color: var(--muted); display: grid; place-items: center; transition: transform 0.18s var(--ease), color 0.18s; }
 .account:hover .acc-chevron { color: var(--text); transform: translateX(2px); }
 
+/* admin button next to the nickname: only for the owner and the admins they appointed */
+.account-line { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.account-line .account { flex: 1; min-width: 0; }
+.admin-open {
+  flex: 0 0 40px; display: grid; place-items: center; cursor: pointer;
+  border-radius: calc(var(--radius) * 0.85);
+  border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--text);
+  transition: background 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.admin-open:hover { background: var(--accent); color: #fff; transform: translateY(-1px); }
+.admin-open.hidden { display: none; }
+/* the arrow gives its place to the nickname */
+.account-line:has(.admin-open:not(.hidden)) .acc-chevron { display: none; }
+#modal .box.admin-box { width: min(620px, calc(100vw - 28px)); max-height: calc(100vh - 60px); overflow-y: auto; }
+.admin-head { display: flex; align-items: baseline; gap: 10px; }
+.admin-head .bmeta { font-size: 12px; color: var(--sub); }
+.admin-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.admin-stat { padding: 12px 14px; border-radius: calc(var(--radius) * 0.8); border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); }
+.admin-stat b { display: block; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.admin-stat span { font-size: 12px; color: var(--sub); }
+.admin-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.admin-form input { flex: 1 1 130px; min-width: 0; }
+.admin-form select { flex: 0 0 auto; }
+.admin-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--sub); margin: 0 2px 10px; cursor: pointer; }
+.admin-check input { flex: none; width: auto; }
+.admin-box .accrow { cursor: default; }
+.admin-box .accrow > div:nth-child(2) { min-width: 0; flex: 1; }
+.admin-box .accrow .bmeta { font-size: 11.5px; color: var(--sub); overflow-wrap: anywhere; }
+.admin-box.busy .btn { opacity: 0.5; pointer-events: none; }
+
 .sidefoot {
   color: var(--muted); font-size: 11px; text-align: center;
   letter-spacing: 0.4px; padding: 2px 4px 0; opacity: 0.85;
@@ -1146,6 +1176,9 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.18); }
   .tab { justify-content: center; padding: 8px; width: 48px; }
   .tab.active::before { left: -11px; }
   .account { justify-content: center; padding: 6px; width: 48px; }
+  .account-line { flex-direction: column; }
+  .account-line .account { flex: none; }
+  .admin-open { flex: none; width: 48px; height: 36px; }
   .builds, .friends { grid-template-columns: 1fr; height: auto; }
   .col-detail { min-height: 380px; }
   .play-layout { flex-direction: column; align-items: stretch; }
@@ -1247,6 +1280,11 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.18); }
   margin: 0;
   flex: 0 0 32px;
 }
+/* only icons: the admin button goes under the avatar, next to the nickname again when the sidebar opens */
+:root[data-nav="icons"] #sidebar .account-line,
+:root[data-nav="icons-hover"] #sidebar:not(:hover) .account-line { flex-direction: column; }
+:root[data-nav="icons"] #sidebar .admin-open,
+:root[data-nav="icons-hover"] #sidebar:not(:hover) .admin-open { flex: 0 0 36px; }
 /* Hover-expand: sidebar wall smoothly slides right to full width (232px) on hover! */
 :root[data-nav="icons-hover"] #sidebar {
   width: 68px;

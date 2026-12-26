@@ -13,6 +13,7 @@ public sealed class Api
     private Catalog catalog;
     private FriendsStore friends;
     private GlobalChatClient globalChat;
+    private readonly AdminCenter admin;
     private GameEngine engine;
     private Updater updater;
     private readonly Accounts accounts = Accounts.Load();
@@ -27,7 +28,13 @@ public sealed class Api
         try { builds.SyncStarfall(); } catch { /* never blocks the launcher */ }
         catalog = new Catalog(settings, builds, (text, value) => form.Emit("progress", new JsonObject { ["text"] = text, ["value"] = value }));
         friends = new FriendsStore(settings, builds);
-        globalChat = new GlobalChatClient(friends, () => accounts.Current?.Name ?? "", form.Emit);
+        admin = new AdminCenter(accounts, () => settings.CountMe, (name, data) =>
+        {
+            globalChat?.NotifyNickOrListsChanged(); // a new ban closes the chat at once, a lifted one opens it
+            form.Emit(name, data);
+        });
+        globalChat = new GlobalChatClient(friends, () => admin.IsBanned ? "" : accounts.Current?.Name ?? "", form.Emit);
+        admin.Start();
         engine = NewEngine();
         updater = new Updater(settings, Progress);
     }
@@ -43,6 +50,8 @@ public sealed class Api
 
     public async Task<JsonNode?> Call(string method, JsonNode? a)
     {
+        // a banned account keeps its friends list, but cannot write to anyone
+        if (method.StartsWith("friends.") && method is not ("friends.get" or "friends.remove" or "friends.leaveGroup")) admin.ThrowIfBanned();
         // client update, per-account profiles (offline skin + cosmetics kit) — StarfallLauncher.Extensions.LauncherBridge
         var bridged = StarfallLauncher.Extensions.LauncherBridge.TryCall(this, method, a ?? new JsonObject());
         if (bridged != null) return await bridged;
@@ -252,6 +261,7 @@ public sealed class Api
             case "play.launch":
                 string id = S(a, "id", settings.MainBuild);
                 var account = accounts.Current ?? throw new Exception("NO_ACCOUNT");
+                admin.ThrowIfBanned();
                 account = await accounts.Ready(account);
                 string installed = builds.PrepareLaunch(id);
                 await EnsureReplayMod(id);
@@ -359,6 +369,16 @@ public sealed class Api
                 return catalog.PickUpDownloads(S(a, "build"), a?["files"] as JsonArray ?? new JsonArray());
             case "catalog.cfReady":
                 return JsonValue.Create(catalog.HasCurseForgeKey);
+
+            // ---- admins and bans of Starfall (signed with the Minecraft account, see AdminCenter)
+            case "admin.me": return admin.Me();
+            case "admin.panel":
+                if (a?["fresh"]?.GetValue<bool>() == true) await admin.Sync(true);
+                return admin.Panel();
+            case "admin.op": return await admin.Op(S(a, "name"), a?["canOp"]?.GetValue<bool>() == true);
+            case "admin.deop": return await admin.Deop(S(a, "uuid"));
+            case "admin.ban": return await admin.BanPlayer(S(a, "name"), S(a, "reason"), I(a, "hours"));
+            case "admin.unban": return await admin.Unban(S(a, "key"));
 
             // ---- friends & global chat + groups (free public MQTT servers — works everywhere!)
             case "friends.get": globalChat.NotifyNickOrListsChanged(); return friends.Get(globalChat);
