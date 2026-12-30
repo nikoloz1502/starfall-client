@@ -20,16 +20,40 @@ public final class SurvivalHud {
    }
 
    public static final class Days extends TextHudModule {
+      // night as the game sees it: the sky is dark and monsters spawn from 13000 to 23000; dawn already counts as the next day
+      private static final long NIGHT_START = 13000L;
+      private static final long NIGHT_END = 23000L;
+      private final ModeSetting timeMode = this.add(new ModeSetting("time_mode", "Время", 0, "Сколько до ночи или рассвета", "Часы в мире", "Не показывать"));
+      private long lastTime = Long.MIN_VALUE;
+      private long lastChangeMs;
+
       public Days() {
-         super("day_counter", "День мира", "Показывает текущий день Minecraft и время в мире", false, 0.8F, 0.15F, 85);
+         super("day_counter", "День мира", "Какой сейчас день или ночь в Minecraft и сколько до смены", false, 0.8F, 0.15F, 85);
       }
 
       @Override
       protected String text(boolean editor) {
          long time = mc().world == null ? 6000L : mc().world.getTimeOfDay();
-         long day = Math.floorDiv(time, 24000L) + 1L;
-         long minutes = (Math.floorMod(time, 24000L) * 60L / 1000L + 360L) % 1440L;
-         return L.t("День") + " " + day + "  ·  " + String.format(Locale.ROOT, "%02d:%02d", minutes / 60L, minutes % 60L);
+         long inDay = Math.floorMod(time, 24000L);
+         long number = Math.floorDiv(time, 24000L) + 1L;
+         boolean night = inDay >= NIGHT_START && inDay < NIGHT_END;
+         if (inDay >= NIGHT_END) number++;
+         String head = L.t(night ? "Ночь" : "День") + " " + number;
+         if (timeMode.is(2)) return head;
+         if (timeMode.is(1)) {
+            long minutes = (inDay * 60L / 1000L + 360L) % 1440L;
+            return head + "  ·  " + String.format(Locale.ROOT, "%02d:%02d", minutes / 60L, minutes % 60L);
+         }
+         // the daylight cycle can be switched off on a server: then there is nothing to count down
+         long now = System.currentTimeMillis();
+         if (time != lastTime) {
+            lastTime = time;
+            lastChangeMs = now;
+         }
+         if (!editor && mc().world != null && now - lastChangeMs > 2500L) return head + "  ·  " + L.t("время стоит");
+         long left = night ? NIGHT_END - inDay : Math.floorMod(NIGHT_START - inDay, 24000L);
+         long sec = (left + 19L) / 20L;
+         return head + "  ·  " + L.t(night ? "рассвет через" : "ночь через") + " " + sec / 60L + ":" + String.format(Locale.ROOT, "%02d", sec % 60L);
       }
    }
 

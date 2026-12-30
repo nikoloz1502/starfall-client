@@ -303,6 +303,11 @@ function showTab(name) {
 
 /* ================================================================ play */
 const NEWS = [
+  ["Starfall 1.7.1.1 · лаунчер 1.9.3.1: день и ночь в счётчике, фикс Voxy", [
+    ["Счётчик «День мира» теперь пишет «День 51» или «Ночь 51», как в обычном Minecraft. Рядом видно, сколько осталось до ночи или до рассвета", "The world day counter now says Day 51 or Night 51, like in vanilla. Next to it you see how long until night or dawn"],
+    ["Старые часы в мире никуда не делись, их можно вернуть в настройках счётчика", "The old in-world clock is still there, switch it back in the counter settings"],
+    ["Voxy и Sodium больше не ссорятся. Voxy работает только с Sodium до 0.8.12, а ставился самый новый. Теперь лаунчер сам ставит подходящий Sodium и, если надо, Iris. Старые файлы остаются выключенными в папке mods", "Voxy and Sodium no longer clash. Voxy only works with Sodium up to 0.8.12, but the newest one was installed. The launcher now puts the right Sodium, and Iris if needed, in place. The old files stay disabled in the mods folder"],
+  ]],
   ["Starfall 1.7.1.0 · лаунчер 1.9.3.0: сервер друга, совладельцы и счётчик всех игроков", [
     ["В «Друзьях» видно, где играет друг: на каком сервере, в одиночке или в меню. Кнопка «Зайти к нему» сразу запускает игру на его сервер", "Friends now show where a friend plays: which server, singleplayer or the menu. The Join button starts the game straight on their server"],
     ["Если не хочешь, чтобы друзья видели сервер, выключи «Друзья видят, на каком сервере я играю» в настройках интерфейса клиента", "To hide your server from friends, turn off \"Friends see which server I play on\" in the client's interface settings"],
@@ -1527,7 +1532,7 @@ async function readOfflineSkin(file) {
 
 $("#check-updates").onclick = () => checkUpdates(false);
 const UPDATE_REPO = "nikoloz1502/starfall-client";
-const DISTRIBUTION_VERSION = "1.9.3.0";
+const DISTRIBUTION_VERSION = "1.9.3.1";
 let updateCheckRunning = false;
 async function checkUpdates(quiet) {
   if (updateCheckRunning) return;

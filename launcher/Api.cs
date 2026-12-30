@@ -265,6 +265,7 @@ public sealed class Api
                 account = await accounts.Ready(account);
                 string installed = builds.PrepareLaunch(id);
                 await EnsureReplayMod(id);
+                await FixVoxy(id);
                 await engine.Launch(id, builds.Describe(id), builds.GameDir(id), account, a?["server"]?.ToString());
                 if (settings.CloseOnLaunch) form.Invoke(() => form.WindowState = FormWindowState.Minimized);
                 return JsonValue.Create(installed);
@@ -343,8 +344,12 @@ public sealed class Api
                 if (kind == "modpack")
                     return cf ? await catalog.InstallCurseForgePack(S(a, "project"), S(a, "title"))
                               : new JsonObject { ["id"] = await catalog.InstallModrinthPack(S(a, "project"), S(a, "title")), ["blocked"] = new JsonArray() };
-                return cf ? await catalog.InstallCurseForge(S(a, "build"), S(a, "project"), kind)
-                          : await catalog.InstallModrinth(S(a, "build"), S(a, "project"), kind);
+            {
+                var got = cf ? await catalog.InstallCurseForge(S(a, "build"), S(a, "project"), kind)
+                             : await catalog.InstallModrinth(S(a, "build"), S(a, "project"), kind);
+                if (kind == "mod") foreach (string c in await FixVoxy(S(a, "build"))) got.Add("фикс Voxy: " + c);
+                return got;
+            }
             case "catalog.importPack":
                 string? path = form.Invoke(() =>
                 {
@@ -403,6 +408,18 @@ public sealed class Api
     /// it exists for (Fabric 1.21.11 and 1.16.x) get it once; if the player removes it later, it is not added again.
     /// A failed download never blocks the game.
     /// </summary>
+    /// <summary>Voxy wants an older Sodium than the newest one: put the right Sodium (and Iris) in place.</summary>
+    private async Task<List<string>> FixVoxy(string id)
+    {
+        try
+        {
+            var info = builds.Describe(id);
+            return await VoxyFix.Apply(builds.GameDir(id), info["minecraft"]?.ToString() ?? "", info["loader"]?.ToString() ?? "",
+                (text, value) => form.Emit("progress", new JsonObject { ["text"] = text, ["value"] = value }));
+        }
+        catch { return new List<string>(); }
+    }
+
     private async Task EnsureReplayMod(string id)
     {
         try
